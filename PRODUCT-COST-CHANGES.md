@@ -2,7 +2,7 @@
 
 In the normal priced **Contract and consumption** report, choose **Product cost changes**, a billing month, a billed scope and a product. **MoM**, **QoQ** and **YoY** compare two individual billing months exactly one, three and twelve months apart. QoQ does not subtract quarter totals, and YoY does not subtract annual totals. The report does not select a month from the machine clock or use a usage-to-billing offset.
 
-This is a local slice of BMC 26.4's [Accessing the Product Summary Report](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Generating-cost-analysis-reports/Quadrant-charts/Contract-Summary-quadrant/Accessing-the-Product-Summary-Report/). It reproduces the comparison offsets, not BMC's contributor links, expense shares, or computed invoices.
+Choose a comparison interval of 1, 3 or 12 months. Check that the product, currency and billing periods are comparable before interpreting a change.
 
 ## Rank products by change
 
@@ -79,7 +79,7 @@ python3 cost_analyzer.py /tmp/product-usage/base-tier-monthly.rdw \
 
 In the advanced Workbench form upload those same files with prices enabled. The [contract](examples/demo-product-usage-contract.json) explicitly links the billed CPC and product to the same identifiers in the supplied model for this site and contract. Add `"usage_scopes": [{"cpc":"CPC-A","product":"AT-TIER"}]` inside `product_cost_changes`. The model's `billing_months` maps usage to billing one-to-one. Its `monthly_cost_table_events` selects named tariffs by **usage month**. A forecast billing event does not select these rates. The standalone contract.py report has no usage capture and compares amounts only.
 
-| BMC usage month | Billed | Gross eligible peak | Named table | Modeled and supplied actual (DEMO) |
+| day-2 usage month | Billed | Gross eligible peak | Named table | Modeled and supplied actual (DEMO) |
 |---|---|---|---|---|
 | January 2024 | April | 10 MSU | Site scenario | 100 + 10 × 2 = 120 |
 | February 2024 | May | 11 MSU | Site renewal | 110 + 10 × 2.50 + 1 × 4.25 = 139.25 |
@@ -93,7 +93,7 @@ Compare two ways to explain the same +19.25 DEMO change. Read each row independe
 
 The extra MSU costs 3 under the old tariff and 4.25 under the new one. This accounts for the 1.25 difference between the quantity effects. The JSON `explanation` and both CSV exports keep `quantity_first` as the original success status. The original `current_at_prior_tariff`, `quantity_effect` and `tariff_effect` give the first row. Read `prior_at_current_tariff`, `tariff_first_tariff_effect` and `tariff_first_quantity_effect` for the second.
 
-Both supplied actuals must match the modeled charges exactly in the same currency. Each month needs complete coverage, active product evidence and an uncleared named tariff with exact decimal strings or integers. Missing mappings, conflicting recorded CPC, partition or clock evidence, modeled MVM versions, or incomplete data withhold the split. Recreate the inputs with `--gap` to see February coverage fail while the billing difference remains visible. This uses the [forecast's eligibility and pricing rules](CONTRACT-COST-TABLE-FORECAST.md#inputs-and-eligibility) before reductions. The mapping and tables are operator assertions. A numerical match does not authenticate the invoice, prove causality or establish external BMC parity.
+Both supplied actuals must match the modeled charges exactly in the same currency. Each month needs complete coverage, active product evidence and an uncleared named tariff with exact decimal strings or integers. Missing mappings, conflicting recorded CPC, partition or clock evidence, modeled MVM versions, or incomplete data withhold the split. Recreate the inputs with `--gap` to see February coverage fail while the billing difference remains visible. This uses the [forecast's eligibility and pricing rules](CONTRACT-COST-TABLE-FORECAST.md#inputs-and-eligibility) before reductions. The mapping and tables are operator assertions. A numerical match does not authenticate the invoice, prove causality or validate billing.
 
 ## Check a single actual against its tariff
 
@@ -103,7 +103,7 @@ Each MoM, QoQ and YoY row repeats the same current check. Read it once per billi
 
 ## Inspect the measured peak
 
-In **Current tariff check**, choose **Inspect monthly peak and LPAR contributors**. The link carries only the usage month, CPC and product. It opens the first observed peak before reductions in the monthly hourly detail. Use **Inspect site hour** to examine other hours, including ties. For the May actual of 139.25 DEMO, the February BMC usage period includes March 1 at 23:00 site time. DEMOA1 supplies all 11 eligible MSU for AT-TIER on CPC-A.
+In **Current tariff check**, choose **Inspect monthly peak and LPAR contributors**. The link carries only the usage month, CPC and product. It opens the first observed peak before reductions in the monthly hourly detail. Use **Inspect site hour** to examine other hours, including ties. For the May actual of 139.25 DEMO, the February day-2 usage period includes March 1 at 23:00 site time. DEMOA1 supplies all 11 eligible MSU for AT-TIER on CPC-A.
 
 Without a billing-month mapping the check offers no link. With `--gap`, the same peak is visible, but only 695 of 696 hours are rankable and the charge comparison is unavailable. In Start.html open **Product quantity and tariff changes** to try the full-coverage example offline.
 

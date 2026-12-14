@@ -14,7 +14,7 @@ async function verifyUsage(page, frame, expected) {
   assert.deepEqual(await values(), ['48', '38', '8']);
   await frame.locator('#tfp-month').selectOption('2025-02');
   assert.deepEqual(await values(), ['48', '0', '8']);
-  assert.match(await frame.locator('#tfp-period').textContent(), /BMC\/SCRT.*2025-02-02/);
+  assert.match(await frame.locator('#tfp-period').textContent(), /Day-2 usage period.*2025-02-02/);
   const exported = page.waitForEvent('download', {timeout:8000});
   await frame.locator('a[download="tfp-monthly.csv"]').click();
   const download = await exported;

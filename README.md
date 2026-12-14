@@ -1,5 +1,7 @@
 # Cost Analyzer Community
 
+**Open-source mainframe cost management, capacity analysis and optimization**
+
 Investigate z/OS software usage from System Management Facilities (SMF) records. Find a machine’s peak hour, see which logical partitions contributed and trace the work to jobs. Compare months or try a scenario using your own rates.
 
 **Try the synthetic demo.** Download and extract the complete [Community source](https://github.com/yardenlechner/Cost-Analyzer-Community) with **Code → Download ZIP**. Open `Start.html` in a browser with JavaScript enabled. No site data is needed.
@@ -46,7 +48,7 @@ See [reconstruction instructions](AGENTS.md) for the source files to transfer.
 
 ## Community scope
 
-Examples use synthetic data and selected public worked examples. Private captures, vendor reports and site-specific comparisons are excluded. Supply your own matching inputs locally for [SCRT comparisons](USAGE.md#scrt-comparisons). Partial captures can miss peaks. Estimates cannot certify license compliance or verify invoices. See [validation limits](PARITY.md) and [BMC comparisons](BMC-COMPARISON.md). This independent project has no endorsement from IBM or BMC.
+Examples use synthetic data and selected public worked examples. Private captures, vendor reports and site-specific comparisons are excluded. Supply your own matching inputs locally for [SCRT comparisons](USAGE.md#scrt-comparisons). Partial captures can miss peaks. Estimates cannot certify license compliance or verify invoices. See [validation limits](RESULT-CHECKS.md) and the [project notice](NOTICE).
 
 ## License
 

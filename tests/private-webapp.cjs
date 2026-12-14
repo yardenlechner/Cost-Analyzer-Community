@@ -958,7 +958,7 @@ with (root / 'large.zip').open('wb') as f: f.truncate(128 * 1024 * 1024 + 1)
     assert.equal(await page.locator('#usage-copy').evaluate(el => el.hidden), true);
     page.off('download', recordDownload);
     assert.deepEqual(staleDownloads, []);
-    // This six-hour fixture crosses a site-local BMC usage boundary and has both
+    // This six-hour fixture crosses a site-local day-2 usage boundary and has both
     // a missing capacity interval and unresolved activity; it is not calendar grouping.
     execFileSync(python, ['examples/make_usage_period_demo.py', trial], {cwd: project});
     const chargeSource = join(trial, 'partial-charge.csv');

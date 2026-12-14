@@ -1,4 +1,4 @@
-"""Exercise the ordinary CLI Job/STC path with raw binary two-month BMC fixtures."""
+"""Exercise the ordinary CLI Job/STC path with raw binary two-month day-2 fixtures."""
 import csv
 from hashlib import sha256
 from io import StringIO

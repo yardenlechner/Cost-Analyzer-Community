@@ -2,7 +2,7 @@
 
 Open **LPAR migration plan** from the normal Capacity & workloads report. Unlike the interactive workload planner, this operation changes the topology for one entire identified LPAR. The plan compares the original placement with a hypothetical move to another configured CPC at an exact UTC hour. It evaluates captured workload demand that can fit an explicit destination ceiling, keeps known demand that doesn't fit visible, and withholds unsupported placements. It does not change the historical analysis.
 
-BMC's **Moving an LPAR** operation likewise selects a source LPAR, selects a destination CPC, and evaluates the modeled change. BMC's pressure, costing, and physical capacity assumptions are not specified by that procedure. The Workbench's result uses the declared assumptions below and has no cost output, including when ordinary report pricing is enabled. [BMC 26.4 Moving an LPAR](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Developing-cost-reduction-plans/Overview-of-LPAR-and-Workload-plans/Working-with-a-plan-at-the-CPC-level/Moving-an-LPAR/)
+The scenario moves the selected LPAR to another CPC using the assumptions below. It reports demand and capacity effects. Enabling pricing elsewhere in the report does not add a cost estimate to this scenario.
 
 ## Inputs and assumptions
 

@@ -1192,9 +1192,9 @@ def argument_parser(cli=None):
     cli.add_argument("--job-stc-suites",type=Path,help="explicit Job/STC Suite membership and one four-hour window (JSON)")
     cli.add_argument("--monthly-job-peak-comparison",type=Path,help="select two monthly product peak windows for measured Job/STC CPU comparison (JSON)")
     cli.add_argument("--monthly-wlm-contributors",type=Path,help="select two monthly raw product peak occurrences for measured WLM comparison (JSON)")
-    cli.add_argument("--no89-commands",type=Path,help="BMC Model Builder NO89 text using explicit model site bindings")
-    cli.add_argument("--exclude89-commands",type=Path,help="BMC Model Builder EXCLUDE89 text using model site bindings")
-    cli.add_argument("--container-commands",type=Path,help="BMC task text with CONTAINER declarations and optional UPDATE CONTAINER, NO89 and EXCLUDE89 directives")
+    cli.add_argument("--no89-commands",type=Path,help="NO89 text using explicit model site bindings")
+    cli.add_argument("--exclude89-commands",type=Path,help="EXCLUDE89 text using model site bindings")
+    cli.add_argument("--container-commands",type=Path,help="Task text with CONTAINER declarations and optional UPDATE CONTAINER, NO89 and EXCLUDE89 directives")
     cli.add_argument("--historical-peak-reference",type=Path,help="normalized published P5 example for --historical-caps")
     cli.add_argument("--recheck-scrt-evidence",type=Path,
                      help="verify one downloaded measure JSON against a fresh unified P5/N5/N7/E5 comparison")

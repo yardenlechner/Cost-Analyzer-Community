@@ -16,7 +16,7 @@ Positive shifts delay the entire source profile by the specified number of hours
 
 ## Interpretation
 
-This arithmetic exercise assumes the workload retains its consumption profile after rescheduling. It does not model caps, queueing, elapsed-time changes, product activation, Mobile/zCAP reductions or contract pricing. Measured SMF70LAC values and billable SCRT results are separate quantities. This CLI requires an hourly consumption CSV, including any conversion from source records into nonoverlapping GP workload consumption. The demo is synthetic and carries no claim of BMC-equivalent behavior.
+This arithmetic exercise assumes the workload retains its consumption profile after rescheduling. It does not model caps, queueing, elapsed-time changes, product activation, Mobile/zCAP reductions or contract pricing. Measured SMF70LAC values and billable SCRT results are separate quantities. This CLI requires an hourly consumption CSV, including any conversion from source records into nonoverlapping GP workload consumption. The demo is synthetic and uses fictional inputs.
 
 To move an entire partition instead of a workload profile, use the separate [LPAR migration plan](LPAR-MIGRATION.md). It requires explicit destination placement and product membership.
 
@@ -36,7 +36,7 @@ The [dated base plus tier scenario](BASE-TIER-PRICING.md) switches this planner 
 
 ## EXCLUDE89 for the modeled planning baseline
 
-The BMC 26.4 Model Builder documentation says EXCLUDE89 affects the MLC Planning **baseline cost calculation only**. Plans still use the original LPAR activity. The Workbench models that distinction on its captured-GP profiles. It does not substitute recorded SMF70LAC or an IBM charge for a modeled value. [EXCLUDE89 rule definition](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/UIE-and-SCRT-commands/EXCLUDE89-command/Adding-EXCLUDE89-commands-to-a-Model-Builder-Task/) · [MLC Planning source scope](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Developing-cost-reduction-plans/MLC-Planning-tool-overview/)
+In a captured-GP scenario, EXCLUDE89 affects the **baseline cost calculation only**. Planned activity still uses the original LPAR workload. Keep the modeled values separate from reported SMF70LAC and invoiced charges.
 
 In **Modeled product peaks by usage month**, compare three quantities:
 
@@ -46,7 +46,7 @@ In **Modeled product peaks by usage month**, compare three quantities:
 
 The last included hour's **site-local start** determines the rule and usage label. The endpoint table displays that label beside the **exclusive UTC end** of the four-hour window. If a rule matches that site hour, the targeted LPAR's whole window contribution is withheld for that baseline candidate. Earlier work remains available for any other eligible window. Windows spanning a usage boundary can use the preceding captured hours. Ordinary CPC comparisons still cover the full GP horizon. An unverified local/UTC alignment, unknown membership or missing GP withholds the affected estimate. A fully excluded window set has no peak or price. Known inactive endpoints can yield zero without a peak timestamp. Measured zero on active endpoints can rank and tie.
 
-Where a rule actually affects or may affect the captured endpoint scope, or MVM applies, the product comparison uses the model's calendar or [BMC usage-month period](USAGE-PERIOD.md). An out-of-horizon, disabled or nonmatching rule preserves the previous planner and its saved-plan identity. When prices are enabled, all three columns use the effective usage-month tariff table unless the user selects an explicit override. MVM version prices are withheld for applicable CPC/usage months. The price differences are **baseline minus reference** for the rule and **scenario minus reference** for the workload edit. A no-op has zero workload change. In a scoped report the exported JSON preserves the selected usage month and evaluation table, as well as ordered steps and model identity. Without price display enabled, the data does not contain tariffs, tariff tables or currency.
+Where a rule actually affects or may affect the captured endpoint scope, or MVM applies, the product comparison uses the model's calendar or [day-2 usage-month period](USAGE-PERIOD.md). An out-of-horizon, disabled or nonmatching rule preserves the previous planner and its saved-plan identity. When prices are enabled, all three columns use the effective usage-month tariff table unless the user selects an explicit override. MVM version prices are withheld for applicable CPC/usage months. The price differences are **baseline minus reference** for the rule and **scenario minus reference** for the workload edit. A no-op has zero workload change. In a scoped report the exported JSON preserves the selected usage month and evaluation table, as well as ordered steps and model identity. Without price display enabled, the data does not contain tariffs, tariff tables or currency.
 
 ### Reproduce the planning comparison
 
@@ -67,4 +67,4 @@ The evidence is synthetic. A rule withholds DEMOA1 from the declared product's c
 | EXCLUDE89 cost baseline | 37.5 | 82.5 DEMO |
 | Scenario after BATCH +3 h | 57.5 | 142.5 DEMO |
 
-The rule changes the comparison by −127.5 DEMO, and the shift changes it separately by −67.5 DEMO from the reference. The other price row uses its own scope. These are partial-capture estimates, not the native BMC complete-month baseline, entitlement calculation, invoice or prediction. A same-input BMC/SCRT result and site pricing data remain necessary for reconciliation. [Acceptance tests](test_planning_exclude89.py)
+The rule changes the comparison by −127.5 DEMO, and the shift changes it separately by −67.5 DEMO from the reference. The other price row uses its own scope. These estimates cover the sample only. Check them against a full period and site pricing before relying on them.

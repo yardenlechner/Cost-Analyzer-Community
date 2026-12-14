@@ -1,6 +1,6 @@
 # Cross-LPAR WLM workloads
 
-Use this report to see how much a named WLM workload contributed on each configured LPAR on one CPC in the same UTC hour. The report keeps an unexplained or missing contribution visible beside the known subtotal. This workflow is inspired by the BMC Workload Views interval breakdown across listed LPARs. The Workbench does not reproduce BMC's MLC-product or TFP-solution scope, R4HA peak allocation, or proprietary workload derivation. [BMC Workload Views](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm2401/Using/Generating-cost-analysis-reports/Working-with-the-Monthly-Reporting-tools/Drill-down-levels-for-Monthly-Summary-Reports/Viewing-aggregated-workloads-across-LPARs/)
+Use this report to see how much a named WLM workload contributed on each configured LPAR on one CPC in the same UTC hour. The report keeps an unexplained or missing contribution visible beside the known subtotal.
 
 ## Reproduce the report
 

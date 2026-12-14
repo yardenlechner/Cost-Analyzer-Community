@@ -56,7 +56,7 @@ def summary_page(path, inputs, model):
 
 
 def boundary_fixture(path):
-    # The day-one 23:00 row still belongs to January on the BMC basis.
+    # The day-one 23:00 row still belongs to January on the day-2 basis.
     start, boundary = datetime(2025,2,1,19), datetime(2025,2,2)
     totals = [(100,55,12),(90,65,18),(10,20,14),(60,40,17),(0,0,0),(25,15,90),(5,5,40)]
     model = json.loads((EXAMPLES/"evidence-model.json").read_text())

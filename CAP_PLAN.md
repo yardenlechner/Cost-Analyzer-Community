@@ -20,5 +20,3 @@ The JSON contract includes a CPC, effective hour with an explicit UTC offset, wo
 - `max_backlog` optionally limits the outstanding CPC queue in million service units. A breach rejects the plan. A nonempty queue at the horizon is returned by workload and suppresses the comparable peak-reduction figure. The application never pads missing hours with assumed zero demand.
 
 Only peaks of windows ending in the evaluation horizon enter the reported before/after comparison; the original pre-plan hours are preserved as history. The two additional all-complete-input-window peak metrics include unaffected earlier windows so an unchanged earlier peak cannot masquerade as a saving. The calculation does not predict job response time, WLM quantum decisions, billing, or uncaptured GP demand in profiles derived from RMF service classes. It models amounts of work in hourly buckets.
-
-[BMC, Changing the Defined Capacity](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm263/Using/Developing-cost-reduction-plans/Overview-of-LPAR-and-Workload-plans/Working-with-a-plan-at-the-LPAR-level/Changing-the-Defined-Capacity/)

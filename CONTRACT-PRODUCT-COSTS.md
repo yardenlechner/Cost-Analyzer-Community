@@ -2,7 +2,7 @@
 
 Supply product charges alongside the existing contract configuration and monthly budget CSV. The **Contract and consumption** report links to **Software cost by product** when the optional file is present. The Workbench's full analysis accepts the file in **Contract costs by product** and uses the existing price-display option. The panel filters product detail by product and billing month without changing any of the twelve authoritative control rows. The portable demo is at `Start.html#contract-products-contract`.
 
-BMC reports the actual and projected contributions of individual MLC products by contract billing month and keeps the total independent of product selection. This panel reconciles **operator-supplied** monthly evidence and rolls it up from the start of the contract. It does not model invoices, allocate the control's remaining balance to products, use scenario tariffs or measured MSU, or read native BMC exports. The separate budget-variance report is unchanged. [BMC 26.4 Software Cost by Product](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Generating-cost-analysis-reports/Quadrant-charts/Cost-by-Billing-Month-quadrant/Accessing-and-working-with-the-Software-Cost-by-Product-view/)
+This panel reconciles **operator-supplied** monthly evidence and rolls it up from the start of the contract. It does not model invoices, allocate the control's remaining balance to products, use scenario tariffs or measured MSU. The separate budget-variance report is unchanged.
 
 ## Input and arithmetic
 

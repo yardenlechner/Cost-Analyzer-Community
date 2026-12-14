@@ -1,4 +1,5 @@
 """Portable HTML for the operator-supplied Production consumption plan."""
+from usage_period import period_label
 from base64 import b64encode
 from html import escape
 from pathlib import Path
@@ -250,10 +251,10 @@ def render(report, monthly_csv, cumulative_csv):
 <p><a href="summary.html">Capacity report</a> · <a href="tfp-monthly.html">TFP monthly solution usage</a></p>
 <h1>TFP Production plan</h1>
 <h2>{value(report['solution_name'])} ({value(report['solution_id'])})</h2>
-<p>{value(first['usage_month'])} through {value(last['usage_month'])} on the {value(report['usage_period'])} usage-month basis.
+<p>{value(first['usage_month'])} through {value(last['usage_month'])} on the {value(period_label(report['usage_period']))} usage-month basis.
 Site-local window from {value(first['period_start'][:10])} up to, but not including, {value(last['period_end_exclusive'][:10])}.</p>
 <p>Compare the supplied baseline with a change to selected forecast quantities for this Production solution.
-DevTest and unassigned LPARs are outside this comparison. This is not an IBM licensed meter, BMC forecast,
+DevTest and unassigned LPARs are outside this comparison. This is not an IBM licensed meter, statistical forecast,
 vendor bill, or estimate of individual job or STC changes.</p>
 <p>{status} {annual['observed_months']} observed, {annual['forecast_months']} forecast,
 {len(annual['missing_usage_months'])} missing. Annual entitlement: {entitlement}.</p>

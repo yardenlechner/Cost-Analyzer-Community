@@ -1,4 +1,5 @@
 """Portable monthly usage evidence report."""
+from usage_period import period_label
 from base64 import b64encode
 from html import escape
 
@@ -35,7 +36,7 @@ def row(item):
         show(item["cpc"]),
         show(item["physical_cpc"]) + "<br>" + show(item["roster_lpars"]),
         f'{show(item["period_start"])} to {show(item["period_end_exclusive"])} (exclusive)<br>'
-        f'{show(item["usage_period"])} · site minus UTC {show(site)} seconds',
+        f'{show(period_label(item["usage_period"]))} · site minus UTC {show(site)} seconds',
         f'{item["paired_hours"]}/{expected} paired, {item["dispatch_hours"]}/{expected} GP, '
         f'{item["raw_r4ha_hours"]}/{expected} raw R4HA<br>{item["outside_model_hours"]} outside model'
         f'<br>{STATUSES[item["status"]]}<br>{scope}',

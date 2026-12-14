@@ -34,7 +34,7 @@ The query reuses the analyzer's SMF 89 activity derivation, hourly LPAR means, c
 
 `site_store.query(root, model, output=None, *, activity=None)` accepts a JSON path or model dictionary. It returns a JSON-compatible dictionary with keys `model`, `capacity`, `monthly`, `counts` and `provenance`. Omitting output leaves the report in memory. Query needs no original captures or mapping file.
 
-Run `python -m unittest -v test_site_store` with DuckDB installed. Coverage includes the CLI, comparison against the regular ZIP, four decoded families, rollback and retry, and a late day spanning two usage months. These fixtures do not establish production throughput or independent BMC or IBM agreement.
+Run `python -m unittest -v test_site_store` with DuckDB installed. Coverage includes the CLI, comparison against the regular ZIP, four decoded families, rollback and retry, and a late day spanning two usage months. These fixtures do not establish production throughput or agreement with independent site results.
 
 ## History in Studio
 

@@ -1,4 +1,5 @@
 """Contract report panel for a separate, explicitly targeted cost-table scenario."""
+from usage_period import period_label
 from base64 import b64encode
 from html import escape
 
@@ -134,7 +135,7 @@ def render(report, csv_bytes, replay):
                            MONTH_STATUS[row["forecast_status"]]])+"</tr>")
         if row["scopes"]:
             items = "".join("<tr>"+view_scope(entry)+"</tr>" for entry in row["scopes"])
-            detail = (f'<p>{show(row["usage_period"])} · {show(row["period_start"])} to '
+            detail = (f'<p>{show(period_label(row["usage_period"]))} · {show(row["period_start"])} to '
                       f'{show(row["period_end_exclusive"])} exclusive, site local · {show(effective_table)}</p>')
             scope_tables.append(f'<details data-forecast-scope="{show(billing)}"><summary>{show(billing)} · usage '
                                 f'{show(row["mapped_usage_month"])} · pricing scope</summary>{detail}'

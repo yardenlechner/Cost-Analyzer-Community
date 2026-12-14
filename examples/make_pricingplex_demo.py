@@ -1,4 +1,4 @@
-"""Repeat the declared synthetic 70-1 and 89-1 patterns across a BMC usage boundary."""
+"""Repeat the declared synthetic 70-1 and 89-1 patterns across a day-2 usage boundary."""
 from datetime import datetime, timedelta
 import json
 from pathlib import Path

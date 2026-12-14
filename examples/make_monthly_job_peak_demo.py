@@ -1,4 +1,4 @@
-"""Add hand-authored SMF 30 jobs to the two complete BMC peak-contributor usage months."""
+"""Add hand-authored SMF 30 jobs to the two complete day-2 peak-contributor usage months."""
 import argparse
 from datetime import datetime, timedelta
 from pathlib import Path

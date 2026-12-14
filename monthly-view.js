@@ -124,7 +124,7 @@ function monthTable(selection,present=false){
  return {headers,records};
 }
 const usagePeriodHeaders=['Usage period basis','Period start (inclusive)','Period end (exclusive)'];
-const usageBasis=month=>month.usage_period==='bmc'?'BMC/SCRT usage period (site local)':'Calendar month (site local)';
+const usageBasis=month=>month.usage_period==='bmc'?'Day-2 usage period (site local)':'Calendar month (site local)';
 const usagePeriodFields=month=>[usageBasis(month),month.period_start,month.period_end_exclusive];
 const usagePeriodText=month=>usageBasis(month)+' · '+monthStamp(month.period_start)+' inclusive to '+monthStamp(month.period_end_exclusive)+' exclusive';
 const gapHeaders=['Missing capacity hours','Unknown activity hours','Outside model hours'];

@@ -29,4 +29,4 @@ Run the browser-only app from a hosted or local build. The table lists the check
 |---|---|---|---|
 | `examples/synthetic70.rdw` and `examples/evidence89.rdw` | `examples/synthetic70-map.csv` | `DEMO / DM000001` with completeness attested | CPC-A 155 MSU and registered product 155 MSU |
 
-[Browser Workbench build and operation](webapp/README.md) · [BMC Model Builder tasks](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Setting-up-BMC-AMI-Cost-Management/Defining-Model-Builder-Tasks/)
+[Browser Workbench build and operation](webapp/README.md)

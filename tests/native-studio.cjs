@@ -95,7 +95,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     const status = Object.fromEntries(checks.map(row => [row.code, row.status]));
     assert.equal(status.VALIDATION_RUN, 'PASS');
     assert.equal(status.MONTHLY_PEAKS, 'PASS');
-    assert.equal(status.BMC_REFERENCE, 'NOT_TESTED');
+    assert.equal(status.EXTERNAL_REFERENCE, 'NOT_TESTED');
 
     await page.locator('#open-studio').click();
     await studio.locator('[data-act=import]:visible').first().click();

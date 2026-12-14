@@ -1,6 +1,6 @@
 # Dated scenario charges with a fixed base and progressive tiers
 
-A named scenario cost table can add a fixed base once per active CPC/product usage month and a progressive charge for its peak MSU. The **MLC Monthly Summary** and its scoped CSV show the applied base, tiered usage charge, total, one-MSU increment, and the reason a charge is unavailable. These are operator-supplied scenario rules, not commercial terms inferred from SMF or a vendor bill. BMC's editor documents a base charge plus MSU-range coefficients for several pricing metrics, with flat-only FWLC as a separate option. Its active-table workflow also differs from the Workbench's explicit historical usage-month mapping. [BMC pricing metrics](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Setting-up-BMC-AMI-Cost-Management/Editing-the-cost-coefficients/Using-the-MSU-Cost-Editor/Pricing-Metric-types/) · [BMC active tables](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Setting-up-BMC-AMI-Cost-Management/Editing-the-cost-coefficients/Using-the-MSU-Cost-Editor/Setting-a-cost-table-as-active/)
+A named scenario cost table can add a fixed base once per active CPC/product usage month and a progressive charge for its peak MSU. The **MLC Monthly Summary** and its scoped CSV show the applied base, tiered usage charge, total, one-MSU increment, and the reason a charge is unavailable. These are operator-supplied scenario rules, not commercial terms inferred from SMF or a vendor bill.
 
 ## Model the rule
 
@@ -33,7 +33,7 @@ The composite rule requires `base_if_active` and `bands`. Its amounts are nonneg
 
 Use the [percentage edit](COST-COEFFICIENT-ADJUSTMENT.md) to change explicitly selected coefficients without moving the tier boundaries or activation dates, and to save a reusable scenario model.
 
-Pricing uses the Workbench's [selected local usage-period basis](USAGE-PERIOD.md). Billing labels are display and export metadata, not the effective date of the scenario rule. With BMC periods, February 1 at 23:00 still uses January's rule. A calendar model instead puts that hour in February.
+Pricing uses the Workbench's [selected local usage-period basis](USAGE-PERIOD.md). Billing labels are display and export metadata, not the effective date of the scenario rule. With day-2 periods, February 1 at 23:00 still uses January's rule. A calendar model instead puts that hour in February.
 
 | Evidence | Applied base | Tiered usage |
 |---|---:|---:|
@@ -100,6 +100,6 @@ python cost_analyzer.py examples/gp-control.rdw \
 python -m unittest test_base_tier_pricing
 ```
 
-The complete synthetic BMC January window charges **100 + 10 × 2 = 120 DEMO** at the tier boundary and **100 + 10 × 2 + 1 × 3 = 123 DEMO** at 11 MSU. The next usage month uses the renewal rule to charge **110 + 10 × 2.50 + 1 × 4.25 = 139.25 DEMO** at 11 MSU. The active zero product shows its base, and a known inactive product shows a numeric zero. Regenerate with `--gap` to keep the February 11-MSU observed value but withhold that CPC's February charge. The two independent billing labels remain April and May.
+The synthetic window from January 2 through February 1 charges **100 + 10 × 2 = 120 DEMO** at the tier boundary and **100 + 10 × 2 + 1 × 3 = 123 DEMO** at 11 MSU. The next usage month uses the renewal rule to charge **110 + 10 × 2.50 + 1 × 4.25 = 139.25 DEMO** at 11 MSU. The active zero product shows its base, and a known inactive product shows a numeric zero. Regenerate with `--gap` to keep the February 11-MSU observed value but withhold that CPC's February charge. The two independent billing labels remain April and May.
 
 In the separate captured-GP example, the starting 80-MSU modeled window gives 330 DEMO. Shifting BATCH three hours drops the registered product to a modeled 40 MSU and 210 DEMO with the same base. Changing both workloads to zero leaves product activity fixed and shows the 100-DEMO base. **Dated base plus tiers planner** in `Start.html` opens this example. No genuine invoices, vendor eligibility rules, or production bills were used.

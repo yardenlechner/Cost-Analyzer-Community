@@ -2,7 +2,7 @@
 
 Compare recorded processor time on one CPC and product in two usage months. In the normal report ZIP or hosted Workbench, open **MLC Monthly Summary → Monthly Job/STC peak window comparison**. The ordinary **Jobs in peak window** index and matching product’s **Job/STC details** also link to the comparison. The portable example is `Start.html#monthly-job-peak-comparison`.
 
-The [BMC 26.4 Job/STC report](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Generating-cost-analysis-reports/Working-with-the-Monthly-Reporting-tools/Drill-down-levels-for-Monthly-Summary-Reports/Working-with-the-Job-STC-Report/) documents four-hour interval selection, measured CPU and identifiable job rows. This Workbench report compares two such local measurement windows. It does not reproduce a BMC cross-month report, vendor measured coverage, product CPU, MSU attribution, cost, or WLM membership.
+Select two four-hour measurement windows. Compare recorded job identities and CPU time. These records alone cannot establish workload membership, product CPU, MSU attribution or cost.
 
 ## Select two peaks
 
@@ -28,7 +28,7 @@ python cost_analyzer.py /tmp/monthly-jobs/contributors-capture.rdw \
 python -m unittest test_monthly_job_peak_comparison
 ```
 
-The generator extends the existing native-format synthetic RMF 70-1 January and leap-February **BMC day-two** fixture with 32 synthetic SMF 30 records, including one exact duplicate. CPC-A's 100-MSU January peak ties at February 1 22:00 and 23:00 local. Its 120-MSU February peak ties at February 2 00:00 and March 1 23:00. The supplied selection picks the two 23:00 ties, one in each usage month. Both measured windows therefore start at 20:00 local. The RMF writer clock is UTC+02:00.
+The generator extends the existing native-format synthetic RMF 70-1 January and leap-February **day-two** fixture with 32 synthetic SMF 30 records, including one exact duplicate. CPC-A's 100-MSU January peak ties at February 1 22:00 and 23:00 local. Its 120-MSU February peak ties at February 2 00:00 and March 1 23:00. The supplied selection picks the two 23:00 ties, one in each usage month. Both measured windows therefore start at 20:00 local. The RMF writer clock is UTC+02:00.
 
 | Detail | Reference CPT/CPS sec | Compared CPT/CPS sec | Result |
 |---|---:|---:|---|
@@ -38,4 +38,4 @@ The generator extends the existing native-format synthetic RMF 70-1 January and 
 
 ALPHA's January `(CPT, CPS)` by hour is `(16,4)`, `(0,0)`, `(30,6)`, `(90,18)`. The 19:50–20:10 record contributes half of its 12/4 seconds, the 22:45–23:15 record contributes half of its 60/12 seconds to each of two hours (duplicate ignored), and the 23:30–00:30 record contributes half of its 80/16 seconds before the exclusive bound. The 23:00 hour also has an independent 20/4 record. The compared hours contribute `(8,1)`, `(10,2)`, `(20,3)`, `(30,4)`. Both months recycle `SAMENAME / JOB00001` with multiple reader starts. The same-named CPC-B record contributes neither of its 900-second timers to CPC-A. Selecting the 22:00 January tie instead gives 52/12 reference seconds and a combined change of +14 if the March 1 tie remains selected. Omitting both explicit endpoints selects two overlapping four-hour windows and withholds all changes.
 
-Use `--variant gap`, `--variant machine`, or `--variant job-clock` on the fixture generator to break the usage coverage, native physical scope, or SMF 30 TOD corroboration. Browser acceptance drives the hosted advanced form through local Python, checks the Monthly Summary link and tie replay, compares the download bytes with the CLI, and opens the network-disabled portable demo. No same-input licensed vendor results are available.
+Use `--variant gap`, `--variant machine`, or `--variant job-clock` on the fixture generator to break the usage coverage, native physical scope, or SMF 30 TOD corroboration. Browser acceptance drives the hosted advanced form through local Python, checks the Monthly Summary link and tie replay, compares the download bytes with the CLI, and opens the network-disabled portable demo. Use independent site measurements for operational validation.

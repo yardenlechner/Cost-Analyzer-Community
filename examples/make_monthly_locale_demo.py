@@ -1,4 +1,4 @@
-"""Generate a fully covered BMC leap-February with exact custom-currency charges."""
+"""Generate a fully covered day-2 leap-February with exact custom-currency charges."""
 import argparse
 from datetime import datetime, timedelta
 import json

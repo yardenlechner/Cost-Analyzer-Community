@@ -1,6 +1,6 @@
 # Compare captured WLM work at two monthly product peaks
 
-The BMC Top Contributors workflow compares product usage across periods and can show a workload under its CPC and LPAR. Actual cost and cost change are not calculated for workloads or LPARs. Workbench compares the **captured GP seconds at two selected raw product peak occurrences**, without estimating a workload's R4HA, product consumption or cost. [BMC 26.4 Top Contributors Report](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Generating-cost-analysis-reports/Quadrant-charts/Contract-Summary-quadrant/Accessing-the-Top-Contributors-Report/)
+Choose two product peak occurrences to compare **captured GP seconds** by workload, CPC and LPAR. This measure alone cannot establish a workload's R4HA, product consumption or cost.
 
 ## Select two actual occurrences
 
@@ -18,7 +18,7 @@ Pass `--monthly-wlm-contributors selection.json` with the model, an explicit SID
 }
 ```
 
-The two labels are the model's usage months (calendar or BMC day-two), not mapped billing labels. Each occurrence is the **site-local start of the endpoint hour** of an ordinary raw first peak at the chosen CPC, not a second distinct peak or a reduced peak. Omit the occurrence fields to use the earliest tied hour. If you supply an hour, it must exactly match an actual tying occurrence. The HTML lists the tied occurrences and lets you download an alternate selection to rerun against the same model and capture. It does not display alternate numbers without rebuilding. Each audited window includes the endpoint and the three preceding site hours, even across a usage-month boundary.
+The two labels are the model's usage months (calendar or day-two), not mapped billing labels. Each occurrence is the **site-local start of the endpoint hour** of an ordinary raw first peak at the chosen CPC, not a second distinct peak or a reduced peak. Omit the occurrence fields to use the earliest tied hour. If you supply an hour, it must exactly match an actual tying occurrence. The HTML lists the tied occurrences and lets you download an alternate selection to rerun against the same model and capture. It does not display alternate numbers without rebuilding. Each audited window includes the endpoint and the three preceding site hours, even across a usage-month boundary.
 
 ## Read the evidence and limits
 
@@ -39,4 +39,4 @@ python cost_analyzer.py /tmp/monthly-wlm/monthly-wlm-capture.rdw \
   --monthly-wlm-contributors examples/monthly-wlm-selection.json --out /tmp/monthly-wlm/audit.zip
 ```
 
-The complete synthetic BMC months reach ordinary raw product peaks of 100 MSU in January and 120 in February, two tied occurrences in each. At the default endpoints, BATCH falls from 120 to 48 GP seconds and ONLINE rises from 48 to 120, while the ZERO workload records zero in both. SPARE is excluded from the CLI fixture. Choosing January's later tie gives 84 seconds each for BATCH and ONLINE with the same raw peak. A missing 72 interval leaves the raw peak alone but makes comparative GP changes unavailable. The portable demo uses the same raw Capacity fixture with SPARE included at measured zero workload. These are invented measurements in native layouts, not licensed BMC contributor values. [CLI tests](test_monthly_wlm_contributors.py)
+The complete synthetic day-2 months reach ordinary raw product peaks of 100 MSU in January and 120 in February, two tied occurrences in each. At the default endpoints, BATCH falls from 120 to 48 GP seconds and ONLINE rises from 48 to 120, while the ZERO workload records zero in both. SPARE is excluded from the CLI fixture. Choosing January's later tie gives 84 seconds each for BATCH and ONLINE with the same raw peak. A missing 72 interval leaves the raw peak alone but makes comparative GP changes unavailable. The portable demo uses the same raw Capacity fixture with SPARE included at measured zero workload. The examples use synthetic measurements in native record layouts. [CLI tests](test_monthly_wlm_contributors.py)

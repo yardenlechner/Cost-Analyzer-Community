@@ -20,7 +20,7 @@ For a supplied published P5 example, choose the optional historical reference JS
 
 To import the supported native IBM SCRT 28.2.3 CP037 file, select the two native fields (report and explicit CPC/product/site-clock scope JSON) and enable historical capacity. Follow **Compare contributors from supplied native P5** from the main report. This compares the reported hour only. [Accepted layout](../HISTORICAL-PEAK-REFERENCE.md#import-an-original-native-p5-report)
 
-To compare one monthly CPC/product scope with independently normalized hourly evidence, attach the optional monthly reference JSON to the full model form. Open **Monthly reference reconciliation** from **MLC Monthly Summary**. Normalized JSON is not a native BMC/SCRT download. [Contributor comparison](../MONTHLY-REFERENCE.md)
+To compare one monthly CPC/product scope with independently normalized hourly evidence, attach the optional monthly reference JSON to the full model form. Open **Monthly reference reconciliation** from **MLC Monthly Summary**. Normalized JSON is not a native SCRT download. [Contributor comparison](../MONTHLY-REFERENCE.md)
 
 In **MLC Monthly Summary**, choose a **Reporting format** for the visible monthly report and print view. The date, number and currency display changes without changing the site-clock period, the currency code, price visibility, or canonical CSV. [Monthly reporting format and example](../MONTHLY-LOCALE.md)
 
@@ -65,4 +65,3 @@ When opening the raw standalone HTML through `file:`, quick analysis and exports
 Run `python browser/build.py` to build `SMF-Workbench.html` and copy its worker to the project root. Run `python browser/build_runtime.py` after changing the Python engine to rebuild its source ZIP. Run `python refresh_demo.py` to embed the uploader and updated reports in the offline demo.
 
 The optional full-analysis Container activity CSV adds a separate monthly MAX report and scoped export without changing ordinary capacity or supplied reductions. See [input, audit, and replay](../MONTHLY-CONTAINER-ACTIVITY-MAX.md).
-

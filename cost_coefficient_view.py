@@ -33,7 +33,7 @@ def render(report, edited, replay):
 <p>Original usage-month activation start(s) · {escape(months)}. Each activation applies until the next model event.</p>
 {evidence}
 <p>Only these selected monetary coefficients were multiplied. Currency, tier thresholds, activation dates, unselected fields,
-other tables and legacy default tariffs were not changed. These are site-supplied scenario rates, not BMC or IBM billing terms.</p>
+other tables and legacy default tariffs were not changed. The site supplies these rates for scenario planning.</p>
 <p>{link('adjusted-cost-model.json', edited, 'Download adjusted model')} · {link('cost-coefficients-input.json', replay, 'Download bound adjustment input')}</p>
 <p>Use the adjusted model without an adjustment input to build again. Or use the bound adjustment with the original source model.
 Reuse the same SMF capture and any separate product-activity or Model Builder command inputs when reproducing the full report.</p></html>'''

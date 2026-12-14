@@ -2,7 +2,7 @@
 
 Group recorded Jobs and started tasks in one four-hour window. Open **Job/STC Suites** from the ordinary Capacity report or **Jobs in peak window** index. The hosted advanced analysis takes the same selection file and the offline demo opens at `Start.html#job-stc-suites`.
 
-BMC describes Suites as user-defined groups of Jobs and STCs declared through UIE. This Workbench report accepts its own explicit site rules. It does not import UIE, verify BMC's workload accounting, or implement TFP planning, MLC product attribution, or charges. [BMC 26.4 workload groupings](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Getting-started/Overview-of-BMC-AMI-Cost-Management/Cost-Management-workloads/)
+Define each suite with explicit site rules for jobs and started tasks. The report uses the measured work of the selected runs. It does not infer suite membership, product attribution or charges.
 
 ## Use a monthly window in Overview
 
@@ -37,7 +37,7 @@ python cost_analyzer.py /tmp/job-suites/contributors-capture.rdw \
 python -m unittest test_job_stc_suites
 ```
 
-The same native-format synthetic capture used for the [two monthly peaks](MONTHLY-JOB-PEAK-COMPARISON.md) supplies 20:00 through 23:59 on 1 February 2024, CPC-A, in BMC January usage. There is one exact repeat and three apportioned intervals. The validated clock is local UTC+02:00.
+The same native-format synthetic capture used for the [two monthly peaks](MONTHLY-JOB-PEAK-COMPARISON.md) supplies 20:00 through 23:59 on 1 February 2024, CPC-A, in the usage month starting January 2. There is one exact repeat and three apportioned intervals. The validated clock is local UTC+02:00.
 
 | Scope | CPT sec | CPS sec | Combined sec |
 |---|---:|---:|---:|

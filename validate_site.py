@@ -13,7 +13,7 @@ CODES = (
     "VALIDATION_RUN", "RDW_BOUNDARIES", "RECORD_INVENTORY", "SUPPORTED_DECODE",
     "MEASUREMENT_START", "DUPLICATE_INTERVALS", "CONFLICTING_INTERVALS", "SID_MAPPING",
     "MODEL_BUILD", "MODEL_COVERAGE", "REGISTRATION_MAPPING", "HOURLY_TOTALS",
-    "MONTHLY_PEAKS", "HOURLY_LAC", "R4HA_REBUILD", "BMC_REFERENCE",
+    "MONTHLY_PEAKS", "HOURLY_LAC", "R4HA_REBUILD", "EXTERNAL_REFERENCE",
     "SCRT_REFERENCE", "MONTHLY_REFERENCE",
 )
 STATUSES = ("FAIL", "WARNING", "PASS", "NOT_TESTED")
@@ -27,6 +27,9 @@ def _statuses(checks):
         if type(row) is not dict:
             raise ValueError("Invalid check")
         code, status = row.get("code"), row.get("status")
+        # Accept the original v1 identifier in saved private reports.
+        if code == "BMC_REFERENCE":
+            code = "EXTERNAL_REFERENCE"
         if (type(code) is not str or code not in CODES or code in found
                 or type(status) is not str or status not in STATUSES):
             raise ValueError("Invalid check code or status")

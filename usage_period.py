@@ -8,9 +8,14 @@ CALENDAR = "calendar"
 BMC = "bmc"
 CLOCK_BASES = {
     CALENDAR: "Site-local calendar month, first day inclusive to first day of next month exclusive.",
-    BMC: "Site-local BMC/SCRT usage period, second day inclusive to second day of next month exclusive.",
+    BMC: "Site-local usage period, second day inclusive to second day of next month exclusive.",
 }
 HOUR = timedelta(hours=1)
+
+
+def period_label(mode):
+    """Display the model's boundary rule while keeping serialized identifiers stable."""
+    return "Day-2" if mode == BMC else "Calendar" if mode == CALENDAR else mode
 
 
 def site_hour(value):

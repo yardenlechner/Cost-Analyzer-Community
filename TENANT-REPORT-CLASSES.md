@@ -2,7 +2,7 @@
 
 Open **Job/STC details** for a product and CPC in the normal capacity report, then choose **View Tenant Report Class observations**. The existing window links select the endpoint, and the same LPAR checkboxes scope both the table and its CSV. The tenant selector can narrow the observations to one named report class. These are hourly observations shown in product context, **not CPU assigned to the product**.
 
-BMC 26.4 shows Tenant Report Classes in the MLC product's **Workloads by Report Class** view. It identifies these classes separately and lets the operator select workloads and inspect an interval, starting at peak by default. Workbench implements a similar contextual drill-down using recorded SMF 72-3 tenant flags. It does not discover Collocated container membership, tenant identity, software license eligibility, discount entitlements or charges. [BMC tenant activity drill-down](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Managing-Container-Pricing/Viewing-Tenant-Report-Class-activity-related-to-Collocated-containers/)
+Use recorded SMF 72-3 tenant flags to inspect report classes in the selected product window. The initial interval is the peak. A class alone cannot identify a customer, establish container membership or determine a discount.
 
 ## Build and select an interval
 
@@ -29,7 +29,7 @@ The selected hour and the preceding three site-local hours use the endpoint's el
 
 The example's registered product peaks at 11:00 site local. At 09:00 on DEMOA1, `AUX` contributes a tenant observation of 40 GP seconds and 6 million SU (four 10-second quarters at alternating 0.1 and 0.2 million SU per second). The ordinary `AUXRPT` view independently records 100 GP seconds. The service view is still 120 GP seconds and 18 million SU, including service class `AUX`. The overlapping observations are not added to it. DEMOA2's `AUX` records only 10 known GP seconds and 1 known million SU at 09:00. One quarter is unavailable and one is missing, so there is no whole-hour total. At 10:00 DEMOA1 has no `AUX` observation and DEMOA2 is excluded for this product. At 11:00 DEMOA1 has four measured zero quarters. At 08:00 DEMOA1 has tenant records, but the product is inactive there. Switching to the 14:00 endpoint selects DEMOA2 alone.
 
-Regenerate the binary and model with `python3 examples/make_tenant_report_classes.py examples`. The records are invented using native SMF layouts and the repo's binary builders. No native BMC tenant view, named customer tenant, collocation designation, reduction, or licensing match has been verified. [Acceptance](test_tenant_report_classes.py)
+Regenerate the binary and model with `python3 examples/make_tenant_report_classes.py examples`. The records are invented using native SMF layouts and the repo's binary builders. No named customer tenant, collocation designation, reduction, or licensing match has been verified. [Acceptance](test_tenant_report_classes.py)
 
 With Playwright available, verify real hosted and portable product navigation and CSV downloads:
 

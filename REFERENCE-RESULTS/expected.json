@@ -12,7 +12,7 @@
     "mvm-monthly.json": "bbadd651d4cb3c33e24bb1ac982d46dd502356d2ea67b5b786ae28c6ed2fd7ba",
     "product-audit.csv": "3fac5fbf14b5629c5c51ae5beba1f31f7a73ad19fd72417923df6b1f64e61b1a",
     "registrations.csv": "d79a7862ea6d4c6f62076c4fa6fd6cfdf711de23c0e769af180b8f8d78a334d9",
-    "summary.html": "d86a5df28cf98308d9332d5b5a2a2fa92d33bc35989e180a6b2c8b7c4d668311",
+    "summary.html": "10ed48960e9dad0ef5a4eb052208edf5d32b2652f51973c49c495cf961f237b6",
     "workloads.csv": "7cd8f52a89a0b8aa316595024bf206a779c15080a947b5deb582525492180e9c"
   },
   "operations": {
@@ -46,7 +46,7 @@
     "product-jobs-2.html": "d5b7b971e9490f46fdf33b3c429b1bff6d4660608f19999a9ecd45723919ebcc",
     "product-jobs-2.json": "b96d3704a584964e84f5d517cb40a4b705aefdcfec7351471c2972a227b9ae82",
     "registrations.csv": "edf17dd8083be16ad22b918533ae7d6a36dfdfa157b008f75dd9e4f7d925c1e1",
-    "summary.html": "edb00d987eab1f28e10a5478f2d5d2130143056077d203dd4d080de970c46b2f",
+    "summary.html": "0493e2463d8f9f5849d8534d275cf2753d20626cded66355f385dec08d2590f6",
     "workloads.csv": "af4962bff47e176a49cc38bf41a16e14c8466875f66b2022abce4be1280b9e6e"
   }
 }

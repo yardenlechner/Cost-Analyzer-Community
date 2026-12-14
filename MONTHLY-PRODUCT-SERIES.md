@@ -22,4 +22,4 @@ The same report can be opened from **Two-CPC example** in [Start.html](Start.htm
 COST_ANALYZER_TEST_BROWSER=/path/to/chromium-launcher python3 -m unittest -v test_monthly_product_series
 ```
 
-This comparison follows the documented BMC workflow for comparing time series and selecting points. It is based on local synthetic evidence, not same-input validation against a licensed BMC installation. The chart has its own [visible series CSV and PNG downloads](MONTHLY-CHART-EXPORT.md). No cost, cap adjustment, family or multi-CPC calculation is included. [BMC charting area](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Generating-cost-analysis-reports/Working-with-the-Monthly-Reporting-tools/Drill-down-levels-for-Monthly-Summary-Reports/Working-with-the-charting-area/)
+The chart has its own [visible series CSV and PNG downloads](MONTHLY-CHART-EXPORT.md). No cost, cap adjustment, family or multi-CPC calculation is included.

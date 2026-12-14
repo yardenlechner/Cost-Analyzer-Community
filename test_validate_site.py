@@ -50,11 +50,14 @@ class SiteTests(unittest.TestCase):
                 self.assertTrue(row[key])
         expected = dict.fromkeys(site.CODES, "PASS")
         expected["MODEL_COVERAGE"] = "WARNING"
-        for key in ("BMC_REFERENCE", "SCRT_REFERENCE", "MONTHLY_REFERENCE", "R4HA_REBUILD"):
+        for key in ("EXTERNAL_REFERENCE", "SCRT_REFERENCE", "MONTHLY_REFERENCE", "R4HA_REBUILD"):
             expected[key] = "NOT_TESTED"
         self.assertEqual({k: row["status"] for k, row in checks.items()}, expected)
         self.assertEqual(site.sanitized(report)["checks"],
                          [dict(code=k, status=v) for k, v in expected.items()])
+        legacy = copy.deepcopy(report)
+        next(row for row in legacy["checks"] if row["code"] == "EXTERNAL_REFERENCE")["code"] = "BMC_REFERENCE"
+        self.assertEqual(site.sanitized(legacy), site.sanitized(report))
         self.assertEqual({p["cpc"]: p["peak_msu"] for p in metrics["peaks"] if p["product"] is None},
                          {"CPC-A": "155", "CPC-B": "107"})
 

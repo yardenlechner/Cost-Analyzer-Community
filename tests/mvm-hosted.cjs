@@ -136,7 +136,7 @@ async function verifyBoundary(page, frame, expected) {
     assert.deepEqual(execFileSync('unzip',['-p',await zip.path(),'mvm-monthly.csv']),archiveCsv);
     await page.goto(origin+'/Start.html#mvm-usage-summary');
     await verifyBoundary(page,page.frameLocator('#mvm-usage-summary'),{jan,febB});
-    console.log('Verified calendar and BMC MVM scope audits and actual CSV bytes in the hosted and offline reports.');
+    console.log('Verified calendar and day-2 MVM scope audits and actual CSV bytes in the hosted and offline reports.');
   }finally{
     await browser?.close();
     server.kill();

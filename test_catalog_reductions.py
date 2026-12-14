@@ -82,7 +82,7 @@ class CatalogReductionTests(unittest.TestCase):
         with TemporaryDirectory() as scratch:
             f = Fixture(Path(scratch))
             original = {JAN:f.jan.read_bytes(), FEB:f.feb.read_bytes()}
-            # Model and month are distinct keys. The first day belongs to January only in BMC mode.
+            # Model and month are distinct keys. The first day belongs to January only in day-2 mode.
             jan, feb = f.attach(JAN,f.jan), f.attach(FEB,f.feb)
             self.assertEqual((jan['period_start'],jan['period_end_exclusive'],jan['row_count']),
                              ('2024-01-02T00:00:00','2024-02-02T00:00:00',12))

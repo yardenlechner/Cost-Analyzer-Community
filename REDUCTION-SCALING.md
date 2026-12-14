@@ -2,7 +2,7 @@
 
 Open **Reduction scaling plan** from the Capacity report after supplying a dated plan. In Workbench's full analysis upload the usual reductions CSV and **Percentage change in reductions** (JSON). In the CLI use `--reductions` with `--reduction-scaling-plan`. `Start.html#scaling-plan-reduction-scaling` shows the same example. The plan is an independent scenario alongside the unchanged **Hourly reductions** and **MLC Monthly Summary** baseline.
 
-BMC documents increasing or decreasing either Mobile or zCAP reduction activity on one LPAR while leaving that LPAR's workload unchanged. Here the input is an existing [Workbench reductions CSV](REDUCTIONS.md) with its documented local component labels and explicit CPC/product eligibility. The report does not calculate the original qualifying activity, change site eligibility, infer a license benefit, or compute charges. [BMC 26.4 Scaling LPAR R4HA Reduction Activity](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Developing-cost-reduction-plans/Overview-of-LPAR-and-Workload-plans/Working-with-a-plan-at-the-CPC-level/Scaling-LPAR-R4HA-Reduction-Activity-by-a-percentage/)
+The input is an existing [Workbench reductions CSV](REDUCTIONS.md) with its documented local component labels and explicit CPC/product eligibility. The report does not calculate the original qualifying activity, change site eligibility, infer a license benefit, or compute charges.
 
 ## Plan and evidence
 
@@ -17,7 +17,7 @@ BMC documents increasing or decreasing either Mobile or zCAP reduction activity 
 }
 ```
 
-Choose a known model CPC and LPAR and the exact policy spelling for Mobile or zCAP. Bounds must explicitly include the whole site-local hour and lie within the model. The end hour is excluded. The percentage is a signed plain decimal string or integer. For example, `-80` applies a factor of 0.2, `+25` applies 1.25, and `0` is an identity. Values below `-100` are invalid. The scope must contain at least one supplied amount, including an explicit zero. A missing row stays missing even when the factor is zero. Existing Calendar or BMC usage windows govern the separately ranked peaks.
+Choose a known model CPC and LPAR and the exact policy spelling for Mobile or zCAP. Bounds must explicitly include the whole site-local hour and lie within the model. The end hour is excluded. The percentage is a signed plain decimal string or integer. For example, `-80` applies a factor of 0.2, `+25` applies 1.25, and `0` is an identity. Values below `-100` are invalid. The scope must contain at least one supplied amount, including an explicit zero. A missing row stays missing even when the factor is zero. Existing Calendar or day-2 usage windows govern the separately ranked peaks.
 
 Only the selected amount is multiplied, exactly. Other LPARs, components, hours, raw usage and product activity are unchanged. The modeled combined known amounts cannot exceed the known gross LAC for any LPAR-hour, even when some of those components are not eligible for the displayed product. The check rejects an infeasible scenario without clipping and without replacing a prior archive. If gross capacity is missing, a transformed component is hypothetical input only, not an adjusted result. When a required component is missing, the affected adjusted hour stays unavailable. Inactive or fully excluded contributors do not need that component.
 

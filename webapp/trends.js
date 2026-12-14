@@ -333,7 +333,7 @@ globalThis.StudioTrends = (() => {
         </div>
         <div class="cluster tr-heading">${stack.length ? '<button type="button" class="btn" data-trend-back>← Back</button>' : ""}
         <div class="grow"><h2 tabindex="-1">${metrics[metric]} by ${grain}</h2>
-          <p class="small">${esc(context.cpc)} · ${esc(src.product ?? "All LPARs")} · ${span(start, end)} · Site‑local ${src.offset ? "BMC/SCRT (2nd to 1st)" : "calendar"}</p></div>
+          <p class="small">${esc(context.cpc)} · ${esc(src.product ?? "All LPARs")} · ${span(start, end)} · Site‑local ${src.offset ? "2nd through 1st" : "calendar"}</p></div>
         <div class="tr-key"><span>${change ? "Change" : metrics[metric]}</span>${compareBars ? `<span>${comparisons[compare]}</span>` : ""}</div></div>
         <div class="tr-chart ${change ? "tr-signed" : ""}" role="group" aria-label="${metrics[metric]} by ${grain}">${visible.map(chartPoint).join("")}</div>
         <div class="cluster"><p class="small grow" aria-live="polite">${fmt(overall.n)} of ${fmt(overall.expected)} known hours · Range average ${fmt(overall.average)} MSU</p>

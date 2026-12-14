@@ -176,8 +176,8 @@ sys.stdout.buffer.write(csv_bytes(report,(r for r in report["rows"] if r["curren
      assert.deepEqual(await auditRows(view),[aprilMatch,[...mayBasis,'139.25','139.25','0','Match']]);
      assert.equal(await view.locator('#product-changes-audit-count').innerText(),'DEMO · Matches 2 · Differences 0 · Unavailable 0');
      const info=view.locator('#product-changes-explanation');
-     assert.match(await info.innerText(),/2024-04 billed 120 DEMO · BMC usage 2024-01 · 10 MSU · Site scenario/);
-     assert.match(await info.innerText(),/2024-05 billed 139.25 DEMO · BMC usage 2024-02 · 11 MSU · Site renewal/);
+     assert.match(await info.innerText(),/2024-04 billed 120 DEMO · Day-2 usage 2024-01 · 10 MSU · Site scenario/);
+     assert.match(await info.innerText(),/2024-05 billed 139.25 DEMO · Day-2 usage 2024-02 · 11 MSU · Site renewal/);
      assert.match(await info.innerText(),/prior tariff 123 DEMO · Quantity [+]3 DEMO · Tariff [+]16.25 DEMO · Total [+]19.25 DEMO/);
      assert.match(await info.innerText(),/Tariff-first scenario · Prior peak at current tariff 135[.]00 DEMO · Tariff [+]15 DEMO · Quantity [+]4[.]25 DEMO · Total [+]19[.]25 DEMO/);
      const csv=await download(view.getByRole('button',{name:'Export selected changes CSV'}));
@@ -238,7 +238,7 @@ sys.stdout.buffer.write(csv_bytes(report,(r for r in report["rows"] if r["curren
      assert.equal((await auditRows(frame)).length,1);
      const check=frame.locator('#product-changes-tariff');
      assert.match(await frame.locator('#product-changes-current').innerText(),new RegExp('Actual · '+amount+' DEMO'));
-     assert.match(await check.innerText(),/BMC usage 2024-02 · 11 MSU before reductions · Site renewal/);
+     assert.match(await check.innerText(),/Day-2 usage 2024-02 · 11 MSU before reductions · Site renewal/);
      assert.ok((await check.innerText()).includes('Modeled 139.25 DEMO · Actual minus model '+difference+' DEMO'));
      assert.equal(await frame.locator('#product-changes-explanation').innerText(),'Two known actual charges are required.');
      const csv=await download(frame.getByRole('button',{name:'Export selected changes CSV'}));

@@ -38,7 +38,7 @@ class SiteEngineTests(unittest.TestCase):
         for code in ("MODEL_BUILD", "REGISTRATION_MAPPING", "HOURLY_TOTALS", "MONTHLY_PEAKS", "HOURLY_LAC"):
             self.assertEqual(status[code], "PASS", report)
         self.assertEqual(status["MODEL_COVERAGE"], "WARNING")
-        for code in ("BMC_REFERENCE", "SCRT_REFERENCE", "MONTHLY_REFERENCE", "R4HA_REBUILD"):
+        for code in ("EXTERNAL_REFERENCE", "SCRT_REFERENCE", "MONTHLY_REFERENCE", "R4HA_REBUILD"):
             self.assertEqual(status[code], "NOT_TESTED")
         peaks = {(p["cpc"], p["product"]): p for p in metrics["peaks"]}
         self.assertEqual([peaks[c, "DEMO-REGISTERED"]["peak_msu"] for c in ("CPC-A", "CPC-B")], ["155", "85"])

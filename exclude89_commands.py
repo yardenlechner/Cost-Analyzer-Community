@@ -1,4 +1,4 @@
-"""Import the documented BMC Model Builder EXCLUDE89 text form as model rules."""
+"""Import the EXCLUDE89 text form as model rules."""
 from collections import defaultdict
 from datetime import datetime
 import json
@@ -141,7 +141,7 @@ def _blocks(text):
     """Collect contiguous physical lines; a blank line or new command ends a block."""
     current = None
     for number, raw in enumerate(text.splitlines(), 1):
-        # BMC's web examples use nonbreaking spaces for indentation.
+        # Pasted commands can use nonbreaking spaces for indentation.
         line = raw.replace("\u00a0", " ").strip()
         if not line:
             if current is not None:

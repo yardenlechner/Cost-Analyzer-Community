@@ -1,6 +1,6 @@
 # Record or clear a Single Version Charging declaration
 
-BMC links two MLC product versions in the MSU Cost Editor. The operator edits the row for the newer version, selects the older product ID, and can later clear the association. Workbench records a site declaration with explicit dates. It does not infer which version is newer, decide whether the contract allows the relationship, waive a fee, or calculate a charge. [BMC 26.4 Specifying Single Version Charging](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Setting-up-BMC-AMI-Cost-Management/Editing-the-cost-coefficients/Using-the-MSU-Cost-Editor/Specifying-Single-Version-Charging-for-specific-MLC-products/)
+Choose the newer and older product IDs explicitly and supply the effective dates. You can clear the relationship later. A declaration records the site's decision. It cannot establish eligibility, waive a fee or calculate a charge.
 
 Supply the state with `--svc-terms` and/or submit one change with `--svc-edit` during a normal report build. In the hosted Workbench these are the saved declaration and link/clear file fields under Full analysis. Open **Single Version Charging declarations** from Capacity and choose a usage month. The audit works with prices hidden. When prices are separately enabled, the ordinary report still shows only its original standalone scenario prices and labels them as not SVC-adjusted.
 

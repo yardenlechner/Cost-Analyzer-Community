@@ -239,7 +239,7 @@ const ship=payload=>navigator.sendBeacon('/result',JSON.stringify(payload));
             self.assertEqual({row["Usage month"] for row in found},{usage})
             register = next(row for row in found if row["Scope"]==REGISTERED)
             self.assertEqual(register["Peak MSU"],peak)
-            self.assertEqual(register["Usage period basis"],"BMC/SCRT usage period (site local)")
+            self.assertEqual(register["Usage period basis"],"Day-2 usage period (site local)")
             self.assertNotIn("Cost table",register)
             self.assertNotIn("Scenario charge (DEMO)",register)
         [family, *_] = csv.DictReader(io.StringIO(got["mvmCsv"].lstrip("\ufeff")))

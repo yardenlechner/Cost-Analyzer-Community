@@ -1,4 +1,4 @@
-"""Generate a short BMC-boundary capture with zero, missing, and excluded chart points."""
+"""Generate a short capture spanning a day-2 boundary with zero, missing, and excluded chart points."""
 import argparse
 import csv
 from datetime import datetime, timedelta

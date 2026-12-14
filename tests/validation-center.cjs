@@ -91,7 +91,7 @@ const file = name => join(root, name);
     assert.match(await at("status").innerText(), /canceled/);
     const demo = await check("demo");
     assert.equal(demo.MONTHLY_PEAKS, "PASS");
-    assert.equal(demo.BMC_REFERENCE, "NOT_TESTED");
+    assert.equal(demo.EXTERNAL_REFERENCE, "NOT_TESTED");
     assert.equal(await capture.evaluate(el => el.files[0].name), "PRIVATE_MARK.rdw");
     assert.match(await at("metrics").textContent(), /CPC-A/);
     await at("full").click();

@@ -200,7 +200,7 @@ def render_demo(destination):
         peak_capture, peak_model, peak_map, peak_activity = monthly_contributor_inputs(directory / "monthly-contributors")
         peak_archive = directory / "monthly-contributors.zip"
         build([peak_capture], peak_archive, peak_model, peak_map, peak_activity,
-              label="Synthetic · two BMC months with tied peaks and changing LPAR leaders")
+              label="Synthetic · two usage months with tied peaks and changing LPAR leaders")
         with ZipFile(peak_archive) as archive:
             pages.extend(linked_pages(archive, "monthly-contributors-", {"summary":"Monthly peak contributors"}))
         wlm_capture, wlm_model, wlm_map, wlm_activity = monthly_wlm_inputs(directory / "monthly-wlm", exclude_spare=False)
@@ -367,14 +367,14 @@ def render_demo(destination):
         usage_archive = directory / "usage-period.zip"
         usage_smf, usage_config = usage_period_inputs(directory / "usage-period")
         build(usage_smf, usage_archive, usage_config, ex/"synthetic70-map.csv",
-              label="Synthetic · day-one rollover at the February BMC boundary")
+              label="Synthetic · February usage month starting on day 2")
         with ZipFile(usage_archive) as z:
             pages.extend(linked_pages(z, "usage-period-",
-                {"summary":"BMC usage period", "hourly-msu":"BMC usage period hourly MSU"}))
+                {"summary":"Day-2 usage period", "hourly-msu":"Day-2 usage period hourly MSU"}))
         mvm_audit_archive = directory / "mvm-usage-period.zip"
         mvm_audit_smf, mvm_audit_config = usage_period_inputs(directory / "mvm-usage-period", mvm_audit=True)
         build(mvm_audit_smf, mvm_audit_archive, mvm_audit_config, ex/"synthetic70-map.csv",
-              label="Synthetic · MVM configuration and the January/February BMC boundary")
+              label="Synthetic · MVM configuration and the February 2 usage boundary")
         with ZipFile(mvm_audit_archive) as archive:
             pages.extend(linked_pages(archive, "mvm-usage-", {"summary":"MVM usage-period scope",
                 "hourly-msu":"MVM usage-period fixture hourly MSU"}))
@@ -433,7 +433,7 @@ def render_demo(destination):
             pages.append(("container-declarations", "LPAR container declarations", content))
         tfp_smf, tfp_config, tfp_map = tfp_inputs(directory / "tfp-usage")
         tfp_archive = directory / "tfp-usage.zip"
-        build([tfp_smf], tfp_archive, tfp_config, tfp_map, label="Synthetic · TFP solution usage across a BMC month boundary")
+        build([tfp_smf], tfp_archive, tfp_config, tfp_map, label="Synthetic · TFP solution usage across a day-2 month boundary")
         with ZipFile(tfp_archive) as z:
             pages.extend(linked_pages(z, "tfp-", {"tfp-monthly":"TFP monthly solution usage",
                 "summary":"TFP example capacity", "hourly-msu":"TFP example hourly evidence"}))
