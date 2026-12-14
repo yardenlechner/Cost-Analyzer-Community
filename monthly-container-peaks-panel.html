@@ -1,0 +1,17 @@
+<div class="panel" id="monthlyContainerPeaks" hidden>
+<h2>Container detail at the gross monthly peak</h2>
+<p id="containerPeakBasis" class="hint"></p>
+<p class="hint">Whole-LPAR and Collocated designations come from the site. The Container amount is a named site-supplied LPAR reduction, not tenant-derived or allocated to individual classes. Raw LPAR R4HA is shown before reductions. Combined uses only the components enabled for this CPC or product. No prices or license decisions.</p>
+<div class="tools monthActions">
+<label>CPC / product<select id="containerPeakScope"></select></label>
+<label>Observed peak hour<select id="containerPeakHour"></select></label>
+<button type="button" id="containerPeakCsv">Export selected peak CSV</button>
+</div>
+<p id="containerPeakCoverage" role="status"></p><p id="containerPeakSelected"></p>
+<div class="scroll" id="containerPeakLpars"></div>
+<div id="containerPeakTenantsBox" hidden>
+<h3>Explicitly mapped Tenant observations</h3>
+<p class="hint">GP seconds and million SU apply to the selected writer hour only. The known subset is shown separately when interval evidence is incomplete. Never add these observations to service-class activity or treat them as Container R4HA.</p>
+<div class="scroll" id="containerPeakTenants"></div>
+</div>
+</div>

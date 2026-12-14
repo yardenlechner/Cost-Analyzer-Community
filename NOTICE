@@ -1,0 +1,17 @@
+Cost Analyzer Community
+Copyright 2026 Cost Analyzer Community contributors
+
+Original project code and documentation are distributed under the MIT
+License. Third-party components retain their respective licenses.
+
+The local Studio interface uses Lucide icons. See webapp/LICENSE-Lucide.txt.
+The full checkout also includes the Inter font. See webapp/LICENSE-Inter.txt.
+
+The optional browser-only runtime includes Pyodide 0.27.7 (MPL 2.0) and
+CPython. See runtime-assets/NOTICE.txt, runtime-assets/LICENSE-Pyodide.txt
+and runtime-assets/LICENSE-Python.txt. The corresponding Pyodide source is
+available at https://github.com/pyodide/pyodide/tree/0.27.7
+and its release page https://github.com/pyodide/pyodide/releases/tag/0.27.7.
+
+DuckDB is installed separately. IBM, z/OS and BMC product names belong to
+their respective owners. This project is independent of IBM and BMC.

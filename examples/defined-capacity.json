@@ -1,0 +1,11 @@
+{
+  "cpc": "3931-02-0000000000000001",
+  "effective_hour": "2025-01-10T09:00:00Z",
+  "defined_capacity": {"DEMOA1": "65"},
+  "max_hourly_dispatch": {"DEMOA1": "120"},
+  "max_backlog": "200",
+  "importance": [
+    {"lpar": "DEMOA1", "workload": "ONLINE", "priority": 1},
+    {"lpar": "DEMOA1", "workload": "BATCH", "priority": 5}
+  ]
+}

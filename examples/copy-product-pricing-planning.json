@@ -1,0 +1,6 @@
+{
+  "schema": "workbench-copy-product-pricing-v1",
+  "table": "Site scenario",
+  "source_product": "DEMO-REGISTERED",
+  "target_product": "DEMO-DECLARED"
+}

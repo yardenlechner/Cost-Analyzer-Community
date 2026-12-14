@@ -1,0 +1,140 @@
+{
+  "basis": "Operator-supplied disjoint hourly reductions in R4HA MSUs, with explicit scope and coverage.",
+  "peaks": [
+    {
+      "cpc": "CPC-A",
+      "product": "DEMO-DECLARED",
+      "applied_components": [],
+      "gross_observed_peak_msu": "100",
+      "gross_peak_hours": [
+        "2025-01-10T10:00:00"
+      ],
+      "gross_coverage_complete": true,
+      "adjusted_coverage_complete": true,
+      "adjusted_observed_peak_msu": "100",
+      "adjusted_peak_hours": [
+        "2025-01-10T10:00:00"
+      ],
+      "adjusted_second_distinct_msu": "85",
+      "adjusted_second_hours": [
+        "2025-01-10T09:00:00"
+      ],
+      "period_peak_reduction_msu": "0"
+    },
+    {
+      "cpc": "CPC-B",
+      "product": "DEMO-DECLARED",
+      "applied_components": [],
+      "gross_observed_peak_msu": "0",
+      "gross_peak_hours": [
+        "2025-01-10T08:00:00",
+        "2025-01-10T09:00:00",
+        "2025-01-10T10:00:00",
+        "2025-01-10T11:00:00"
+      ],
+      "gross_coverage_complete": true,
+      "adjusted_coverage_complete": true,
+      "adjusted_observed_peak_msu": "0",
+      "adjusted_peak_hours": [
+        "2025-01-10T08:00:00",
+        "2025-01-10T09:00:00",
+        "2025-01-10T10:00:00",
+        "2025-01-10T11:00:00"
+      ],
+      "adjusted_second_distinct_msu": null,
+      "adjusted_second_hours": [],
+      "period_peak_reduction_msu": "0"
+    },
+    {
+      "cpc": "CPC-A",
+      "product": null,
+      "applied_components": [
+        "Mobile",
+        "zCAP"
+      ],
+      "gross_observed_peak_msu": "155",
+      "gross_peak_hours": [
+        "2025-01-10T10:00:00"
+      ],
+      "gross_coverage_complete": true,
+      "adjusted_coverage_complete": true,
+      "adjusted_observed_peak_msu": "140",
+      "adjusted_peak_hours": [
+        "2025-01-10T09:00:00",
+        "2025-01-10T11:00:00"
+      ],
+      "adjusted_second_distinct_msu": "130",
+      "adjusted_second_hours": [
+        "2025-01-10T08:00:00"
+      ],
+      "period_peak_reduction_msu": "15"
+    },
+    {
+      "cpc": "CPC-B",
+      "product": null,
+      "applied_components": [
+        "Mobile",
+        "zCAP"
+      ],
+      "gross_observed_peak_msu": "107",
+      "gross_peak_hours": [
+        "2025-01-10T11:00:00"
+      ],
+      "gross_coverage_complete": true,
+      "adjusted_coverage_complete": true,
+      "adjusted_observed_peak_msu": "107",
+      "adjusted_peak_hours": [
+        "2025-01-10T11:00:00"
+      ],
+      "adjusted_second_distinct_msu": "93",
+      "adjusted_second_hours": [
+        "2025-01-10T10:00:00"
+      ],
+      "period_peak_reduction_msu": "0"
+    },
+    {
+      "cpc": "CPC-A",
+      "product": "DEMO-REGISTERED",
+      "applied_components": [
+        "Mobile"
+      ],
+      "gross_observed_peak_msu": "155",
+      "gross_peak_hours": [
+        "2025-01-10T10:00:00"
+      ],
+      "gross_coverage_complete": true,
+      "adjusted_coverage_complete": true,
+      "adjusted_observed_peak_msu": "145",
+      "adjusted_peak_hours": [
+        "2025-01-10T11:00:00"
+      ],
+      "adjusted_second_distinct_msu": "120",
+      "adjusted_second_hours": [
+        "2025-01-10T10:00:00"
+      ],
+      "period_peak_reduction_msu": "10"
+    },
+    {
+      "cpc": "CPC-B",
+      "product": "DEMO-REGISTERED",
+      "applied_components": [
+        "Mobile"
+      ],
+      "gross_observed_peak_msu": "85",
+      "gross_peak_hours": [
+        "2025-01-10T08:00:00"
+      ],
+      "gross_coverage_complete": true,
+      "adjusted_coverage_complete": true,
+      "adjusted_observed_peak_msu": "85",
+      "adjusted_peak_hours": [
+        "2025-01-10T08:00:00"
+      ],
+      "adjusted_second_distinct_msu": "76",
+      "adjusted_second_hours": [
+        "2025-01-10T09:00:00"
+      ],
+      "period_peak_reduction_msu": "0"
+    }
+  ]
+}

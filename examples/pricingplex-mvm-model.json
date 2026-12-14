@@ -1,0 +1,156 @@
+{
+  "start": "2025-02-01T20:00:00",
+  "end": "2025-02-02T04:00:00",
+  "interval_minutes": 15,
+  "cpcs": {
+    "CPC-A": [
+      "DEMOA1",
+      "DEMOA2"
+    ],
+    "CPC-B": [
+      "DEMOB1"
+    ]
+  },
+  "currency": "DEMO",
+  "registration_extract_complete": true,
+  "registration_systems": [
+    {
+      "sid": "DM01",
+      "system": "DM01SYS",
+      "cpc": "CPC-A",
+      "lpar": "DEMOA1"
+    },
+    {
+      "sid": "DM02",
+      "system": "DM02SYS",
+      "cpc": "CPC-A",
+      "lpar": "DEMOA2"
+    },
+    {
+      "sid": "DM03",
+      "system": "DM03SYS",
+      "cpc": "CPC-B",
+      "lpar": "DEMOB1"
+    }
+  ],
+  "products": {
+    "DEMO-REGISTERED": {
+      "activity": {
+        "type": "registration89",
+        "owner": "DEMO",
+        "product_ids": [
+          "DM000001"
+        ]
+      },
+      "bands": [
+        {
+          "up_to": null,
+          "rate": "1"
+        }
+      ]
+    },
+    "DEMO-DECLARED": {
+      "activity": {
+        "type": "no89",
+        "members": [
+          {
+            "cpc": "CPC-A",
+            "lpar": "DEMOA1"
+          }
+        ]
+      }
+    },
+    "DEMO-V2": {
+      "activity": {
+        "type": "registration89",
+        "owner": "DEMO",
+        "product_ids": [
+          "DM000002"
+        ]
+      },
+      "bands": [
+        {
+          "up_to": null,
+          "rate": "7"
+        }
+      ]
+    }
+  },
+  "aggregate_groups": [
+    {
+      "name": "Both synthetic CPCs",
+      "product": "DEMO-REGISTERED",
+      "cpcs": [
+        "CPC-A",
+        "CPC-B"
+      ],
+      "bands": [
+        {
+          "up_to": null,
+          "rate": "1"
+        }
+      ]
+    }
+  ],
+  "usage_period": "bmc",
+  "mvm": {
+    "families": {
+      "Demo Versions": [
+        "DEMO-REGISTERED",
+        "DEMO-V2"
+      ]
+    },
+    "cpc_months": {
+      "CPC-A": [
+        "2025-01",
+        "2025-02"
+      ],
+      "CPC-B": [
+        "2025-01",
+        "2025-02"
+      ]
+    }
+  },
+  "pricing_plexes": [
+    {
+      "name": "Demo East",
+      "family": "Demo Versions",
+      "membership": [
+        {
+          "start": "2025-01-02",
+          "end": "2025-02-02T00:00:00",
+          "cpcs": [
+            "CPC-A",
+            "CPC-B"
+          ]
+        },
+        {
+          "start": "2025-02-02T00:00:00",
+          "cpcs": [
+            "CPC-A"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Demo East",
+      "product": "DEMO-REGISTERED",
+      "membership": [
+        {
+          "start": "2025-01-02",
+          "end": "2025-02-02T00:00:00",
+          "cpcs": [
+            "CPC-A",
+            "CPC-B"
+          ]
+        },
+        {
+          "start": "2025-02-02T00:00:00",
+          "cpcs": [
+            "CPC-A"
+          ]
+        }
+      ]
+    }
+  ]
+}

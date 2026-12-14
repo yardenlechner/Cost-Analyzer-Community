@@ -1,0 +1,14 @@
+{
+  "schema": "workbench-contract-period-comparison-v1",
+  "contract_scope": "DEMO site · production contract",
+  "reference_label": "January 2025 period",
+  "comparison_label": "July 2026 period",
+  "comparison_contract": {
+    "currency": "DEMO",
+    "solution": "Production",
+    "first_billing_month": "2026-07",
+    "budget_change_events": [
+      {"effective_billing_month": "2026-10", "monthly_budget": "85", "label": "October budget revision"}
+    ]
+  }
+}

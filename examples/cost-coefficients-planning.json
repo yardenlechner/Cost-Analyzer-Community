@@ -1,0 +1,9 @@
+{
+  "schema": "workbench-cost-coefficients-v1",
+  "table": "Site scenario",
+  "percentage": "12.5",
+  "targets": [
+    {"product": "DEMO-REGISTERED", "coefficient": "base_if_active"},
+    {"product": "DEMO-REGISTERED", "coefficient": "rate", "up_to": null}
+  ]
+}

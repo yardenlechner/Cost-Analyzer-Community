@@ -1,0 +1,25 @@
+{
+  "schema": "workbench-input-completion-v1",
+  "job": "daily-demo",
+  "model": "demo",
+  "usage_month": "2025-01",
+  "completion_id": "collector-batch-1",
+  "inputs": [
+    {
+      "path": "synthetic70.rdw",
+      "sha256": "3fadfd130ecdca9ecc8e6b8f0e132dca64c4be8f62c75adee46ba9b16f21eda6"
+    },
+    {
+      "path": "evidence89.rdw",
+      "sha256": "2098d50006174f863955d86d35e7758b43c0413679876372bf5218ef2c9aa066"
+    },
+    {
+      "path": "evidence-model.json",
+      "sha256": "66028900592b4a3f28d5222838c0b7cc588893f29fad9e5b1a0a42573b477e93"
+    },
+    {
+      "path": "synthetic70-map.csv",
+      "sha256": "eb7e92e4ee31b406d923de36bf006f97d64ea42fe3dc202e997d33b86881bd9d"
+    }
+  ]
+}

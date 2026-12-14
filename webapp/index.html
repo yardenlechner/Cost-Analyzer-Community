@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Private IBM Z SMF analysis on your device.">
+  <title>Cost Analyzer Workbench</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./app.css">
+  <script defer src="./smf-engine.js"></script>
+  <script defer src="./analysis.js"></script>
+  <script defer src="./site-model.js"></script>
+  <script defer src="./daily-coverage.js"></script>
+  <script defer src="./studio-data.js"></script>
+  <script defer src="./studio-optimization.js"></script>
+  <script defer src="./studio-advisor.js"></script>
+  <script defer src="./studio-advisor-history.js"></script>
+  <script defer src="./studio-advisor-products.js"></script>
+  <script defer src="./studio-advisor-window.js"></script>
+  <script defer src="./trends.js"></script>
+  <script defer src="./studio-evidence-data.js"></script>
+  <script defer src="./studio-billing.js"></script>
+  <script defer src="./studio-evidence.js"></script>
+  <script defer src="./studio-coverage.js"></script>
+  <script defer src="./studio-investigation.js"></script>
+  <script defer src="./studio-machines.js"></script>
+  <script defer src="./studio.js"></script>
+  <script defer src="./validation-center.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+<div id="studio" hidden></div>
+<template id="studio-template">
+  <link rel="stylesheet" href="./studio.css">
+  <link rel="stylesheet" href="./trends.css">
+  <div id="shade"></div>
+  <aside id="rail" aria-label="Studio navigation"></aside>
+  <div id="workspace"><header id="bar"></header><main id="studio-main" tabindex="-1"></main></div>
+  <dialog id="box" aria-labelledby="box-title"></dialog>
+  <div id="toast" role="status"></div>
+  <input id="file" type="file" hidden accept=".zip,.json">
+</template>
+<a class="skip-link" href="#main">Skip to workspace</a>
+<div class="shell">
+  <aside class="rail" aria-label="Workspace navigation">
+    <div class="brand"><img src="./mark.svg" width="40" height="40" alt=""><div><span>Cost Analyzer</span><small>WORKBENCH</small></div></div>
+    <div class="rail-group"><p>WORKSPACE</p><nav>
+      <button data-view="overview" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>Overview</button>
+      <button data-view="analyze"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Analyze files</button>
+      <button data-view="costs"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8m-8 6h5"/></svg>Cost inputs</button>
+      <button data-view="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6m-6 4h6"/></svg>Reports &amp; export</button>
+    </nav></div>
+    <div class="rail-footer"><span><i></i> On-device processing</span><small>IBM Z · SMF Workbench</small></div>
+  </aside>
+  <main id="main" tabindex="-1">
+    <header class="topbar"><span class="breadcrumb"><span>Workbench</span><b aria-hidden="true">/</b><strong id="breadcrumb">Overview</strong></span><div class="session"><a id="open-studio" class="studio-link" href="#studio">Studio</a><span class="privacy-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Private workspace</span><!-- SESSION_ACTION --></div></header>
+    <div class="content">
+      <div id="announcement" class="announcement" role="status" aria-live="polite" hidden></div>
+      <div id="pending-inputs" class="announcement error" hidden>
+        <strong role="status" id="pending-message"></strong>
+        <button class="link-button" type="button" data-open="analyze">Review inputs and run again</button>
+        <button class="link-button" type="button" id="restore-inputs">Restore original inputs</button>
+      </div>
+      <section data-panel="overview" aria-labelledby="overview-title">
+        <div class="intro"><div><p class="eyebrow">IBM Z CAPACITY &amp; SOFTWARE</p><h1 id="overview-title">Analysis overview</h1><p>Trace product usage to LPARs. Opening a CLI ZIP or usage JSON replaces current files and results.</p></div><div class="overview-actions"><button type="button" id="jump-products" class="secondary" hidden>Products <span aria-hidden="true">↓</span></button><button type="button" class="secondary" id="open-saved" title="Open a CLI ZIP or usage-only JSON and replace current files and results">Open saved report</button><input hidden type="file" id="saved-report" accept=".zip,.json" aria-label="Saved Workbench ZIP or usage-only JSON"><button type="button" data-open="analyze" class="primary"><span aria-hidden="true">↑</span> Upload SMF</button></div></div>
+        <details class="field-details" id="coverage-panel">
+          <summary>Compare product coverage before replacing a report</summary>
+          <p class="caption">Choose two usage-only JSON files from the same model (32 MiB combined). Compare locally without changing the workspace. Verify the source and model separately. Matching names alone cannot establish identity, especially for aliases.</p>
+          <div class="file-grid">
+            <label>Before<input id="coverage-before" type="file" accept=".json"></label>
+            <label>After<input id="coverage-after" type="file" accept=".json"></label>
+          </div>
+          <button type="button" class="secondary" id="coverage-run" disabled>Compare usage copies</button>
+          <button type="button" class="link-button" id="coverage-clear">Clear comparison</button>
+          <p id="coverage-status" role="status"></p>
+          <div id="coverage-summary"></div>
+          <div id="coverage-changes"></div>
+        </details>
+        <details class="field-details" id="digest-panel">
+          <summary>Check a report before opening (SHA-256)</summary>
+          <p class="caption">Compare the exact ZIP or JSON bytes locally, up to 128 MiB. Obtain the expected digest separately. A match cannot identify the sender or validate report contents. The regular Open saved report action skips this check.</p>
+          <div class="file-grid">
+            <label>Report to check<input id="digest-file" type="file" accept=".zip,.json"></label>
+            <label>Expected SHA-256 (optional)<input type="text" id="digest-expected" autocomplete="off" spellcheck="false" placeholder="64 hexadecimal characters"></label>
+          </div>
+          <button type="button" class="secondary" id="digest-check" disabled>Calculate SHA-256</button>
+          <p class="caption" id="digest-value"></p>
+          <p id="digest-status" role="status"></p>
+          <button type="button" class="secondary" id="digest-open" disabled>Open this file and replace current results</button>
+        </details>
+        <div class="source-banner" id="source-banner"><div class="source-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 2.7 7.5 12 12l9.3-4.5L12 3ZM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/></svg></div><div><strong id="source-name" dir="auto">Synthetic demonstration</strong><p id="source-detail">Existing Workbench fixtures · no customer data</p><button class="link-button" id="clear-saved" type="button" hidden>Clear files and results</button></div><button class="link-button" id="load-demo" type="button">Reload demo <span aria-hidden="true">↻</span></button></div>
+        <div id="empty-overview" class="card empty" hidden><h2>No analysis loaded</h2><p>Open a CLI ZIP or usage-only JSON, analyze an SMF capture or reload the synthetic demo.</p></div>
+        <div id="guided-result" class="actions" hidden>
+          <button type="button" class="secondary" id="proposal-edit">Edit model from capture</button>
+          <span class="caption">Your last report stays available until a new run succeeds.</span>
+        </div>
+        <article class="card" id="readiness" hidden aria-labelledby="readiness-title">
+          <div class="card-head"><div><p class="eyebrow">02 · CAPTURE CHECK</p><h2 id="readiness-title" tabindex="-1">Capture readiness</h2></div>
+            <button type="button" class="secondary" data-open="analyze">Change inputs</button>
+          </div>
+          <p class="caption">Compare record headers with decoded evidence. A record may yield several rows or none. Open a row for next steps.</p>
+          <div id="capture-readiness"></div>
+        </article>
+          <article id="site-model-proposal" class="card product-card" hidden aria-labelledby="proposal-title">
+            <div class="card-head"><div><p class="eyebrow">03 · SITE MODEL</p><h2 id="proposal-title" tabindex="-1">Confirm your site and products</h2></div></div>
+            <div id="proposal-summary" class="stats"></div>
+            <p id="proposal-window" class="caption"></p>
+            <div id="daily-review"></div>
+            <ul id="proposal-issues" hidden></ul>
+            <p class="caption" id="proposal-remedy" hidden>Check the SID map and framing. Supply matching, continuous 70-1 intervals across all partitions for the same whole local hours, then analyze again.</p>
+            <div id="proposal-roster"></div>
+            <p id="proposal-map" class="caption" hidden>The guided run keeps your SID map. For manual replay, select the same CSV with the saved model.</p>
+            <details class="exact" id="proposal-coverage"><summary>SMF 89 recording systems</summary><div id="proposal-systems"></div></details>
+            <p id="proposal-89-gap" class="caption" hidden></p>
+            <fieldset id="proposal-fields">
+            <legend>Choose registered products to include</legend>
+            <p class="caption">Select each owner / product ID and confirm its local model name. Only the default registration flag 00 is treated as positive activity.</p>
+            <div class="actions">
+              <button type="button" class="secondary" id="proposal-select-all">Select all eligible products</button>
+              <button type="button" class="link-button" id="proposal-select-none">Clear selection</button>
+              <span class="caption" role="status" id="proposal-count"></span>
+            </div>
+            <div id="proposal-products"></div>
+            <div class="checks">
+              <label><input type="checkbox" id="proposal-confirm"> I confirm the CPC and LPAR roster, local bounds and interval shown above.</label>
+              <label id="proposal-utc-choice" hidden><input type="checkbox" id="proposal-utc"> Include UTC bounds supported by the recorded RMF offset.</label>
+              <label><input type="checkbox" id="proposal-attest"> Optional · I attest that the SMF 89 extract includes all relevant entries within the hours it covers.</label>
+            </div>
+            <p id="proposal-attest-note" class="caption" hidden>Completeness cannot be attested while registered entries have unidentified owners or product IDs.</p>
+            <p class="caption">Attestation allows covered hours with no matching registration to count as inactive. Hours with missing recording coverage remain unresolved.</p>
+            <p class="eyebrow">04 · ANALYSIS</p>
+            <p class="caption">Run locally with the same files, framing and SID map. Leave all products unchecked for capacity only. You can edit this model after the run. For WLM, job or cost settings, use the model in Analyze files.</p>
+            <div class="actions"><button type="button" id="proposal-run" class="primary" disabled>Apply model and run</button><button type="button" id="proposal-advanced" class="secondary" disabled>Use model in Analyze files</button><button type="button" id="proposal-save" class="secondary" disabled>Download site model JSON</button><button type="button" id="proposal-replay" class="secondary">Open Analyze files to replay</button></div>
+            </fieldset>
+            <button type="button" class="secondary" id="proposal-cancel" hidden>Cancel analysis</button>
+            <p id="proposal-status" class="caption" role="status"></p>
+          </article>
+        <div id="modeled" hidden>
+          <article class="card product-card" aria-labelledby="products-title" aria-describedby="product-usage-help">
+            <div class="card-head"><div><p class="eyebrow">SOFTWARE USAGE</p><h2 id="products-title" tabindex="-1">Product breakdown</h2></div><button type="button" class="secondary" id="view-product-costs">View product costs <span aria-hidden="true">→</span></button></div>
+            <div class="filters product-filters" role="group" aria-label="Product breakdown filters"><label>Usage month<select id="month"></select></label><label>CPC<select id="cpc"></select></label><label>Site-local hour<select id="hour"></select></label></div>
+            <details id="product-finder">
+              <summary>Find a product across CPCs</summary>
+              <label class="hour-label">Product name in this usage month<input type="search" id="product-query" autocomplete="off" placeholder="Enter part of a name"></label>
+              <p class="caption">Select a CPC to inspect its first observed product peak. Coverage counts rankable hours. Peaks can occur at different times and should not be added.</p>
+              <div id="product-matches" aria-live="polite"></div>
+            </details>
+            <div id="product-breakdown"></div>
+            <p id="product-usage-help" class="caption product-help">Select a product to see its LPARs at this hour. Values are hourly means of recorded LAC (R4HA) for each product’s LPARs. A dash means no value for that scope, not zero. Products can share LPARs, so don’t add rows or read them as shares of this CPC.</p>
+            <p class="caption" id="overview-pricing-note"></p>
+          </article>
+          <h2 id="drilldown-title" class="drilldown-title" tabindex="-1">Capacity drill-down</h2>
+          <div class="filters drilldown-filters" role="group" aria-label="Capacity drill-down filters"><label>Drill-down scope<select id="scope" aria-describedby="drilldown-note"></select></label><label>LPAR<select id="lpar"></select></label></div>
+          <p id="drilldown-note" class="caption">Choose the whole CPC or one product. These filters do not change the product breakdown above. <button type="button" class="link-button" id="jump-contributors">Go to LPAR contributions ↓</button></p>
+          <div class="stats" id="stats"></div>
+          <div class="chart-grid">
+            <article class="card"><div class="card-head"><div><p class="eyebrow">CAPACITY OVER TIME</p><h2 id="chart-title">Hourly mean of recorded LAC</h2></div><span class="chip">MSU</span></div><p id="chart-period" class="caption"></p><div id="capacity-chart" class="capacity-chart"></div><p id="chart-note" class="caption"></p></article>
+            <article class="card contributors"><div class="card-head"><div><p class="eyebrow">SELECTED HOUR</p><h2 id="contributors-title" tabindex="-1">LPAR contributions</h2></div></div><p id="contributor-time" class="caption"></p>
+              <label class="hour-label" id="peak-navigation" hidden><span>Jump to observed peak · <span id="peak-count"></span></span><select id="peak-hour"></select></label>
+              <label class="hour-label" id="second-navigation" hidden><span>Jump to second observed peak · <span id="second-count"></span></span><select id="second-hour"></select></label>
+              <p id="second-note" class="caption" hidden></p>
+              <div id="contributors"></div><div id="lpar-products"></div><p id="contributor-note" class="caption muted"></p>
+              <button type="button" id="open-wlm" class="secondary" aria-controls="wlm-detail" aria-expanded="false" hidden>View WLM activity</button>
+              <p id="wlm-note" class="caption" hidden></p>
+            </article>
+          </div>
+          <details class="card exact" id="trace-panel">
+            <summary>Original 70-1 records for this LPAR and hour</summary>
+            <p class="caption">Select one LPAR to check its raw capacity, independent of product membership or exclusions. <span data-native="Local Python rereads the original RDW files on this device.">This rereads the original RDW files in this tab.</span> Byte offsets start at zero and point to the RDW. Identical readings at the same start count once.</p>
+            <button type="button" class="secondary" id="trace-run">Find records</button>
+            <button type="button" class="secondary" id="trace-cancel" hidden>Cancel search</button>
+            <p class="caption" role="status" id="trace-status"></p>
+            <div id="trace-records"></div>
+          </details>
+          <details class="card exact" id="change-panel">
+            <summary>Compare with the previous hour</summary>
+            <p class="caption" id="change-summary" role="status"></p>
+            <p class="caption">Changes use eligible contributions in site time. A withheld or out-of-scope LPAR contributes nothing to the product total. This does not imply zero usage.</p>
+            <div id="change-table"></div>
+          </details>
+          <details class="card exact" id="day-change-panel">
+            <summary>Compare with the same hour the previous day</summary>
+            <p class="caption" id="day-change-summary" role="status"></p>
+            <p class="caption">Both hours must be in the selected usage month, in site time. Changes reflect eligible contributions only. Withheld or out-of-scope LPARs may still have usage.</p>
+            <div id="day-change-table"></div>
+          </details>
+          <article class="card" id="tied-lpars" hidden aria-labelledby="tied-title">
+            <h2 id="tied-title">Compare LPARs at tied product peaks</h2>
+            <p class="caption" id="tied-reference"></p>
+            <label class="hour-label">Compare with another peak (site local)<select id="tied-hour"></select></label>
+            <p class="caption" id="tied-summary" aria-live="polite"></p>
+            <div id="tied-table"></div>
+          </article>
+          <article class="card" id="peak-pair" hidden aria-labelledby="pair-title">
+            <div class="card-head"><h2 id="pair-title" tabindex="-1">Compare activity at two monthly product peaks</h2></div>
+            <p class="caption" id="pair-scope"></p>
+            <div class="filters drilldown-filters">
+              <label>Compared usage month<select id="pair-month"></select></label>
+              <label>Compared peak hour (site local)<select id="pair-hour"></select></label>
+            </div>
+            <p class="caption"><span data-native="Each comparison uses local Python to rerun the original capture for the selected four-hour windows.">Each comparison reruns the original capture for the selected four-hour windows in this tab.</span> The original report ZIP stays unchanged. Observed CPU time does not establish product use or cost.</p>
+            <p class="caption" id="pair-note"></p>
+            <div class="actions">
+              <button type="button" class="secondary" id="pair-wlm">Compare WLM activity</button>
+              <button type="button" class="secondary" id="pair-jobs">Compare Job/STC runs</button>
+            </div>
+            <div id="pair-result" class="report-card" hidden>
+              <button type="button" class="link-button" id="pair-back">Back to selected peaks ↑</button>
+              <section id="pair-suites" hidden>
+                <h3>Job/STC Suites for one window</h3>
+                <p class="caption">Supply a JSON array of named Suites with exact run identities and site evidence. The window sets the CPC and eligible LPARs. Downloads can contain run names and site notes.</p>
+                <div class="filters drilldown-filters">
+                  <label>Four-hour window ending with (site local)<select id="suite-window"></select></label>
+                  <label>Site Suite definitions (JSON array)<input id="suite-file" type="file" accept=".json"></label>
+                </div>
+                <p id="suite-scope" class="caption"></p>
+                <button type="button" id="suite-run" class="secondary" disabled>Analyze Job/STC Suites</button>
+                <p id="suite-status" role="status"></p>
+                <div id="suite-result" hidden>
+                  <button type="button" class="link-button" id="suite-back">Back to Job/STC comparison</button>
+                  <iframe title="Job/STC Suites" id="suite-frame" referrerpolicy="no-referrer"></iframe>
+                </div>
+              </section>
+              <iframe title="Monthly peak comparison" id="pair-frame" referrerpolicy="no-referrer"></iframe>
+            </div>
+          </article>
+          <article class="card" id="wlm-detail" hidden aria-labelledby="wlm-title">
+            <div class="card-head"><h2 id="wlm-title" tabindex="-1">WLM activity</h2></div>
+            <p id="wlm-scope" class="caption"></p>
+            <p class="caption">GP seconds measured across each eligible LPAR for this hour. These workloads may serve many products. The readings do not assign product MSU or costs. A dash means unavailable.</p>
+            <p class="caption" id="jobs-note"></p>
+            <label id="removal-option"><input type="checkbox" id="removal-enable"> Show workload removal previews</label>
+            <p class="caption" id="removal-note"></p>
+            <div id="wlm-table"></div>
+            <div id="removal-result" class="report-card" hidden>
+              <button type="button" class="link-button" id="removal-back">Back to WLM rows ↑</button>
+              <iframe title="WLM workload removal preview" id="removal-frame" referrerpolicy="no-referrer"></iframe>
+            </div>
+            <button type="button" class="link-button" id="back-wlm">Back to LPAR contributions ↑</button>
+          </article>
+          <article class="card" id="jobs-detail" hidden aria-labelledby="jobs-title">
+            <div class="card-head"><h2 id="jobs-title" tabindex="-1">Job/STC runs</h2></div>
+            <p id="jobs-scope"></p>
+            <p class="caption">SMF 30 CPT and CPS by site-local hour show only known seconds, which may be partial. A dash means unavailable. Unresolved seconds cover the entire LPAR and repeat across workload selections. These counters are separate from WLM GP seconds and do not establish product use or cost.</p>
+            <p id="jobs-status" role="status"></p>
+            <div id="jobs-coverage"></div>
+            <div id="jobs-runs"></div>
+            <details id="group-scale" class="field-details" hidden>
+              <summary>Plan a group of Job/STC runs</summary>
+              <p id="scale-scope"></p>
+              <p class="caption">Choose mapped runs across workloads in this window. The operation applies to all measured work for those runs over the full planning horizon, including hours outside the window. Other work stays in place. No charges are estimated.</p>
+              <div id="scale-runs"></div>
+              <label><input type="checkbox" id="group-fixed"> Assume fixed product membership at each window end</label>
+              <p class="caption">Check to reuse each product’s original LPARs at each endpoint. Leave unchecked to omit product peaks.</p>
+              <div class="actions">
+                <label>Operation
+                  <select id="group-operation">
+                    <option value="scale">Scale in place</option>
+                    <option value="move">Move to another LPAR</option>
+                    <option value="shift">Shift in time</option>
+                    <option value="rank">Rank UTC shifts</option>
+                  </select>
+                </label>
+                <label data-operation="shift" hidden>Hours <input type="text" id="shift-hours" size="8" value="+1"></label>
+                <label data-operation="rank" hidden>UTC hours <input type="text" id="rank-hours" size="21" maxlength="300" placeholder="-2, +1, +2, +3"></label>
+                <label data-operation="move" hidden>Target CPC / LPAR <select id="group-target"></select></label>
+                <label data-operation="scale">Factor <input type="text" id="scale-factor" inputmode="decimal" maxlength="80" size="8" value="1"></label>
+                <button type="button" class="secondary" id="scale-preview">Preview group scale</button>
+              </div>
+              <p class="caption" data-operation="scale">Use 0.5 for half or 1 for unchanged work.</p>
+              <p class="caption" data-operation="shift" hidden>Use whole UTC hours on the same LPAR. Enter +1 for one hour later or -2 for two hours earlier. All shifted work must fit within the measured horizon and have receiving workload evidence.</p>
+              <p class="caption" data-operation="rank" hidden>Enter 2 to 24 distinct nonzero whole hours separated by commas. Earlier shifts are negative. Compare four-hour GP peaks on this CPC. Scheduling feasibility is unknown.</p>
+              <p class="caption" data-operation="move" hidden>Moves retain the same service units and UTC hours. The target must have matching sysplex, policy and workload evidence. No target re-rating or license changes.</p>
+              <p class="caption"><span data-native="Preview uses local Python to rerun the original files and keeps the original report intact.">Preview reruns the original files in this tab and keeps the original report intact.</span></p>
+              <p role="status" id="scale-status"></p>
+              <div id="scale-result"></div>
+              <details id="group-windows" class="field-details" hidden>
+                <summary>Inspect a four-hour GP window</summary>
+                <label class="hour-label">Scope <select id="group-window-scope"></select></label>
+                <label class="hour-label">Check all windows in this scope above
+                  <input type="text" inputmode="decimal" size="8" maxlength="64" id="group-limit"> MSU/h
+                </label>
+                <p id="group-limit-status" role="status"></p>
+                <div id="group-crossings"></div>
+                <label class="hour-label">UTC end (exclusive) <select id="group-window-end"></select></label>
+                <p id="group-window-summary" role="status"></p>
+                <div id="group-window-hours"></div>
+                <p class="caption">For each workload, subtract outgoing or selected service from baseline to find retained work. Add incoming or rescaled service to get the scenario.</p>
+                <div id="group-window-work"></div>
+              </details>
+              <button type="button" class="secondary" id="scale-save" hidden>Save bound replay JSON</button>
+              <button type="button" class="secondary" id="group-keep" hidden>Keep for comparison</button>
+              <p id="group-compare-status" role="status"></p>
+              <section id="group-alternatives" hidden>
+                <h4>Selected alternatives</h4>
+                <p id="group-compare-scope" class="caption"></p>
+                <div id="group-comparison"></div>
+                <button type="button" class="secondary" id="group-forget">Clear comparison</button>
+              </section>
+            </details>
+            <button type="button" class="link-button" id="back-jobs">Back to WLM activity ↑</button>
+          </article>
+          <details class="card exact" id="investigations">
+            <summary>Save and revisit investigation points</summary>
+            <p class="caption">Keep the current filters and site-local hour in this tab. Loading another result, clearing the workspace or reloading the page removes all points. Scenario inputs are separate.</p>
+            <button class="secondary" type="button" id="save-point" disabled>Save current selection</button>
+            <p class="caption" id="point-status" role="status"></p>
+            <div id="saved-points"></div>
+          </details>
+          <details class="card exact" id="daily-panel">
+            <summary>Inspect daily coverage and observed peaks</summary>
+            <p class="caption" id="daily-scope"></p>
+            <p class="caption">Coverage counts rankable hours in this scope. A partial day shows only the highest available reading. Unverified peaks lack sufficient precision or partition order. All dates and hours use site time.</p>
+            <div id="daily-table"></div>
+          </details>
+          <details class="card exact" id="exclusion-panel">
+            <summary>Find active LPARs withheld by EXCLUDE89</summary>
+            <p class="caption" id="exclusion-summary"></p>
+            <div id="exclusion-table"></div>
+          </details>
+          <details class="card exact" id="hour-gaps">
+            <summary>Inspect unavailable hours</summary>
+            <p class="caption" id="gap-summary"></p>
+            <div id="gap-table"></div>
+          </details>
+          <details class="card exact" id="threshold-panel">
+            <summary>Find consecutive hours at or above a threshold</summary>
+            <p class="caption" id="threshold-scope"></p>
+            <label class="inline-select">Minimum MSU (inclusive)
+              <input type="text" inputmode="decimal" id="threshold" autocomplete="off" placeholder="Optional" aria-describedby="threshold-note">
+            </label>
+            <p class="caption" id="threshold-note">Search all site-local hours using unrounded values. Gaps break a run. This filter sets no operating limit.</p>
+            <p class="caption" id="threshold-status" role="status"></p>
+            <div id="threshold-results"></div>
+            <div id="threshold-days"></div>
+          </details>
+          <details class="card exact" id="single-panel">
+            <summary>Could reducing one LPAR meet an MSU target?</summary>
+            <p class="caption" id="single-scope"></p>
+            <label class="inline-select">Target MSU (whole units)
+              <input type="text" inputmode="numeric" id="single-target" autocomplete="off" placeholder="Optional" aria-describedby="single-note">
+            </label>
+            <p class="caption" id="single-note">Keep each hour’s eligible membership fixed. If the other LPARs alone exceed the target in any hour, reducing this LPAR cannot suffice. This necessary condition does not establish feasibility, licensing or cost impact.</p>
+            <p class="caption" id="single-status" role="status"></p>
+            <div id="single-results"></div>
+          </details>
+          <details class="card exact" id="sensitivity-panel">
+            <summary>Test LPAR reductions for a product</summary>
+            <p class="caption" id="sensitivity-scope"></p>
+            <div id="sensitivity-controls">
+              <p class="caption">Each hour keeps its eligible LPARs. This tests measured values only and does not simulate cap enforcement or predict charges.</p>
+              <label><input type="checkbox" id="sensitivity-window"> Limit contributions during selected hours only</label>
+              <div id="sensitivity-hours" hidden>
+                <p class="caption">Both endpoints use site time and are included. Manual limits and the common limit apply only here. The target and ranking cover the entire usage month.</p>
+                <label class="inline-select">First hour <select id="sensitivity-first"></select></label>
+                <label class="inline-select">Last hour <select id="sensitivity-last"></select></label>
+              </div>
+              <label class="inline-select">Product target (MSU)
+                <input type="text" inputmode="decimal" id="sensitivity-target" autocomplete="off">
+              </label>
+              <label><input type="checkbox" id="sensitivity-solve"> Find the highest common whole-MSU limit</label>
+              <div id="sensitivity-manual">
+                <p class="caption">Enter maximum hourly contributions in MSU. Leave unchanged LPARs blank. The product target is optional.</p>
+                <div id="sensitivity-limits"></div>
+                <div id="sensitivity-month-option">
+                  <label><input type="checkbox" id="sensitivity-months"> Compare manual limits across all usage months</label>
+                  <p class="caption">Available for whole months only. Matches CPC, product and LPAR names exactly as modeled at this site. Matching names do not establish hardware identity.</p>
+                </div>
+              </div>
+              <div id="sensitivity-auto" hidden>
+                <p class="caption">Enter a target and select LPARs. Only checked LPARs will be limited.</p>
+                <div id="sensitivity-selection"></div>
+              </div>
+            </div>
+            <div id="assumptions" hidden>
+              <p class="caption">Share manual limits for this complete month only. Send the selected product JSON from Reports &amp; export separately. Both files contain site identifiers. Loading replaces the current limits and recalculates locally.</p>
+              <div class="actions">
+                <button type="button" class="secondary" id="assumptions-save" disabled>Download assumptions</button>
+                <button type="button" class="secondary" id="assumptions-open">Load assumptions</button>
+                <input type="file" id="assumptions-file" accept=".json" hidden>
+              </div>
+              <p class="caption" id="assumptions-status" role="status"></p>
+            </div>
+            <div id="sensitivity-comparison"></div>
+            <p class="caption" id="sensitivity-status" role="status"></p>
+            <div id="sensitivity-results"></div>
+          </details>
+          <details class="card exact" id="hour-values">
+            <summary>Hourly values and evidence status</summary>
+            <p id="hour-precision" class="caption"></p>
+            <button type="button" class="secondary" id="hour-download">Download hourly CSV</button>
+            <p class="caption">Includes site names and every hour of the selected usage month. Blank MSU means unavailable. Special characters in names are escaped for spreadsheet safety. Import as text to preserve precision. No pricing or billing data.</p>
+            <p id="hour-export-status" class="caption" role="status"></p>
+            <div id="hour-table"></div>
+          </details>
+        </div>
+        <div id="quick" hidden>
+          <article class="card product-card" aria-labelledby="registrations-title"><div class="card-head"><div><p class="eyebrow">SMF 89-1 · NO MODEL</p><h2 id="registrations-title" tabindex="-1">Registered products</h2></div><div class="actions"><button type="button" class="secondary" id="review-proposal">Review model from capture</button><button type="button" class="secondary" id="add-model">Add a site model</button></div></div><p id="registration-note" class="caption"></p><div id="registration-table"></div><p id="registration-alternative" class="caption" hidden>Have a separate hourly product activity CSV? <a href="./SMF-Workbench.html" target="_blank" rel="noopener">Open the original Workbench form ↗</a>.</p></article>
+          <article class="card"><div class="card-head"><div><p class="eyebrow">RECORDED DATA · NO MODEL</p><h2>SMF inventory</h2></div><span class="chip">Quick analysis</span></div><p class="caption">Raw observations only. A site model is needed to rank CPC and product peaks or price usage.</p><div id="quick-inventory"></div></article><article class="card"><div class="card-head"><div><p class="eyebrow">RMF 70-1</p><h2>Recorded capacity samples</h2></div></div><p class="caption">Recorded LAC is an existing four-hour rolling measure. This view does not infer missing intervals or billable usage.</p><label class="hour-label" for="quick-series">Recorded CPC / LPAR</label><select id="quick-series"></select><div id="quick-chart" class="capacity-chart"></div><p id="quick-note" class="caption"></p></article>
+        </div>
+      </section>
+      <section data-panel="analyze" hidden aria-labelledby="analyze-title">
+        <div class="intro"><div><p class="eyebrow">LOCAL INPUTS</p><h1 id="analyze-title">Analyze SMF files</h1><p>Start with raw SMF files or supply an existing site model. <span data-native="Modeled analysis, validation, source checks and SHA-256 checks send selected inputs to Python on this computer. No files go to a remote service.">Processing stays in this browser.</span></p></div><button class="secondary" type="button" id="demo-from-form">Use synthetic demo</button></div>
+        <article id="guided-intake" class="card">
+          <ol>
+            <li><strong>Choose files</strong>Include 70-1 capacity and, for products, 89-1 registrations.</li>
+            <li><strong>Check readiness</strong>For daily RDW files, choose Check daily coverage first. Leave the model blank and choose <span data-native="Analyze locally">Analyze in browser</span> for a proposal.</li>
+            <li><strong>Review the model</strong>Check writers and time gaps, then choose products.</li>
+            <li><strong>Run analysis</strong>Confirm the roster and run without a JSON download.</li>
+          </ol>
+          <div class="actions">
+            <button type="button" class="primary" id="guided-choose">Choose SMF files</button>
+            <button type="button" class="secondary" id="guided-large">Over 128 MiB?</button>
+            <button type="button" class="link-button" id="guided-manual">Use an existing model or SID map</button>
+          </div>
+        </article>
+        <details class="card">
+          <summary>Check this workstation</summary>
+          <p class="caption"><span data-native="Run local Python with only the packaged demo.">Run the browser engine with only the packaged demo.</span> Your selected files and open analysis stay in place.</p>
+          <button class="secondary" type="button" id="check-engine">Check engine</button>
+          <p class="caption" id="engine-status" role="status"></p>
+        </details>
+        <details class="card" id="validation">
+          <summary id="validation-heading">System Validation Center</summary>
+          <p class="caption">Check raw unblocked RDW files locally, up to 128 MiB combined. Extract ZIPs first. For larger captures use validate_site.py.</p>
+          <div class="actions">
+            <button type="button" class="secondary" id="validation-choose">Choose SMF files</button>
+            <button type="button" class="link-button" id="validation-site">Add model, SID map or activity</button>
+          </div>
+          <div class="file-grid">
+            <label>Optional monthly reference (JSON)<input type="file" id="validation-reference" accept=".json"></label>
+          </div>
+          <p class="caption" id="validation-selection"></p>
+          <p class="caption">Basic checks records, framing and SID mapping. Full uses a site model to check usage, peaks and references. Missing evidence can leave checks untested. The demo uses only packaged files.</p>
+          <div class="actions">
+            <button type="button" class="primary" id="validation-full">Full validation</button>
+            <button type="button" class="secondary" id="validation-basic">Basic scan</button>
+            <button type="button" class="secondary" id="validation-demo">Validate synthetic demo</button>
+            <button type="button" class="secondary" id="validation-cancel" hidden>Cancel validation</button>
+          </div>
+          <p id="validation-status" role="status"></p>
+          <div id="validation-result" hidden>
+            <p class="caption">Private results may include site identifiers and measurements. Expand a check for evidence and next steps.</p>
+            <div id="validation-checks"></div>
+            <details id="validation-metrics"><summary>Private metrics and peaks</summary><pre></pre></details>
+            <button type="button" class="secondary" id="validation-private">Download private JSON · keep on site</button>
+            <details id="validation-preview">
+              <summary>Preview sanitized diagnostics</summary>
+              <p class="caption">Only the schema, check codes and statuses are included. Review this exact JSON before sharing under your site policy.</p>
+              <pre></pre>
+              <button type="button" class="secondary" id="validation-export">Download sanitized JSON</button>
+            </details>
+          </div>
+        </details>
+        <input hidden type="file" multiple id="additional-captures" aria-label="Additional SMF files">
+        <form id="daily-controls" method="dialog"></form>
+        <form id="analysis-form" class="card upload-card" method="dialog">
+          <div class="card-head"><div><p class="eyebrow">01 · SMF CAPTURE</p><h2>Choose the files to analyze</h2></div><span class="chip"><span data-native="Local Python">Nothing is uploaded</span></span></div>
+          <label id="drop-zone" class="drop-zone" for="smf-files"><span class="drop-icon" aria-hidden="true">↑</span><strong>Choose or drop files to replace the list</strong><span>RDW, BDW, SDW or ZIP · 128 MiB total by default</span></label>
+          <input id="smf-files" type="file" multiple class="file-input" aria-describedby="file-list">
+          <p class="caption">Use the same correct framing for every file. Reading BDW as SDW can silently skip records.</p>
+          <p id="no-captures" class="caption">No files selected.</p>
+          <ol id="file-list" class="caption" aria-label="SMF files in processing order"></ol>
+          <details id="source-hashes">
+            <summary>Check source files with SHA-256</summary>
+            <p class="caption">Optional local check of each original file, including ZIP bytes and files over 128 MiB. Compare with a trusted value after calculation. Results apply only to this selection and do not block analysis.</p>
+            <div class="actions">
+              <button type="button" class="secondary" id="hash-files" disabled>Calculate SHA-256</button>
+              <button type="button" class="secondary" id="cancel-hash" hidden>Cancel calculation</button>
+            </div>
+            <p id="hash-status" class="caption" role="status"></p>
+            <ol id="hash-results" class="caption"></ol>
+          </details>
+          <div class="checks"><label><input type="checkbox" id="inspect-rmf"> Include 70-1 measurement times and 89-1 registration evidence when counting RDW records</label></div>
+          <div class="actions">
+            <button type="button" class="secondary" id="add-captures">Add files</button>
+            <button type="button" class="secondary" id="daily-check" disabled>Check daily coverage</button>
+            <button type="button" class="secondary" id="scan-rdw" disabled>Count RDW records</button>
+            <button type="button" class="secondary" id="cancel-scan" hidden>Cancel count</button>
+          </div>
+          <p class="caption">Whole, unblocked RDW only, including captures over 128 MiB. Extract ZIPs or normalize BDW and SDW first. Counts reflect headers only. A record can contain multiple samples or registrations.</p>
+          <p class="caption" id="scan-status" role="status"></p>
+          <div id="daily-intake">
+            <section id="daily-coverage-panel" hidden aria-labelledby="daily-title">
+              <h3 id="daily-title" tabindex="-1">Daily coverage by writer · RMF 70-1</h3>
+              <div id="daily-options">
+                <p class="caption"><span id="daily-source"></span> Use whole hours in site time. These controls affect only the coverage check.</p>
+                <div class="file-grid">
+                  <label>Expected start<input form="daily-controls" id="daily-start" type="datetime-local" step="3600"></label>
+                  <label>Expected end (exclusive)<input form="daily-controls" id="daily-end" type="datetime-local" step="3600"></label>
+                  <label>Usage month starts<select form="daily-controls" id="daily-cycle"><option value="1">Day 1 · calendar</option><option value="2">Day 2 · BMC</option></select></label>
+                </div>
+                <p class="caption">Every interval must be present. Identical readings count once. Conflicts and flagged intervals leave the hour unavailable. Verify SID assignments and check 89-1 separately.</p>
+              </div>
+              <p class="caption" id="daily-summary" role="status"></p>
+              <p class="caption" id="daily-repair" role="status"></p>
+              <div class="actions">
+                <button type="button" class="secondary" id="daily-pin">Keep baseline for repair</button>
+                <button type="button" class="secondary" id="daily-forget" hidden>Forget baseline</button>
+                <button type="button" class="secondary" id="daily-export">Download gaps JSON</button>
+                <button type="button" class="secondary" id="daily-csv">Download gaps CSV</button>
+              </div>
+              <p class="caption">Downloads include writer SIDs. To compare, keep a baseline, add the missing files in Analyze files and check daily coverage again.</p>
+              <div id="daily-rows"></div>
+              <div id="daily-gaps"></div>
+            </section>
+          </div>
+          <div id="scan-results" hidden>
+            <section id="measurement-results" hidden>
+              <h3>70-1 measurement times</h3>
+              <p class="caption" id="measurement-status" role="status"></p>
+              <div id="measurement-table"></div>
+              <h3>Expected 70-1 starts</h3>
+              <p class="caption" id="slot-status"></p>
+              <div id="slot-table"></div>
+              <h3>Repeated 70-1 starts</h3>
+              <p class="caption">Each later measurement is compared with the first for that SID and local start across all selected files. Up to 40 examples per category. Offsets count bytes from zero. No records are removed or chosen for analysis.</p>
+              <p class="caption" id="repeat-status"></p>
+              <div id="repeat-table"></div>
+              <h3>89-1 registration evidence</h3>
+              <p class="caption">Each local usage hour with any registration counts once. Empty means an explicit record with no registrations. These counts establish neither product use nor billing.</p>
+              <p class="caption" id="registration-status"></p>
+              <div id="scan-registration-table"></div>
+            </section>
+            <details class="field-details" id="source-details">
+              <summary>Counts by file</summary>
+              <div id="source-counts"></div>
+            </details>
+            <p class="caption">Select rows to keep in a local RDW copy (up to 128 MiB). This reads the selected files again, in order. The copy can contain sensitive data. Save it under a new name.</p>
+            <div id="scan-counts"></div>
+            <p class="caption" id="subset-status" role="status"></p>
+            <div id="subset-omitted"></div>
+            <button type="button" class="secondary" id="subset-download" disabled>Download selected RDW</button>
+          </div>
+          <p class="caption" id="writer-status" role="status"></p>
+          <div id="writer-counts"></div>
+          <p class="caption" id="template-status"></p>
+          <button type="button" class="secondary" id="writer-template" aria-describedby="template-status" hidden>Download SID map template (CSV)</button>
+          <div class="checks"><label><input type="checkbox" id="stream-capture" aria-describedby="stream-help"> Read large captures directly</label></div>
+          <p id="stream-help" class="caption">For captures over 128 MiB combined, choose one framing (RDW, BDW or SDW) for all files and add a site model in the section below. Extract ZIPs first. <span data-native="Allow disk space for temporary inputs and enough memory for reports. The local request limit is 8 GiB including site inputs.">Decoded data and reports must still fit in browser memory.</span></p>
+          <details class="field-details"><summary>Framing and site inputs</summary><div class="file-grid">
+            <label>Capture framing<select id="framing"><option value="auto">Automatically detect</option><option value="rdw">RDW · unblocked</option><option value="bdw">BDW · blocked</option><option value="sdw">SDW · spanned</option></select></label>
+            <label>Site model (JSON)<input type="file" name="model" accept=".json,application/json"><small>Required for modeled peaks, product scope and full report ZIP.</small></label>
+            <label>Product activity (CSV)<input type="file" name="activity" accept=".csv,text/csv"><small>Optional explicit hourly membership when required by your model.</small></label>
+            <label>SID → CPC / LPAR map (CSV)<input type="file" name="mapping" accept=".csv,text/csv"><small>Use an authoritative site map when the capture lacks identity.</small></label>
+          </div></details>
+          <details id="pricing-details" class="field-details"><summary>Optional cost inputs and analysis settings</summary><div class="file-grid">
+            <label>Contract configuration (JSON)<input type="file" name="contract_config" accept=".json,application/json"></label>
+            <label>Billing budget and charges (CSV)<input type="file" name="budget" accept=".csv,text/csv"></label>
+            <label>Product charge evidence (CSV)<input type="file" name="contract_product_costs" accept=".csv,text/csv"><small>Optional details by billing month. Also requires the contract, billing CSV and visible amounts.</small></label>
+            <label>Defined capacity scenario (JSON)<input type="file" name="cap" accept=".json,application/json"></label>
+            <label>Job/STC runs to WLM workload map (CSV)<input type="file" name="workload_job_map" accept=".csv,text/csv"><small>Optional. Requires both WLM workloads and Job/STC peak windows, a SID map and SMF 30-2/3 intervals. Without this map, runs stay unresolved.</small></label>
+            <label>Additional Job/STC hours (site local)<input type="text" name="job_hours" placeholder="2025-01-10T14:00:00"><small>Enable Job/STC peak windows. Separate whole hours with commas. Leave blank for the first verified peak per product.</small></label>
+          </div><div class="checks">
+            <label><input type="checkbox" name="show_prices"> Include cost amounts in the analysis</label>
+            <label><input type="checkbox" name="historical"> Include historical capacity</label>
+            <label><input type="checkbox" name="workload_rollup" aria-describedby="wlm-inputs"> Include WLM workloads</label>
+            <label><input type="checkbox" name="job_windows"> Include Job/STC peak windows</label>
+            <label><input type="checkbox" name="derive_profiles"> Derive GP profiles</label>
+          </div><p class="caption" id="wlm-inputs">For WLM, provide matching SMF 70-1 and 72-3 service records, a site model with whole-hour planning_bounds_utc and a SID map when needed.</p>
+          <p class="caption">The full ZIP is for internal use and may contain sensitive data even when the on-screen report masks prices. No usage-to-cost assumptions are added by the webapp.</p></details>
+          <div role="status">
+            <p class="caption" id="input-sizes"></p>
+            <p class="caption">Expanded capture size is checked separately during analysis. The same 128 MiB limit applies after ZIP extraction.</p>
+            <p id="size-guidance" hidden>For large RDW, BDW or SDW captures, choose Read large captures directly above. Alternatively, run the CLI from a repository checkout with your site model and options (see <code>python3 cost_analyzer.py --help</code>). Save the ZIP with <code>--out report.zip</code>, then choose Overview → Open saved report. The report ZIP and its expanded summary must each fit within 128 MiB.</p>
+          </div>
+          <div id="run-progress" class="announcement" aria-hidden="true" hidden></div>
+          <div class="actions"><button class="primary" type="submit" id="run-analysis"><span data-native="Analyze locally">Analyze in browser</span></button><button class="secondary" type="button" id="cancel-run" hidden>Cancel run</button><button class="link-button" type="button" id="clear-session">Clear files and results</button></div>
+          <p class="caption">Need a specialized model option? <a href="./SMF-Workbench.html" target="_blank" rel="noopener">Open the original Workbench form ↗</a>.</p>
+        </form>
+      </section>
+      <section data-panel="costs" hidden aria-labelledby="cost-title">
+        <div class="intro"><div><p class="eyebrow">PRICING EVIDENCE</p><h1 id="cost-title">Costs and sources</h1><p>Software usage is not an invoice. Amounts appear only when the right evidence is available.</p></div><button class="primary" type="button" id="add-costs">Add cost inputs</button></div>
+        <div class="stats" id="cost-stats"></div>
+        <article class="card"><div class="card-head"><div><p class="eyebrow">BILLING MONTHS</p><h2>Contract charge and budget</h2></div><label class="inline-select" for="billing-month">Inspect month<select id="billing-month"></select></label></div><p class="caption" id="contract-note"></p><div id="cost-chart"></div><div id="contract-table"></div></article>
+        <article class="card" aria-labelledby="product-cost-title"><div class="card-head"><div><p class="eyebrow">USAGE MONTH / CPC / PRODUCT</p><h2 id="product-cost-title" tabindex="-1">Modeled product costs</h2></div><button type="button" class="secondary" id="back-to-products" hidden>Back to products</button></div><p class="caption" id="product-cost-note"></p><div id="product-cost-table"></div><div class="actions"><button type="button" class="secondary" id="view-itemized-costs">View supplied billing by product <span aria-hidden="true">↓</span></button></div></article>
+        <article class="card" aria-labelledby="itemized-cost-title"><div class="card-head"><div><p class="eyebrow">CONTRACT BILLING MONTH / PRODUCT</p><h2 id="itemized-cost-title" tabindex="-1">Supplied billing by product</h2></div><label class="inline-select" id="products-billing-picker" for="billing-month-products" hidden>Billing month<select id="billing-month-products"></select></label></div><p class="caption" id="itemized-cost-note"></p><div id="itemized-cost-table"></div><p class="caption" id="itemized-control-note"></p></article>
+      </section>
+      <section data-panel="reports" hidden aria-labelledby="report-title">
+        <div class="intro"><div><p class="eyebrow">ORIGINAL WORKBENCH OUTPUT</p><h1 id="report-title">Reports and export</h1><p>The full ZIP may contain sensitive inputs and prices even when amounts are hidden.</p></div><a id="zip-download" class="primary" href="#" download="report.zip" hidden><span aria-hidden="true">↓</span> Download report ZIP</a></div>
+        <div id="usage-copy" class="card" hidden>
+          <div class="card-head"><h2>Usage-only copy</h2></div>
+          <p class="caption">Current Overview result · <bdi id="usage-source"></bdi></p>
+          <p id="usage-warning">Includes all months and hours, with machine (CPC), LPAR and product identifiers. Omits pricing, rates and contracts. No anonymization or access control.</p>
+          <button id="usage-download" class="secondary" type="button" aria-describedby="usage-warning">Download usage-only JSON</button>
+          <h3>One product from Overview</h3>
+          <p id="usage-selection"></p>
+          <p id="product-warning">Includes all hours in this usage month for the selected CPC and product. Whole CPC usage and all LPAR identifiers and readings remain visible, even with an LPAR filter. Omits other products, pricing, rates and contracts. No anonymization or access control.</p>
+          <button id="product-download" class="secondary" type="button" aria-describedby="usage-selection product-warning" disabled>Download selected product JSON</button>
+          <h3>Selected product with aliases</h3>
+          <p id="alias-warning">Replaces CPC, product and LPAR names with aliases. No lookup key, prices or contracts. Site-local dates and times, whole CPC usage, all LPAR readings, partition structure and activity may still identify the site. This does not guarantee anonymity or control access.</p>
+          <button id="alias-download" class="secondary" type="button" aria-describedby="usage-selection alias-warning" disabled>Download product JSON with aliases</button>
+          <p class="caption">Reopen in Overview → Open saved report.</p>
+        </div>
+        <div id="empty-reports" class="card empty"><h2 id="report-status">No report ZIP yet</h2><p>Run the synthetic demo or analyze SMF with a site model to generate full reports.</p><button class="secondary" type="button" data-open="analyze">Analyze files</button></div>
+        <div class="card report-card" id="report-card" hidden><label for="report-page">Report page</label><select id="report-page"></select><iframe title="Workbench report preview" id="report-frame" referrerpolicy="no-referrer"></iframe></div>
+      </section>
+      <footer><span>Cost Analyzer Workbench</span><span><span data-native="Local Python · Files stay on this device">Private workspace · SMF files stay in your browser</span></span></footer>
+    </div>
+  </main>
+</div>
+</body>
+</html>

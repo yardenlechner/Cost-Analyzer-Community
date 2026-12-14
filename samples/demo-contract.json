@@ -1,0 +1,8 @@
+{
+  "currency": "DEMO",
+  "solution": "Production",
+  "first_billing_month": "2025-01",
+  "entitlement": 1200,
+  "overage_rate": "2.5",
+  "future_consumption_percent": 125
+}

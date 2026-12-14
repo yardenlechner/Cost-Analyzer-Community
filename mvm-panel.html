@@ -1,0 +1,17 @@
+<div class="panel" id="mvmPanel" aria-labelledby="mvmTitle">
+<h2 id="mvmTitle">Modeled MVM family and version MSU</h2>
+<p class="hint">One LPAR counts once per family per hour, even when several versions are active on it. Family and version values overlap and must not be added. This panel follows the usage period selected in the main report. Peaks shown are observed values, not verified full-month peaks. This view has no charges.</p>
+<p id="mvmScope" role="status"></p>
+<p id="mvmPeriod" class="tag" hidden></p>
+<details open id="mvmConfiguration">
+<summary>Effective MVM configuration</summary>
+<ul id="mvmCpcConfiguration"></ul>
+<p id="mvmRosterStatus" class="hint"></p>
+<ul id="mvmFamilyConfiguration"></ul>
+</details>
+<p id="mvmAdjustmentNote" class="hint" hidden>This MVM view stays gross before imported reductions. Individual version adjustments do not define an adjusted family peak.</p>
+<p id="mvmPriceNote" class="hint" hidden>Monthly scenario prices for these version rows and totals that depend on them are withheld. No family charge is modeled.</p>
+<div class="tools monthActions"><button id="mvmCsv" type="button">Export MVM summary CSV</button></div>
+<div id="mvmReport"></div>
+<p class="hint">The report archive contains <code>mvm-monthly.csv</code> for all modeled MVM periods and CPCs and <code>mvm-monthly.json</code> for configured scope and hourly evidence.</p>
+</div>

@@ -1,0 +1,49 @@
+{
+  "format": "workbench-hourly-reference-v1",
+  "scope": {
+    "usage_period": "calendar",
+    "usage_month": "2025-01",
+    "cpc": "CPC1",
+    "product": "Db2",
+    "basis": "raw_product_r4ha",
+    "lpar_roster": [
+      "A",
+      "B"
+    ]
+  },
+  "coverage": {
+    "kind": "sample",
+    "start_local": "2025-01-01T00:00:00",
+    "end_local_exclusive": "2025-01-01T03:00:00"
+  },
+  "provenance": {
+    "source": "IBM published SCRT arithmetic illustration, IBM-Z-Software-Webpages.pdf, page 14.",
+    "alignment": "Site clock and CPC/LPAR aliases are synthetic. Printed hours 1, 2, 3, 719 and 720 align to consecutive local hours 00:00\u201304:00. Only printed Db2 utilization points 1\u20133 are independently compared."
+  },
+  "hours": [
+    {
+      "hour": "2025-01-01T00:00:00",
+      "state": "measured",
+      "msu": "70",
+      "lpars": [
+        "A"
+      ]
+    },
+    {
+      "hour": "2025-01-01T01:00:00",
+      "state": "measured",
+      "msu": "75",
+      "lpars": [
+        "A"
+      ]
+    },
+    {
+      "hour": "2025-01-01T02:00:00",
+      "state": "measured",
+      "msu": "50",
+      "lpars": [
+        "A"
+      ]
+    }
+  ]
+}

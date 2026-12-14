@@ -1,0 +1,9 @@
+{
+  "schema": "workbench-lpar-clone-v1",
+  "clone": {
+    "source": {"cpc": "3931-02-0000000000000001", "lpar": "DEMOA1"},
+    "target": {"cpc": "3931-02-0000000000000002", "lpar": "DEMOCLON"},
+    "effective_hour_utc": "2025-01-10T09:00:00Z"
+  },
+  "licensing": {"target_products": ["TARGET-LICENSED"]}
+}

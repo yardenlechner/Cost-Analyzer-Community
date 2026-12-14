@@ -1,0 +1,60 @@
+{
+  "start": "2025-01-01T00:00:00Z",
+  "end": "2025-01-01T01:00:00+00:00",
+  "cpc": "IBM-EXAMPLE",
+  "products": [
+    "z/OS",
+    "Db2",
+    "Domino",
+    "File Manager"
+  ],
+  "hours": [
+    {
+      "cpc": "IBM-EXAMPLE",
+      "hour_utc": "2025-01-01T00:00:00Z",
+      "roster_complete": true,
+      "members": {
+        "LPAR1": {
+          "individual_msu": 25,
+          "group": null
+        },
+        "LPAR2": {
+          "individual_msu": 28,
+          "group": "GRPA"
+        },
+        "LPAR3": {
+          "individual_msu": 44,
+          "group": "GRPA"
+        }
+      },
+      "groups": {
+        "GRPA": {
+          "eligible": true,
+          "cap_msu": 70
+        }
+      },
+      "products": {
+        "z/OS": {
+          "LPAR1": true,
+          "LPAR2": true,
+          "LPAR3": true
+        },
+        "Db2": {
+          "LPAR1": false,
+          "LPAR2": true,
+          "LPAR3": true
+        },
+        "Domino": {
+          "LPAR1": false,
+          "LPAR2": false,
+          "LPAR3": true
+        },
+        "File Manager": {
+          "LPAR1": true,
+          "LPAR2": true,
+          "LPAR3": false
+        }
+      }
+    }
+  ]
+}

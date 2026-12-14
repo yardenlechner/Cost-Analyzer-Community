@@ -1,0 +1,7 @@
+{
+  "schema": "workbench-monthly-wlm-contributors-v1",
+  "cpc": "CPC-A",
+  "product": "DEMO-PRODUCT",
+  "reference_usage_month": "2024-01",
+  "compared_usage_month": "2024-02"
+}

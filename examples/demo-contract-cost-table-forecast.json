@@ -1,0 +1,16 @@
+{
+  "currency": "DEMO",
+  "solution": "Production",
+  "first_billing_month": "2024-03",
+  "cost_table_forecast": {
+    "default_cost_table": "Site scenario",
+    "events": [
+      {"effective_billing_month": "2024-05", "cost_table": "Site renewal"}
+    ],
+    "target_billing_months": ["2024-04", "2024-05", "2024-06", "2024-08"],
+    "scopes": [
+      {"cpc": "CPC-A", "product": "AT-TIER"}
+    ],
+    "replace_supplied_projections": true
+  }
+}

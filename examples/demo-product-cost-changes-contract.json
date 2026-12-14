@@ -1,0 +1,11 @@
+{
+  "currency": "DEMO",
+  "solution": "Production",
+  "first_billing_month": "2026-01",
+  "product_cost_changes": {
+    "site_id": "Demo-Site",
+    "contract_id": "Demo-MLC",
+    "default_billing_month": "2026-01",
+    "cpcs": ["CPC-A", "CPC-B"]
+  }
+}

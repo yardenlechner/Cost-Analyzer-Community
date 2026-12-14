@@ -1,0 +1,192 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cost Analyzer · Workload planning</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f5f7f8;color:#172a34;font:16px system-ui,sans-serif}main{max-width:1100px;margin:0 auto;padding:28px}a{color:#146b66}h1{font-size:2.1rem}section{padding:18px 22px;margin:16px 0;background:white;border:1px solid #d8e1e4;border-radius:9px}label{display:inline-flex;flex-direction:column;margin:4px 12px 8px 0;gap:5px}button,input,select{font:inherit;padding:7px;border:1px solid #9cb6b3;border-radius:5px}button{background:#106d65;color:white;cursor:pointer}button:disabled{opacity:.45}table{border-collapse:collapse;width:100%}td,th{text-align:left;border-bottom:1px solid #dde4e6;padding:8px}small{color:#475b63}#error{color:#9e301c}section{overflow:auto}</style><main><a href="summary.html">Capacity report</a><h1>Workload planning</h1><p id="origin"></p><section><h2>Change a workload</h2><label>Source<select id="source"></select></label><label>Operation<select id="op"><option value="shift">Shift in time</option><option value="scale">Scale volume</option><option value="move">Move share to another LPAR</option></select></label><label id="nl"><span id="unit">Hours</span><input type="number" id="n" value="1"></label><label id="dl" hidden>Destination<select id="dest"></select></label><button id="apply">Apply</button> <button id="undo">Undo</button><p id="error" role="alert"></p></section>
+<section><h2>Modeled peak by CPC</h2><table><thead><tr><th>CPC</th><th>Before · MSU</th><th>After · MSU</th><th>Reduction · MSU</th><th>Before first window end (UTC)</th><th>After first window end (UTC)</th></tr></thead><tbody id="peaks"></tbody></table><p><small>Four complete hours of the supplied GP workload usage. CPU service delivered at the new time is assumed unchanged. Licensing adjustments, contention and queueing are outside this simulation.</small></p></section>
+<section id="product-capacity" hidden><h2>Modeled peaks by product</h2><p>Uses four hours of captured workload GP on the LPARs active for the product at the endpoint. Endpoint membership stays fixed when you change a workload. Window ends are exclusive. This does not measure CPU invoked by that product or predict billed MSU.</p><table><thead><tr><th>CPC / Product</th><th>Before · MSU</th><th>After · MSU</th><th>Reduction · MSU</th><th>Before first window end (UTC)</th><th>After first window end (UTC)</th><th>Coverage</th></tr></thead><tbody id="product-peaks"></tbody></table></section>
+<section id="pricing" hidden><h2>Product price impact</h2><label id="table-control" hidden>Evaluation cost table<select id="evaluation-table"></select></label><p>Illustrative period charges from captured GP, complete four-hour windows, fixed product membership and supplied tariffs. Unassigned CPU and windows requiring earlier history are outside this estimate.</p><table><thead><tr><th>CPC / Product</th><th>Before</th><th>After</th><th>Modeled saving</th></tr></thead><tbody id="money"></tbody></table></section>
+<section id="policy-products" hidden><h2>Modeled product peaks by usage month</h2>
+<p><strong>Reference</strong> uses the original GP workload and activity. <strong>Cost baseline</strong> rates that workload with modeled EXCLUDE89 where configured. <strong>Scenario</strong> replays your steps using the original endpoint activity, even where the baseline excluded it. With no steps, scenario and reference agree.</p>
+<p><small>These are modeled four-hour GP windows, not recorded LAC or licensed SCRT MSUs. The last included site hour determines both the usage month and which baseline exclusions apply. A window may include prior-month work if it is captured. An unknown eligible endpoint withholds that peak. Time labels below are UTC window ends, exclusive.</small></p>
+<label>Usage month<select id="policy-usage"></select></label><p id="policy-period"></p>
+<table><thead><tr><th>CPC / Product</th><th>Reference · MSU</th><th>Cost baseline · MSU</th><th>Scenario · MSU</th><th>Reference peak ends (UTC)</th><th>Cost baseline peak ends (UTC)</th><th>Scenario peak ends (UTC)</th><th>Endpoint coverage</th></tr></thead><tbody id="policy-peaks"></tbody></table>
+<details id="policy-details"><summary>Inspect the endpoint decisions</summary>
+<label>CPC / Product<select id="policy-scope"></select></label>
+<table><thead><tr><th>Last included hour start (site)</th><th>Window end (UTC, exclusive)</th><th>Original active LPARs</th><th>Reference · MSU</th><th>Cost baseline · MSU</th><th>Scenario · MSU</th><th>Baseline decision</th></tr></thead><tbody id="policy-hours"></tbody></table></details></section>
+<section id="policy-pricing" hidden><h2>Modeled product cost comparison</h2>
+<label>Evaluation cost table<select id="policy-evaluation-table"></select></label><p id="policy-table-note"></p>
+<p>Charges use only captured four-hour windows, not a full-month invoice. A supplied fixed base is applied once for any eligible active endpoint, including measured zero, and not for known inactivity. A negative change means a lower modeled charge. The rule and workload differences are measured separately against the reference, so a no-op plan does not report savings from a baseline exclusion.</p>
+<table><thead><tr><th>CPC / Product</th><th>Reference charge</th><th>Cost baseline charge</th><th>Scenario charge</th><th>Rule change (baseline − reference)</th><th>Workload change (scenario − reference)</th></tr></thead><tbody id="policy-money"></tbody></table></section>
+<section><h2>Plan steps</h2><ol id="steps"></ol><button id="download">Export plan as JSON</button> <label>Open saved plan<input id="openplan" type="file" accept=".json,application/json"></label> <button id="resetplan">Reset all steps</button><p id="planstatus" role="status"></p></section>
+<section><h2>Window comparison</h2><label>CPC<select id="view"></select></label><table><thead><tr><th>Window end (UTC, exclusive)</th><th>Before</th><th>After</th></tr></thead><tbody id="windows"></tbody></table></section></main>
+<script>
+const data=/*INPUT_DATA*/;
+const $=id=>document.getElementById(id);
+const plan=[], initial=data.series, h=data.hours;
+const identity=s=>JSON.stringify([s.cpc,s.lpar,s.workload]);
+const destKey=s=>JSON.stringify([s.cpc,s.lpar]);
+const describe=s=>[s.cpc,s.lpar,s.workload].join(' / ');
+const pick=(el,v,name)=>el.add(new Option(name,v));
+const fmt=x=>Number(x.toFixed(6)).toLocaleString('en-US',{maximumFractionDigits:6});
+const clone=x=>JSON.parse(JSON.stringify(x));
+function applyPlan(steps=plan){
+ const series=clone(initial);
+ for(const step of steps){
+  const s=series.find(s=>identity(s)===step.key);
+  if(!s)throw Error('Source series is unavailable');
+  if(!['shift','scale','move'].includes(step.op))throw Error('Unknown operation');
+  const exactAmount=Boolean(data.exact_values)&&step.op!=='shift';
+  const raw=step.n;
+  if(typeof raw!=='number' && !(exactAmount&&typeof raw==='string'&&raw.length<=128&&
+                              /^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(raw))){
+   throw Error('Invalid step amount; use a plain nonnegative decimal for exact planning');
+  }
+  const n=Number(raw);
+  if(!Number.isFinite(n))throw Error('Invalid step amount');
+  if(step.op==='shift'){
+   if(!Number.isInteger(n))throw Error('Shift requires whole hours');
+   const v=s.values.map(()=>0);
+   s.values.forEach((x,i)=>{if(!x)return;const j=i+n;if(j<0||j>=v.length)throw Error('Nonzero work would leave the supplied period');v[j]=x;});s.values=v;
+  }else if(step.op==='scale'){if(n<0)throw Error('Volume must be nonnegative');s.values=s.values.map(x=>x*n/100);}
+  else{
+   const validShare=exactAmount?(decimalLess(zeroDecimal,decimal(raw))&&!decimalLess(decimal('100'),decimal(raw))):n>0&&n<=100;
+   if(!validShare||destKey(s)===step.dest)throw Error('Choose another destination and a share above 0 and at most 100%');
+   if(!initial.some(item=>destKey(item)===step.dest))throw Error('Unknown destination');
+   const [cpc,lpar]=JSON.parse(step.dest);let target=series.find(x=>x.cpc===cpc&&x.lpar===lpar&&x.workload===s.workload);
+   if(!target){target={cpc,lpar,workload:s.workload,values:s.values.map(()=>0)};series.push(target);}
+   s.values=s.values.map((x,i)=>{const moved=x*n/100;target.values[i]+=moved;return x-moved;});
+  }
+  if(series.some(p=>p.values.some(v=>!Number.isFinite(v))))throw Error('Value exceeds planning range');
+ }
+ return series;
+}
+function windows(series,c){
+ const vals=h.map((_,i)=>series.filter(s=>s.cpc===c).reduce((acc,s)=>acc+s.values[i],0));
+ return vals.slice(3).map((_,i)=>vals.slice(i,i+4).reduce((a,b)=>a+b,0)/4);
+}
+function productPeak(series,g){
+ if(g.membership.slice(3).some(m=>m===null))return null;
+ const relevant=series.filter(s=>s.cpc===g.cpc);
+ let msu=0, first=null;
+ for(let i=3;i<h.length;i++){
+  const members=g.membership[i];if(!members.length)continue;
+  let sum=0;
+  for(const s of relevant)if(members.includes(s.lpar))sum+=s.values.slice(i-3,i+1).reduce((a,b)=>a+b,0)/4;
+  if(first===null||sum>msu){msu=sum;first=i-3;}
+ }
+ return {msu,first};
+}
+function scenarioCharge(peak,tariff){
+ if(!peak)return null;
+ if('base_if_active' in tariff)return exactTierCharge(peak,tariff);
+ if('flat_if_active' in tariff)return peak.first!==null?Number(tariff.flat_if_active):0;
+ let price=0,lower=0;
+ for(const b of tariff.bands){const up=b.up_to===null?Infinity:Number(b.up_to);price+=Math.max(0,Math.min(peak.msu,up)-lower)*Number(b.rate);lower=up;}return price;
+}
+function row(body,values){const tr=body.insertRow();values.forEach(v=>tr.insertCell().textContent=v);}
+const ends=i=>new Date(Date.parse(h[i+3])+3600000).toISOString().slice(0,16).replace('T',' ');
+const cpcs=[...new Set(initial.map(s=>s.cpc))];
+cpcs.forEach(c=>pick($('view'),c,c));[...new Set(initial.map(destKey))].forEach(k=>pick($('dest'),k,JSON.parse(k).join(' / ')));
+const costTables=data.products?.cost_tables, planningPolicy=data.products?.planning_policy;
+const tableSelect=$(planningPolicy?'policy-evaluation-table':'evaluation-table');
+const selectedTable=()=>costTables?tableSelect.value||null:null;
+if(planningPolicy){
+ planningPolicy.months.forEach(month=>pick($('policy-usage'),month.usage,month.usage));
+ data.products.groups.forEach((g,i)=>pick($('policy-scope'),i,g.cpc+' / '+g.product));
+ $('policy-usage').onchange=$('policy-scope').onchange=draw;
+ $('policy-details').ontoggle=draw;
+}
+if(costTables){
+ if(planningPolicy)pick(tableSelect,'','Use effective usage-month table');
+ else $('table-control').hidden=false;
+ Object.keys(costTables).forEach(name=>pick(tableSelect,name,name));
+ tableSelect.onchange=draw;
+}
+/*EXACT_SCRIPT*/
+/*POLICY_SCRIPT*/
+function draw(){
+ const after=applyPlan(), saved=$('source').value;
+ $('source').replaceChildren();after.forEach(s=>pick($('source'),identity(s),describe(s)));if(after.some(s=>identity(s)===saved))$('source').value=saved;
+ $('peaks').replaceChildren();$('windows').replaceChildren();$('steps').replaceChildren();
+ for(const c of cpcs){const a=windows(initial,c),b=windows(after,c),p=a.reduce((x,y)=>Math.max(x,y),0),q=b.reduce((x,y)=>Math.max(x,y),0);
+ row($('peaks'),[c,fmt(p),fmt(q),fmt(p-q),ends(a.indexOf(p)),ends(b.indexOf(q))]);
+ if(c===$('view').value)a.forEach((v,i)=>row($('windows'),[ends(i),fmt(v),fmt(b[i])]));
+ }
+ if(planningPolicy)drawPolicy(after);
+ else if(data.products){
+  $('product-capacity').hidden=false;$('product-peaks').replaceChildren();
+  $('pricing').hidden=!data.products.currency;$('money').replaceChildren();
+  for(const g of data.products.groups){
+   const b=productPeak(initial,g),a=productPeak(after,g),name=g.cpc+' / '+g.product;
+   const status=!b||!a?g.coverage_issues.join(' ')||'Incomplete product coverage':b.first===null?'No active window endpoints':'Complete';
+   row($('product-peaks'),[name,b?fmt(b.msu):'Unknown',a?fmt(a.msu):'Unknown',
+       b&&a?fmt(b.msu-a.msu):'Unknown',b?.first!=null?ends(b.first):'—',a?.first!=null?ends(a.first):'—',status]);
+   const entries=costTables?.[selectedTable()];
+   const rule=entries ? (Object.hasOwn(entries,g.product) ? entries[g.product] : null) : g.tariff;
+   if(rule && (rule.bands || 'flat_if_active' in rule)){const bp=scenarioCharge(b,rule),ap=scenarioCharge(a,rule);
+    row($('money'),[name,...[bp,ap,bp===null||ap===null?null:bp-ap].map(v=>v===null?'Unknown':fmt(v)+' '+data.products.currency)]);}
+  }
+ }
+ plan.forEach((s,i)=>{
+   const li=document.createElement('li');li.textContent=s.description+' ';
+   for(const [action,delta] of [['Earlier',-1],['Later',1],['Remove',0]]){
+     const button=document.createElement('button');button.textContent=action;
+     button.disabled=i+delta<0||i+delta>=plan.length;
+     button.onclick=()=>{
+       const next=plan.slice();next.splice(i,1);
+       if(delta)next.splice(i+delta,0,s);
+       replacePlan(next);
+     };
+     li.append(button);
+   }
+   $('steps').append(li);
+ });
+ $('resetplan').disabled=!plan.length;$('undo').disabled=!plan.length;$('download').disabled=!plan.length;
+}
+$('origin').textContent=data.label+' · '+h.length+' hours';
+$('op').onchange=()=>{const op=$('op').value;$('unit').textContent=op==='shift'?'Hours':op==='scale'?'New volume (%)':'Share to move (%)';$('n').value=op==='shift'?1:100;$('dl').style.display=op==='move'?'inline-flex':'none';};
+$('apply').onclick=()=>{const key=$('source').value,op=$('op').value,dest=$('dest').value;
+ const n=data.exact_values&&op!=='shift'?$('n').value:$('n').valueAsNumber;
+ if(n===''||(typeof n==='number'&&!Number.isFinite(n))){ $('error').textContent='Enter a finite number';return;}
+ plan.push({op,key,n,dest,description:JSON.parse(key).join(' / ')+' · '+op+' '+n+(op==='shift'?' h':'%')+(op==='move'?' → '+JSON.parse(dest).join(' / '):'')});
+ try{draw();$('error').textContent='';}catch(e){plan.pop();$('error').textContent=e.message;draw();}
+};
+$('undo').onclick=()=>{plan.pop();$('error').textContent='';draw();};$('view').onchange=draw;
+function replacePlan(steps){
+ try{
+   applyPlan(steps);
+   if(data.exact_values)exactSeries(steps);
+   plan.length=0;
+   for(const step of steps)plan.push(step);
+   draw();$('error').textContent='';$('planstatus').textContent='';
+   return true;
+ }catch(e){$('error').textContent=e.message;return false}
+}
+function openSavedPlan(saved){
+ if(!Array.isArray(saved.steps)||JSON.stringify(saved.hours)!==JSON.stringify(h))throw Error('Plan hours differ from this model');
+ if(saved.model_digest ? saved.model_digest!==data.model_digest : saved.source!==data.label)throw Error('Plan belongs to a different model');
+ const steps=saved.steps.map(({op,key,n,dest})=>({
+   op,key,n,dest,description:JSON.parse(key).join(' / ')+' · '+op+' '+n+(op==='shift'?' h':'%')+(op==='move'?' → '+JSON.parse(dest).join(' / '):'')
+ }));
+ if(saved.evaluation_table!=null && (!costTables || !Object.hasOwn(costTables,saved.evaluation_table)))throw Error('Evaluation table is unavailable');
+ if(saved.usage_month!=null && !planningPolicy?.months.some(month=>month.usage===saved.usage_month))throw Error('Usage month is unavailable');
+ if(!replacePlan(steps))return;
+ if(costTables)tableSelect.value=saved.evaluation_table??(planningPolicy?'':'Model tariffs');
+ if(planningPolicy && saved.usage_month!=null)$('policy-usage').value=saved.usage_month;
+ if(costTables||planningPolicy)draw();
+ $('planstatus').textContent=saved.model_digest?'Saved plan restored.':'Legacy plan restored by source label and matching hours.';
+}
+$('resetplan').onclick=()=>replacePlan([]);
+$('openplan').onchange=async event=>{
+ const input=event.target;
+ try{if(input.files[0])openSavedPlan(JSON.parse(await input.files[0].text()))}
+ catch(e){$('error').textContent=e.message}
+ finally{input.value=''}
+};
+$('download').onclick=()=>{
+ const saved={source:data.label,model_digest:data.model_digest,evaluation_table:selectedTable(),hours:h,steps:plan};
+ if(planningPolicy)saved.usage_month=$('policy-usage').value;
+ const a=document.createElement('a');
+ const url=URL.createObjectURL(new Blob([JSON.stringify(saved,null,2)],{type:'application/json'}));
+ a.href=url;a.download='workload-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('op').onchange();draw();
+</script></html>

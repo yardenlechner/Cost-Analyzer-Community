@@ -1,0 +1,11 @@
+{
+  "schema": "workbench-cost-coefficients-v1",
+  "table": "Site scenario",
+  "percentage": "12.5",
+  "targets": [
+    {"product": "AT-TIER", "coefficient": "base_if_active"},
+    {"product": "AT-TIER", "coefficient": "rate", "up_to": "10"},
+    {"product": "ABOVE-TIER", "coefficient": "rate", "up_to": null},
+    {"product": "LEGACY-FLAT", "coefficient": "flat_if_active"}
+  ]
+}

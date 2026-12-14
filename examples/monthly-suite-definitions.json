@@ -1,0 +1,21 @@
+[
+  {
+    "name": "Daily batch",
+    "members": [
+      {"cpc": "CPC-A", "lpar": "ALPHA", "sid": "A001", "job": "SAMENAME", "jes_id": "JOB00001", "reader_start_local": "2024-02-01T17:00:00", "evidence": "Synthetic scheduler ticket batch-56"},
+      {"cpc": "CPC-A", "lpar": "BETA", "sid": "A002", "job": "SAMENAME", "jes_id": "STC00001", "reader_start_local": "2024-02-01T17:00:00", "evidence": "Synthetic batch monitor inventory"}
+    ]
+  },
+  {
+    "name": "Spare monitor",
+    "members": [
+      {"cpc": "CPC-A", "lpar": "SPARE", "sid": "A003", "job": "SAMENAME", "jes_id": "STC00001", "reader_start_local": "2024-02-01T17:00:00", "evidence": "Synthetic spare monitor inventory"}
+    ]
+  },
+  {
+    "name": "Expected but not observed",
+    "members": [
+      {"cpc": "CPC-A", "lpar": "ALPHA", "sid": "A001", "job": "SAMENAME", "jes_id": "JOB00001", "reader_start_local": "2024-02-01T18:00:00", "evidence": "Synthetic scheduler ticket without a captured interval"}
+    ]
+  }
+]

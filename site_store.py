@@ -1,0 +1,361 @@
+"""Incremental local SMF Parquet archive for unblocked RDW inputs."""
+import argparse
+from collections import Counter
+from contextlib import closing, contextmanager, ExitStack
+import csv
+from datetime import timedelta
+from hashlib import sha256
+import json
+import os
+import re
+from pathlib import Path
+import shutil
+import sqlite3
+import sys
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+import analyze
+from cost_analyzer import HEADERS, diagnostic
+import licensing
+import model_commands
+import monthly
+import mvm
+from usage_period import Policy
+from overlap_inputs import tally
+import smf30
+import smf70
+import smf72
+import smf89
+
+
+VERSION = "site-parquet-1"
+TIME = dict(intervals="timestamp", jobs="interval_start_local",
+            workloads="interval_start_local", registrations="usage_start_local")
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS scope (metadata TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sources (digest TEXT PRIMARY KEY, metadata TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS seen (digest BLOB PRIMARY KEY) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS writers (
+    cpc TEXT, lpar TEXT, start TEXT, origin TEXT, PRIMARY KEY(cpc,lpar,start)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS parts (path TEXT PRIMARY KEY, family TEXT, month TEXT);
+"""
+
+
+@contextmanager
+def _engine():
+    try:
+        import duckdb
+    except ImportError as exc:
+        raise ValueError("install duckdb to use the site store") from exc
+    config = {"threads": 2, "memory_limit": "512MB", "preserve_insertion_order": False}
+    try:
+        with closing(duckdb.connect(config=config)) as engine:
+            yield engine
+    except duckdb.Error as exc:
+        raise ValueError(f"site store Parquet error: {exc}") from exc
+
+
+def _root(path):
+    path = Path(path).resolve()
+    # DuckDB expands globs even when the filename is a bound parameter.
+    if any(char in str(path) for char in "*?["):
+        raise ValueError("choose a store path without glob characters")
+    return path
+
+
+def _fingerprint(data):
+    return sha256(json.dumps(data, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def _inventory(db):
+    row = db.execute("SELECT metadata FROM scope").fetchone()
+    if not row:
+        raise ValueError("no committed capture")
+    info = json.loads(row[0])
+    if info["version"] != VERSION:
+        raise ValueError("unsupported site store version")
+    counts = Counter(dict.fromkeys(HEADERS, 0))
+    by_type = Counter()
+    sources = []
+    for (metadata,) in db.execute("SELECT metadata FROM sources ORDER BY rowid"):
+        entry = json.loads(metadata)
+        sources.append(entry)
+        counts.update(entry["counts"])
+        for item in entry["unique_by_type"]:
+            by_type[item["type"], item["subtype"]] += item["records"]
+    return dict(info, counts=dict(counts), sources=sources, unique_by_type=tally(by_type))
+
+
+def _snapshot(root):
+    index = root / "catalog.sqlite"
+    if not index.is_file():
+        raise ValueError("site store not found")
+    with closing(sqlite3.connect(index)) as db:
+        db.execute("BEGIN")
+        return _inventory(db), db.execute("SELECT path,family,month FROM parts").fetchall()
+
+
+def inventory(root):
+    """Return a committed snapshot of source, record and decoded row counts."""
+    return _snapshot(_root(root))[0]
+
+
+def _decode(record, mapping, db, origin):
+    kind = record[5]
+    if kind == 70:
+        sample = smf70.parse_record(record, mapping)
+        if sample:
+            key = sample.cpc, sample.lpar, sample.start.isoformat()
+            try:
+                db.execute("INSERT INTO writers VALUES (?,?,?,?)", (*key, origin))
+            except sqlite3.IntegrityError as exc:
+                first = db.execute("SELECT origin FROM writers WHERE cpc=? AND lpar=? AND start=?", key)
+                raise ValueError(f"conflicting SMF 70-1 writer {key}, first at {first.fetchone()[0]}") from exc
+            yield "intervals", (*key, sample.r4ha, sample.duration.total_seconds())
+    elif kind == 30:
+        job = smf30.parse_record(record)
+        if job:
+            yield "jobs", tuple(job[k] for k in smf30.FIELDS)
+    elif kind == 72:
+        for workload in smf72.parse_record(record):
+            yield "workloads", tuple(workload[k] for k in smf72.COLUMNS)
+    elif kind == 89:
+        for row in smf89.rows(record):
+            yield "registrations", row
+
+
+def _append(db, path, mapping, writers, progress):
+    digest = sha256()
+    size = 0
+    counts = Counter(records_read=0, physical_input_records=0, overlapping_duplicate_records=0)
+    physical, unique = Counter(), Counter()
+
+    def emit(stage):
+        if progress:
+            progress(dict(stage=stage, name=path.name, bytes=size, records=counts["physical_input_records"]))
+
+    emit("input")
+    with path.open("rb") as stream:
+        for number, record in enumerate(smf70.iter_records(stream), 1):
+            digest.update(record)
+            size += len(record)
+            counts["physical_input_records"] += 1
+            if number % 10000 == 0:
+                emit("reading")
+            key = record[5], int.from_bytes(record[22:24], "big") if len(record) >= 24 else None
+            physical[key] += 1
+            if not db.execute("INSERT OR IGNORE INTO seen VALUES (?)", (sha256(record).digest(),)).rowcount:
+                counts["overlapping_duplicate_records"] += 1
+                continue
+            unique[key] += 1
+            counts["records_read"] += 1
+            origin = f"{path.name} record {number}"
+            try:
+                for family, row in _decode(record, mapping, db, origin):
+                    writers[family].writerow(row)
+                    counts[family] += 1
+            except (ValueError, IndexError) as exc:
+                raise ValueError(f"{origin}: {exc}") from exc
+    if not size:
+        raise ValueError(f"{path.name}: empty input")
+    entry = dict(name=path.name, bytes=size, sha256=digest.hexdigest(), counts=dict(counts),
+                 physical_by_type=tally(physical), unique_by_type=tally(unique))
+    added = db.execute("INSERT OR IGNORE INTO sources VALUES (?,?)",
+                       (entry["sha256"], json.dumps(entry))).rowcount
+    emit("staged" if added else "duplicate")
+    return counts
+
+
+def _sync(path):
+    if path.is_dir() and os.name == "nt":
+        return
+    # Windows FlushFileBuffers requires write access to the file handle.
+    fd = os.open(path, os.O_RDWR if os.name == "nt" else os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _publish(db, root, work, rows):
+    # All SQL identifiers here and below are constants from the decoder schemas.
+    # Keep the CSV representation (including leading zeroes) plus a typed local clock.
+    segment = work / uuid4().hex
+    segment.mkdir()
+    with _engine() as engine:
+        for family, column in TIME.items():
+            if not rows[family]:
+                continue
+            copied = engine.execute(f"""
+                COPY (SELECT *, CAST("{column}" AS TIMESTAMP) AS local_start,
+                             substr("{column}",1,7) AS month
+                      FROM read_csv(?, hive_partitioning=false, header=true, all_varchar=true, delim=',',
+                                    quote='"', escape='"', parallel=false))
+                TO ? (FORMAT PARQUET, COMPRESSION ZSTD, PARTITION_BY (month))
+            """, [str(work / (family + ".csv")), str(segment / family)]).fetchone()[0]
+            if copied != rows[family]:
+                raise ValueError(f"Parquet count mismatch for {family}")
+            files = []
+            for folder in (segment / family).iterdir():
+                if not re.fullmatch(r"month=[0-9]{4}-(0[1-9]|1[0-2])", folder.name):
+                    raise ValueError(f"unexpected partition for {family}")
+                for part in folder.iterdir():
+                    if part.suffix != ".parquet" or not part.is_file():
+                        raise ValueError(f"unexpected partition file for {family}")
+                    _sync(part)
+                    files.append(str(part))
+                    relative = Path(segment.name) / part.relative_to(segment)
+                    db.execute("INSERT INTO parts VALUES (?,?,?)",
+                               (relative.as_posix(), family, folder.name[6:]))
+                _sync(folder)
+            # Check the exact paths entering the catalog, independent of COPY's count.
+            if not files or engine.execute(
+                "SELECT count(*) FROM read_parquet(?, hive_partitioning=false)", [files]
+            ).fetchone()[0] != copied:
+                raise ValueError(f"incomplete Parquet partitions for {family}")
+            _sync(segment / family)
+    _sync(segment)
+    segment.rename(root / segment.name)
+    _sync(root)
+
+
+def ingest(root, inputs, mapping=None, progress=None, *, scratch=None):
+    """Commit the entire iterable atomically. Call progress(event) during staging."""
+    root = _root(root)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    identity = smf70.read_mapping(mapping) if mapping is not None else None
+    scope = dict(version=VERSION, mapping_sha256=_fingerprint(identity),
+                 decoders={module.__name__: sha256(Path(module.__file__).read_bytes()).hexdigest()
+                           for module in (smf30, smf70, smf72, smf89)})
+    with closing(sqlite3.connect(root / "catalog.sqlite")) as db, db:
+        db.executescript(SCHEMA)
+        db.execute("BEGIN IMMEDIATE")
+        previous = db.execute("SELECT metadata FROM scope").fetchone()
+        if not previous:
+            db.execute("INSERT INTO scope VALUES (?)", (json.dumps(scope),))
+        elif json.loads(previous[0]) != scope:
+            raise ValueError("store mapping or decoder changed, use a separate store")
+        rows = Counter()
+        with TemporaryDirectory(dir=scratch or root, prefix=".import-") as temp:
+            work = Path(temp)
+            with ExitStack() as stack:
+                writers = {}
+                for family, fields in HEADERS.items():
+                    stream = stack.enter_context((work / (family + ".csv")).open("w", newline="", encoding="utf-8"))
+                    writers[family] = csv.writer(stream)
+                    writers[family].writerow(fields)
+                for path in inputs:
+                    rows.update(_append(db, Path(path), identity, writers, progress))
+            if not rows["physical_input_records"]:
+                raise ValueError("supply at least one RDW input")
+            if any(rows[family] for family in HEADERS):
+                _publish(db, root, work, rows)
+            elif not previous:
+                raise ValueError("no supported rows found")
+        return _inventory(db)
+
+
+def _select(root, parts, work, model):
+    start, end = (licensing.local_time(model[k]) for k in ("start", "end"))
+    if start >= end or any(t.minute or t.second or t.microsecond for t in (start, end)):
+        raise ValueError("use increasing local whole-hour boundaries")
+    first, last = start.isoformat()[:7], (end - timedelta(hours=1)).isoformat()[:7]
+    counts = {}
+    with _engine() as engine:
+        for family, fields in HEADERS.items():
+            files = [str(root / path) for path, name, month in parts if name == family and first <= month <= last]
+            export = family in ("intervals", "registrations")
+            if not files:
+                counts[family] = 0
+                if export:
+                    (work / (family + ".csv")).write_text(",".join(fields) + "\n", encoding="utf-8")
+                continue
+            source = "FROM read_parquet(?, hive_partitioning=false) WHERE local_start >= ? AND local_start < ?"
+            params = [files, start, end]
+            if export:
+                sql = f"COPY (SELECT * EXCLUDE (local_start) {source}) TO ? (FORMAT CSV, HEADER)"
+                params.append(str(work / (family + ".csv")))
+            else:
+                sql = f"SELECT count(*) {source}"
+            counts[family] = engine.execute(sql, params).fetchone()[0]
+    return counts
+
+
+def query(root, model, output=None, *, activity=None, scratch=None):
+    """Analyze a half-open local model window, optionally publishing a new report directory."""
+    root = _root(root)
+    info, parts = _snapshot(root)
+    if not isinstance(model, dict):
+        _, model, _ = model_commands.load(Path(model))
+    info["model_sha256"] = _fingerprint(model)
+    automatic = any("activity" in spec for spec in model.get("products", {}).values())
+    if automatic and activity is not None:
+        raise ValueError("manual and derived activity cannot be combined")
+    with TemporaryDirectory(dir=scratch or root) as temp:
+        work = Path(temp)
+        counts = _select(root, parts, work, model)
+        if automatic:
+            activity = work / "activity.csv"
+            counts["licensing_evidence"] = licensing.derive_activity(
+                work / "registrations.csv", model, activity, work / "audit.csv")
+        elif activity is not None:
+            source, activity = Path(activity), work / "manual.csv"
+            digest = sha256()
+            with source.open("rb") as stream, activity.open("wb") as copy:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+                    copy.write(chunk)
+            info["manual_activity_sha256"] = digest.hexdigest()
+        result = analyze.run(work / "intervals.csv", model, activity, allow_unknown_activity=automatic,
+                             include_job_scope=bool(model.get("products")))
+        if "usage_period" in model:
+            result["usage_period"] = Policy(model).mode
+        result["group_peaks"] = licensing.aggregate_groups(result, model)
+        mvm.withhold_period_prices(result, model)
+        report = dict(model=model, capacity=result, monthly=monthly.build(result, model),
+                      counts=counts, provenance=info)
+        report = json.loads(json.dumps(report, default=str, allow_nan=False))
+    if output is not None:
+        output = Path(output)
+        if output.exists():
+            raise ValueError("choose a new report directory")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=output.parent) as temp:
+            stage = Path(temp) / "report"
+            stage.mkdir()
+            for key, value in report.items():
+                (stage / (key + ".json")).write_text(json.dumps(value, indent=2), encoding="utf-8")
+            stage.rename(output)
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    add = commands.add_parser("ingest")
+    add.add_argument("store")
+    add.add_argument("inputs", nargs="+")
+    add.add_argument("--map")
+    commands.add_parser("inventory").add_argument("store")
+    run = commands.add_parser("query")
+    run.add_argument("store")
+    run.add_argument("--model", required=True)
+    run.add_argument("--activity")
+    run.add_argument("--out", required=True)
+    args = parser.parse_args()
+    try:
+        if args.command == "ingest":
+            result = ingest(args.store, args.inputs, args.map, lambda event: print(json.dumps(event), file=sys.stderr))
+        elif args.command == "inventory":
+            result = inventory(args.store)
+        else:
+            result = query(args.store, args.model, args.out, activity=args.activity)["counts"]
+        print(json.dumps(result, indent=2))
+    except (OSError, ValueError, KeyError, TypeError, ArithmeticError, sqlite3.Error) as exc:
+        parser.exit(2, f"error: {diagnostic(exc)}\n")
+
+
+if __name__ == "__main__":
+    main()

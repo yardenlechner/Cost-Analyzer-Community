@@ -1,0 +1,18 @@
+{
+  "format": "workbench-historical-p5-example-v1",
+  "source": {
+    "title": "IBM SCRT 30.1 Table 61 and Figure 277, Db2",
+    "locator": "SCRT 30.1 User's Guide, printed pages 502–503, Figure 277",
+    "printed_hour": "05 Oct 2024 - 08:00 (Table 61 hour 80, assumed earliest product peak in Figure 277)",
+    "alignment": "Hour 80 is represented by synthetic 2024-10-05 08:00 site time; only the three modeled z/OS LPAR columns and LGRPA are included. The z/VSE LPAR4 column prints zero for Db2 and is outside this fixture. LPAR3's published physical restriction is represented by synthetic DC 44 to supply the individual input, not to verify physical enforcement."
+  },
+  "scope": {
+    "cpc": "3931-02-0000000000000001",
+    "product": "Db2",
+    "hour_local": "2024-10-05T08:00:00",
+    "active_lpars": ["LPAR2", "LPAR3"]
+  },
+  "peak_msu": 70,
+  "lpars_msu": {"LPAR1": 0, "LPAR2": 0, "LPAR3": 0},
+  "groups_msu": {"LGRPA": 70}
+}

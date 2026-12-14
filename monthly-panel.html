@@ -1,0 +1,117 @@
+<section id="monthly" hidden>
+<div class="panel">
+<div class="tools"><label>Usage month<select id="usageMonth"></select></label><fieldset id="monthCpcs"><legend>Included CPCs</legend></fieldset><label>Reporting format<select id="monthLocale"><option value="">Default (legacy)</option><option value="en-US">English (United States)</option><option value="fr-FR">Français (France)</option></select></label></div>
+<h2 id="monthTitle"></h2><p id="monthPeriod" class="tag"></p><p id="monthScope"></p>
+<p id="monthCompositeNote" class="hint" hidden>The site's fixed base applies once per active CPC/product usage month, including measured zero usage. Known inactivity costs zero. The progressive bands apply only to usage within each tier. The one-MSU increment holds activity fixed, and unsupported charge components stay blank.</p>
+<p id="monthFormatNote" class="hint" hidden></p>
+<p class="hint">Brackets count peak occurrences. Peak values rank only observed candidates, and coverage counts them against the full usage period.<span id="monthExclusionNote" hidden> Product peaks use modeled EXCLUDE89. Fully excluded hours are counted separately, not ranked as zero or treated as missing evidence. CPC totals remain raw.</span></p>
+<div class="tools monthActions"><button id="monthCsv" type="button">Export summary CSV</button><button id="monthPdf" type="button">Print / Save PDF</button></div>
+<p id="monthGrossNote" class="hint" hidden>The peak table, chart and any scenario prices use values before imported reductions. Adjusted peaks below are MSU comparisons only.</p>
+@@MONTHLY_REFERENCE_LINK@@
+<div id="monthReport" class="scroll"></div>
+</div>
+<div class="panel" id="monthPricing" hidden>
+<h2>Monthly charge breakdown</h2>
+<label class="monthActions">CPC and product for pricing<select id="monthPricingScope"></select></label>
+<p id="monthPricingBasis"></p>
+<div id="monthPricingTiers"></div>
+<p id="monthPricingTotal" role="status"></p>
+<details id="monthTarget">
+<summary>Find a peak within a spending ceiling</summary>
+<p class="hint">Planning only. Keep the product active and use the effective table before reductions. The target is limited to whole MSU up to the observed peak. No cap or workload change is applied.</p>
+<label>Spending ceiling (<span id="monthTargetCurrency"></span>)
+<input id="monthCeiling" type="text" autocomplete="off" placeholder="Optional, e.g. 135.50"></label>
+<p id="monthTargetResult" role="status"></p>
+</details>
+<details id="monthImpact">
+<summary>Compare products under one LPAR limit</summary>
+<p class="hint">For every product on the selected CPC, limit this LPAR’s eligible contribution in each observed hour and find the new peak. Activity stays fixed. Prices use the effective table before imported reductions. This sensitivity check does not simulate cap enforcement or change the report.</p>
+<div class="tools" id="monthImpactForm">
+<label>LPAR<select id="monthImpactLpar"></select></label>
+<label>Hourly limit (MSU)<input id="monthImpactLimit" type="text" autocomplete="off" placeholder="e.g. 10.5"></label>
+<button id="monthImpactRun" type="button">Compare products</button>
+</div>
+<p id="monthImpactStatus" role="status"></p>
+<div id="monthImpactResult"></div>
+</details>
+<details id="monthComparison" hidden>
+<summary>Compare cost tables for this peak</summary>
+<p class="hint">Both tables use the same measured peak and activity. The effective table and summary CSV stay unchanged.</p>
+<div class="tools"><label>Table A<select id="monthPriceA"></select></label><label>Table B<select id="monthPriceB"></select></label></div>
+<div id="monthComparisonResult" role="status"></div>
+<h3>Savings under one LPAR limit</h3>
+<p class="hint">Run Compare products above to price the selected product under both tables. Savings equal the observed charge minus the limited charge with activity held fixed.</p>
+<p id="monthSavingsScope" role="status"></p>
+<div id="monthSavingsResult"></div>
+</details>
+</div>
+<div class="panel" id="monthAdjustmentPanel" hidden>
+<h2>Gross and adjusted monthly peaks</h2>
+<p id="monthAdjustmentBasis" class="hint"></p>
+<p class="hint">Both peaks are observed values. The same-hour reduction asks how much was subtracted at each adjusted peak hour, not how far the two maxima moved. An unknown component withholds only the affected candidate. None eligible means no component is required. Missing or excluded values are not zero.</p>
+<p class="hint" id="monthAdjustmentMvmNote" hidden>Version rows show standalone scoped product comparisons. They do not adjust the gross MVM family peak, and no adjusted family charge is modeled.</p>
+<div id="monthAdjustmentTable" class="scroll"></div>
+</div>
+<div class="panel" id="monthChartPanel" hidden>
+<label class="monthActions">First peak distribution<select id="monthChartScope"></select></label>
+<h3 id="monthChartTitle"></h3><canvas id="monthChart" width="960" height="180" style="max-width:100%;height:auto" role="img" aria-labelledby="monthChartTitle"></canvas>
+<div class="tools monthActions"><button id="monthPng" type="button">Save PNG</button><button id="monthJpeg" type="button">Save JPEG</button></div>
+</div>
+<div class="panel" id="monthCpcSeriesPanel" hidden>
+<h2>Hourly CPC and selected products</h2>
+<p class="hint">The raw CPC total counts each LPAR once at each hour. Product scopes can overlap, so product lines are not stacked or added to form that total. All values are before imported reductions.</p>
+<div class="tools monthActions"><label>Chart CPC<select id="monthCpcSeriesScope"></select></label><fieldset class="monthSeriesChoices" id="monthCpcSeriesProducts"><legend>Show product series</legend></fieldset><label>Inspect site hour<select id="monthCpcSeriesHour"></select></label></div>
+<p class="hint" id="monthCpcSeriesRange"></p>
+<ul class="monthSeriesLegend" id="monthCpcSeriesLegend" aria-label="Visible CPC and product series"></ul>
+<svg class="monthSeriesPlot" id="monthCpcSeriesChart" viewBox="0 0 960 240" role="img" aria-label="Raw CPC and selected product hourly R4HA in MSU. Click to inspect an hour, or use the Inspect site hour menu for exact values."></svg>
+<div class="tools monthActions"><button id="monthCpcSeriesCsv" type="button" aria-label="Export visible CPC and product series CSV">Export visible series CSV</button><button id="monthCpcSeriesPng" type="button" aria-label="Save CPC and product chart PNG">Save chart PNG</button><span id="monthCpcSeriesExportNotice" role="status"></span></div>
+<section aria-label="Selected CPC hour detail">
+<h3 id="monthCpcSeriesDetailTitle"></h3>
+<dl class="monthSeriesTotals" id="monthCpcSeriesTotals"></dl>
+<div id="monthCpcSeriesDetail"></div>
+</section>
+</div>
+<div class="panel" id="monthSeriesPanel" hidden>
+<h2>Hourly product and LPAR series</h2>
+<p class="hint">Both totals and LPAR contributions use measured hourly raw R4HA before imported reductions. LPAR lines show active, eligible contributions. Hiding a line does not change either total or the hour detail.</p>
+<div class="tools monthActions"><label>CPC and product<select id="monthSeriesScope"></select></label><fieldset class="monthSeriesChoices" id="monthSeriesLpars"><legend>Show LPAR series</legend></fieldset><label>Inspect site hour<select id="monthSeriesHour"></select></label></div>
+<p class="hint" id="monthSeriesRange"></p>
+<ul class="monthSeriesLegend" id="monthSeriesLegend" aria-label="Visible series"></ul>
+<svg class="monthSeriesPlot" id="monthSeriesChart" viewBox="0 0 960 240" role="img" aria-label="Shared hourly R4HA chart in MSU. Click to inspect an hour, or use the Inspect site hour menu for exact values."></svg>
+<div class="tools monthActions"><button id="monthSeriesCsv" type="button" aria-label="Export visible product and LPAR series CSV">Export visible series CSV</button><button id="monthSeriesPng" type="button" aria-label="Save product and LPAR chart PNG">Save chart PNG</button><span id="monthSeriesExportNotice" role="status"></span></div>
+<section aria-label="Selected hour detail">
+<h3 id="monthSeriesDetailTitle"></h3>
+<p id="monthSeriesCoverage" class="hint"></p>
+<dl class="monthSeriesTotals" id="monthSeriesTotals"></dl>
+<div id="monthSeriesDetail"></div>
+</section>
+</div>
+@@CONTAINER_PEAK_PANEL@@@@CONTRIBUTOR_PANEL@@
+@@MVM_PANEL@@
+@@PRICING_PLEX_PANEL@@
+</section>
+<style>
+#monthCpcs label{display:inline-flex;align-items:center;margin:.3em .7em}
+.monthSeriesChoices label{display:inline-flex;align-items:center;margin:.3em .7em}
+.monthSeriesLegend{display:flex;gap:1em;flex-wrap:wrap;list-style:none;padding:0;font-size:.9em}
+.monthSeriesLegend li{display:flex;align-items:center;gap:.4em}
+.monthSeriesPlot{display:block;width:100%;background:#fff;border-radius:6px;cursor:crosshair}
+.monthSeriesTotals{display:grid;grid-template-columns:max-content auto;gap:.2em 1em}
+.monthSeriesTotals dd{margin:0;font-weight:600}
+@media print{
+ body.printMonthly aside, body.printMonthly main>header, body.printMonthly footer,
+ body.printMonthly #monthly .tools, body.printMonthly .monthActions,
+ body.printMonthly #monthlyContributors{display:none}
+ body.printMonthly main{margin:0;padding:0;max-width:none}
+ body.printMonthly #monthly{page:monthly-workbench}
+ body.printMonthly #monthly .scroll{overflow:visible;max-height:none}
+ body.printMonthly #monthly table{table-layout:fixed;font-size:8pt}
+ body.printMonthly #monthly :is(th,td){position:static;white-space:normal;overflow-wrap:anywhere;padding:.3em}
+ body.printMonthly #monthReport .printMonthMoney{width:11%}
+ body.printMonthly #monthReport .printMonthTime{width:12%}
+ body.printMonthly #monthReport .monthlyComposite .printMonthMoney{width:8%}
+ body.printMonthly #monthReport .monthlyComposite .printMonthTime{width:10%}
+ body.printMonthly #monthly .panel{border:none;padding:0}
+}
+@page monthly-workbench{size:landscape;margin:10mm}
+</style>

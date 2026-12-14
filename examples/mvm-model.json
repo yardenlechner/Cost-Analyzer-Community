@@ -1,0 +1,77 @@
+{
+  "start": "2025-01-10T08:00:00",
+  "end": "2025-01-10T12:00:00",
+  "interval_minutes": 15,
+  "cpcs": {
+    "CPC-A": [
+      "DEMOA1",
+      "DEMOA2"
+    ],
+    "CPC-B": [
+      "DEMOB1"
+    ]
+  },
+  "currency": "DEMO",
+  "registration_extract_complete": true,
+  "registration_systems": [
+    {
+      "sid": "DM01",
+      "system": "DM01SYS",
+      "cpc": "CPC-A",
+      "lpar": "DEMOA1"
+    },
+    {
+      "sid": "DM02",
+      "system": "DM02SYS",
+      "cpc": "CPC-A",
+      "lpar": "DEMOA2"
+    },
+    {
+      "sid": "DM03",
+      "system": "DM03SYS",
+      "cpc": "CPC-B",
+      "lpar": "DEMOB1"
+    }
+  ],
+  "products": {
+    "DEMO-REGISTERED": {
+      "activity": {
+        "type": "registration89",
+        "owner": "DEMO",
+        "product_ids": [
+          "DM000001"
+        ]
+      },
+      "bands": [
+        {
+          "up_to": null,
+          "rate": "1"
+        }
+      ]
+    },
+    "DEMO-DECLARED": {
+      "activity": {
+        "type": "no89",
+        "members": [
+          {
+            "cpc": "CPC-A",
+            "lpar": "DEMOA1"
+          }
+        ]
+      }
+    }
+  },
+  "mvm": {
+    "families": {
+      "DEMO FAMILY": [
+        "DEMO-REGISTERED",
+        "DEMO-DECLARED"
+      ]
+    },
+    "cpc_months": {
+      "CPC-A": [
+        "2025-01"
+      ]
+    }
+  }
+}

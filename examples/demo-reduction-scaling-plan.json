@@ -1,0 +1,8 @@
+{
+  "cpc": "CPC-A",
+  "lpar": "DEMOA1",
+  "component": "Mobile",
+  "start": "2025-01-10T10:00:00",
+  "end_exclusive": "2025-01-10T11:00:00",
+  "percent": "-80"
+}

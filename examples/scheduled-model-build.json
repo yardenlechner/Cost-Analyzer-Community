@@ -1,0 +1,13 @@
+{
+  "job": "daily-demo",
+  "model": "demo",
+  "month": "2025-01",
+  "first_due": "2025-02-02T01:00:00Z",
+  "every_minutes": 1440,
+  "builder_args": [
+    "synthetic70.rdw",
+    "evidence89.rdw",
+    "--model", "evidence-model.json",
+    "--map", "synthetic70-map.csv"
+  ]
+}

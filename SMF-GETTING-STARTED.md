@@ -1,0 +1,93 @@
+# From your first SMF capture to a Cost Analyzer report
+
+[Back to the README](README.md)
+
+System Management Facilities (SMF) records measurements and events on z/OS. Every record has a type, and some also have a subtype. For example, `70-1` means type 70, subtype 1.
+
+**Already have a dump containing all record types?** You can use it directly if your site allows the transfer, the file preserves record boundaries and it fits within the size limits below. If the file is already on your computer, skip to [step 4](#4-load-and-check-the-file-in-studio). To try Cost Analyzer without site data, [try the synthetic example](#try-it-locally-with-synthetic-data).
+
+## 1. Choose what to measure
+
+| Goal | Records to decode | What you can learn |
+| --- | --- | --- |
+| Capacity | RMF `70-1` | LAC measurements give the rolling four-hour average (R4HA) for each logical partition (LPAR). A site model specifies which LPARs to include on each machine (CPC) and over what period. |
+| Product activity | [SMF `89-1`](SMF89.md) | Combine product registrations with 70-1 measurements and site rules to calculate product usage peaks. Registrations alone establish neither entitlement nor price. |
+| WLM workloads | [RMF `72-3`](SMF72.md) | Inspect service classes, report classes, periods and service units. The two class views can overlap, so avoid adding their totals together. |
+| Jobs and started tasks (STCs) | [SMF `30-2` and `30-3`](SMF30.md) | Measure CPU time across regular intervals and the final interval. Exclude step and job totals to avoid double counting. |
+
+For your first run, collect consecutive full hours from every relevant LPAR over the same time window, such as one full day. For monthly comparisons, collect each entire reporting month using your site’s month boundaries and local clock. **Include each source only once.** Loading both a dump and its filtered copy, or daily files that overlap, can duplicate measurements.
+
+## 2. Make a smaller copy on z/OS if needed
+
+Both JCL templates use `IFASMFDP` to read an **existing sequential SMF dump**. Open the template on GitHub and choose **Download raw file**.
+
+- [CABASE.jcl](docs/smf/CABASE.jcl) selects `TYPE(70,89)` for capacity and product analysis.
+- [CAFULL.jcl](docs/smf/CAFULL.jcl) selects `TYPE(30,70,72,89)` to include WLM and job analysis as well.
+
+For a log stream, ask your z/OS team to create a sequential dump with `IFASMFDL` first. For active MAN data sets, use the output of your site's regular dump process. Never point these templates at an active data set.
+
+1. Review the JOB card and permissions with your site team. Set the input data set name on `SMFIN` and choose a new, unique output name on `SMFOUT`. Adjust the space allocation, `UNIT`, SMS settings and VBS attributes for your site and expected output size before submitting the job.
+2. Keep `DISP=SHR` and `OPTIONS(DUMP)` to read the source without resetting it. Keep `DISP=(NEW,CATLG,DELETE)` for the new output. The filter includes **all subtypes, dates and systems** for the selected types.
+3. In JES, verify that the filter step succeeded (`RC=0000`) and check the messages. In `SYSPRINT`, save the output counts (`WRITTEN`) by type for comparison after transfer. The input counts (`READ`) include records the filter excluded. A type 70 count alone cannot tell you whether the file contains 70-1 records.
+
+## 3. Download with FileZilla and preserve record boundaries
+
+Check the protocol in **Site Manager** and the commands sent under **View → Message log**. The port number alone cannot identify the protocol. Use an encrypted connection approved by your site.
+
+**FTP or FTPS to a z/OS FTP server that supports RDW**
+
+1. Choose **Transfer → Transfer type → Binary** to prevent character conversion.
+2. Once connected, choose **Server → Enter custom command…** and enter just `SITE RDW`. Check the log for the server's acceptance. A successful reply changes a setting on the current connection. **You still need to download the file.**
+3. Select the output data set and choose **Download**. Verify in the log that the binary transfer succeeded. FileZilla may open another connection for the transfer. If you cannot confirm that `SITE RDW` applied to the control connection that issued `RETR`, use an approved client that can send both commands over the same control connection. Check the counts in step 4.
+
+**SFTP** does not support `SITE RDW`. Ask for a binary export that already includes record headers and transfer it unchanged. If the headers were stripped, download a fresh export from the source. Renaming the file or putting it in a ZIP cannot restore them.
+
+## 4. Load and check the file in Studio
+
+From the repository root, run `python3 webapp/serve.py` locally (on Windows, use `py -3 webapp/serve.py`). Enter the access code printed in the terminal. See the [startup instructions](webapp/README.md) for the portable package as well.
+
+In Studio, choose **Load data**. Pick the option that matches the contents of your file.
+
+- **Start with raw SMF files** opens **Analyze files** for raw captures, including captures inside a ZIP.
+- **Browse files** opens a report ZIP generated by Cost Analyzer or a usage-only JSON file. Opening a report replaces your current workspace.
+
+For raw captures, select files with the same record layout. Under **Framing and site inputs → Capture framing**, choose the layout used by the export. The z/OS setting `RECFM=VBS` alone cannot tell you which headers the file on your computer retained.
+
+| Option | File contents |
+| --- | --- |
+| **RDW · unblocked** | Complete records, each preceded by a four-byte record descriptor word |
+| **SDW · spanned** | A sequence of segments with segment headers and no block headers |
+| **BDW · blocked** | Physical VB or VBS blocks with standard block headers. Extended BDWs are unsupported. |
+
+Choosing SDW for a BDW file can silently skip records. ZIP compression preserves the underlying layout. For example, you can load a Deflate-compressed ZIP containing `.rdw` files.
+
+**To check record counts**, extract any ZIP first. For BDW or SDW, make an RDW copy under a new name with `python3 framing.py input.bdw check.rdw --input-format bdw` or `python3 framing.py input.sdw check.rdw --input-format sdw`. Select only the complete RDW files, set **Capture framing** to **RDW · unblocked** and click **Count RDW records**. For analysis, keep just those RDW files and that setting, or reselect only the originals and restore their original framing.
+
+Compare the totals by type with the output counts for the same source. Check the subtypes in step 1 separately. The counter reads headers only. A single 89-1 record can contain zero or more registrations. If records are missing or you see a length error, check the filter, connection and framing before continuing.
+
+## 5. Analyze the capture and check coverage
+
+If you already have a model, select it under **Site model (JSON)**, add any required SID map or **Product activity (CSV)** and choose **Analyze in browser**. Otherwise, follow the four steps in **Analyze files**.
+
+1. **Choose files.** Use the files and framing from step 4. Leave **Site model (JSON)** blank. To map system IDs (SIDs), use **SID → CPC / LPAR map (CSV)** to attach a UTF-8 file with the header `sid,cpc,lpar` and one row per SID from your site records.
+2. **Check readiness.** Click **Analyze in browser**. In **Overview → Capture readiness**, open a row for next steps. **Missing** means no headers for that subtype. **No rows** means records were present but yielded no entries for that measure. For example, an empty 89-1 record can document recording coverage without a product registration. For **Check errors**, verify framing and record layout. Even **Decoded** data can have gaps. Use **Change inputs** to correct the selection and analyze again.
+3. **Review the model.** Under **Confirm your site and products**, check the CPCs, LPARs, local start, exclusive end and interval. Supply continuous 70-1 measurements for the same whole hours on every partition. Resolve conflicting identities before confirming.
+   - Leave all products unchecked for capacity only. For product analysis, check **Include** for each owner and product ID you need. Give each selection a distinct **Local model name**.
+   - Under **SMF 89 recording systems**, check each writer and supply 89-1 records for missing hours. Attest to completeness only if you know the extract includes every relevant entry in the hours it covers. Only then can an absent registration indicate inactivity in a fully covered hour. Gaps remain unresolved.
+4. **Run analysis.** Check **I confirm the CPC and LPAR roster, local bounds and interval shown above.** Choose **Apply model and run** to reuse the captures, framing and SID map directly. To configure optional inputs first, choose **Use model in Analyze files**. To save a copy before running, choose **Download site model JSON**. See [model checks and manual replay](SITE-MODEL-PROPOSAL.md).
+
+After the modeled run, go from **Overview** to **Studio → Trends**. Compare the period, LPARs and hours of coverage for each CPC and product with your site records. Treat missing hours as unknown. A peak from a partial sample may rise as you add hours. To verify billing, you also need licensing and pricing data and a comparison with an appropriate reference report.
+
+**Large files.** The default limit for captures is 128 MiB in total, both before and after ZIP extraction. The model and supporting files have a combined limit of 32 MiB. For captures over the limit, extract the files, select **Read large captures directly**, choose an explicit framing option and supply a model. The results still need to fit in browser memory. You can also [filter RDW files or analyze them locally with Python](LARGE-CAPTURE.md).
+
+**Privacy.** Browser analysis runs locally. Keep captures, maps, logs and reports in an authorized environment. Even filtered copies can contain identifying information. Never upload site data or reports to GitHub, including in issue reports.
+
+## Try it locally with synthetic data
+
+Use Python 3.10 or later. Before running this command from the repository root, make sure there is no existing `january.zip` there.
+
+```sh
+python3 cost_analyzer.py examples/synthetic70.rdw examples/evidence89.rdw --map examples/synthetic70-map.csv --model examples/evidence-model.json --out january.zip
+```
+
+Expect 60 records and 48 measurement intervals. Open `january.zip` through **Load data → Browse files**. In **Trends**, select `CPC-A` and `DEMO-REGISTERED`. Check that the January 2025 row shows **Partial** with coverage of `4 / 744`. The observed peak is **155 MSU** at 10:00 on January 10, 2025. `DEMOA1` contributed 100 MSU and `DEMOA2` contributed 55 MSU. The example covers only four hours of January.

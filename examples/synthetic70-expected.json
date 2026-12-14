@@ -1,0 +1,67 @@
+{
+  "source": "synthetic, purpose-built for this demonstration",
+  "date": "2025-01-10",
+  "raw_70_1_record_count": 48,
+  "hour_start_labels": [
+    "08:00",
+    "09:00",
+    "10:00",
+    "11:00"
+  ],
+  "interval_minutes": 15,
+  "quarter_hour_deltas_from_hour_mean": [
+    -3,
+    -1,
+    1,
+    3
+  ],
+  "lpar_hourly_msu": {
+    "DEMOA1": [
+      70,
+      85,
+      100,
+      80
+    ],
+    "DEMOA2": [
+      65,
+      60,
+      55,
+      65
+    ],
+    "DEMOB1": [
+      85,
+      76,
+      93,
+      107
+    ]
+  },
+  "cpc_hourly_msu": {
+    "CPC-A": [
+      135,
+      145,
+      155,
+      145
+    ],
+    "CPC-B": [
+      85,
+      76,
+      93,
+      107
+    ]
+  },
+  "peak_msu": {
+    "CPC-A": 155,
+    "CPC-B": 107
+  },
+  "sum_of_independent_lpar_maxima": {
+    "CPC-A": 165,
+    "CPC-B": 107
+  },
+  "omitted": "SMF 89 coverage, IBM-approved product or invoice semantics, unused optional sections",
+  "sources": {
+    "header": "https://www.ibm.com/docs/en/zos/3.1.0?topic=rm-headerself-defining-section-56",
+    "product": "https://www.ibm.com/docs/en/zos/3.2.0?topic=mapping-rmf-product-section",
+    "cpu_control": "https://www.ibm.com/docs/en/zos/3.1.0?topic=s1cpia-cpu-control-section",
+    "partition": "https://www.ibm.com/docs/en/zos/3.1.0?topic=s1cpia-prsm-partition-data-section"
+  }
+}

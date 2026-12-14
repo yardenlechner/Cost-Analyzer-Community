@@ -1,0 +1,4 @@
+Runtime: Pyodide 0.27.7, https://github.com/pyodide/pyodide/releases/tag/0.27.7
+Distribution: official npm package pyodide 0.27.7 (MPL-2.0).
+CPython and bundled components retain their respective licenses.
+workbench-python.zip contains the Cost Analyzer project modules.

@@ -1,0 +1,3 @@
+billing_month,product,currency,charge_source,amount,site_id,contract_id,cpc
+2024-04,AT-TIER,DEMO,actual,120,Demo-Site,Demo-MLC,CPC-A
+2024-05,AT-TIER,DEMO,actual,139.25,Demo-Site,Demo-MLC,CPC-A

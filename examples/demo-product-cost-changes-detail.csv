@@ -1,0 +1,8 @@
+billing_month,product,currency,charge_source,amount
+2026-01,DEMO-DB,DEMO,actual,120
+2026-01,DEMO-OS,DEMO,actual,-5
+2026-02,DEMO-DB,DEMO,actual,140
+2026-02,DEMO-OS,DEMO,actual,
+2026-03,DEMO-DB,DEMO,projected,150
+2026-03,DEMO-OS,DEMO,projected,5
+2026-04,DEMO-DB,DEMO,projected,160

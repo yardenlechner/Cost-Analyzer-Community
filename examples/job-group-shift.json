@@ -1,0 +1,25 @@
+{
+  "schema": "workbench-job-group-plan-v1",
+  "shift": {
+    "hours": 1,
+    "jobs": [
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "sid": "DM01",
+        "job": "MVBATCH",
+        "jes_id": "JOB00100",
+        "reader_start_local": "2025-01-10T07:00:00"
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "sid": "DM01",
+        "job": "MVSTC",
+        "jes_id": "STC00101",
+        "reader_start_local": "2025-01-10T07:00:00"
+      }
+    ],
+    "product_membership": "fixed"
+  }
+}

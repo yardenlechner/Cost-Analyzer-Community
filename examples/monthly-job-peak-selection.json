@@ -1,0 +1,9 @@
+{
+  "schema": "workbench-monthly-job-peak-comparison-v1",
+  "cpc": "CPC-A",
+  "product": "DEMO-PRODUCT",
+  "reference_usage_month": "2024-01",
+  "compared_usage_month": "2024-02",
+  "reference_peak_hour": "2024-02-01T23:00:00",
+  "compared_peak_hour": "2024-03-01T23:00:00"
+}

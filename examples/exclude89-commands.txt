@@ -1,0 +1,5 @@
+EXCLUDE89 CPC=F123 IMAGE_ID=LPARA
+                  PRODUCT_ID=5655-018
+                  START=2025/01/10/10
+                  RESUME=2025/01/10/11
+                  ACTIVE=Y

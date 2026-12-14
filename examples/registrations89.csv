@@ -1,0 +1,4 @@
+sid,system,usage_start_local,usage_end_local,recording_start_local,recording_end_local,evidence,owner,name,version,qualifier,product_id,tcb_seconds,srb_seconds,usage_flags_hex
+TST,TESTSYS,2026-01-30T00:00:00,2026-01-30T01:00:00,2026-01-30T00:15:00,2026-01-30T00:30:00,registered,DEMO,PRODUCT0,1,,DMO00000,1.0,0.5,40
+TST,TESTSYS,2026-01-30T00:00:00,2026-01-30T01:00:00,2026-01-30T00:15:00,2026-01-30T00:30:00,registered,DEMO,PRODUCT1,1,,DMO00001,0.0,0.0,00
+TST,TESTSYS,2026-01-30T00:00:00,2026-01-30T01:00:00,2026-01-30T00:15:00,2026-01-30T00:30:00,no_registration,,,,,,,,

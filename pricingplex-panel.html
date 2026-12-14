@@ -1,0 +1,17 @@
+<div class="panel" id="pricingPlexPanel">
+<h2>Modeled PricingPlex utilization</h2>
+<p class="hint" id="plexBasis"></p>
+<p class="hint" id="plexPricing"></p>
+<p class="hint">Select all CPCs effective for the chosen plex and usage month. A partial CPC selection does not create a smaller plex. Site-hour membership snapshots are Workbench inputs, not native BMC configuration history. Ranked values are observed, not verified maxima when coverage is incomplete.</p>
+<div class="tools monthActions"><label><span id="plexScopeLabel">PricingPlex and product</span><select id="plexScope"></select></label><button type="button" id="plexCsv">Export PricingPlex hourly CSV</button></div>
+<p id="plexScopeNote" role="status"></p>
+<div id="plexBody" hidden>
+<p id="plexPeriod" class="tag"></p><p id="plexCoverage"></p>
+<p id="plexVersions" hidden></p>
+<div id="plexPeaks"></div>
+<p class="hint" id="plexPeakBasis"></p>
+<h3 class="subhead">Individual CPC peaks during effective membership</h3><div id="plexCpcPeaks"></div>
+<h3 class="subhead">CPC contributions at the Multiplex peak</h3><div id="plexPeakContributions"></div>
+<h3 class="subhead">Effective membership clipped to selected usage month</h3><div id="plexMembership"></div>
+<h3 class="subhead">Same-hour aggregate and CPC contributions</h3><div id="plexHours"></div>
+</div></div>

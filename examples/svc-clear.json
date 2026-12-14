@@ -1,0 +1,11 @@
+{
+  "schema": "workbench-svc-edit-v1",
+  "usage_period": "bmc",
+  "action": "clear",
+  "term": {
+    "newer_product": "DEMO-REGISTERED",
+    "older_product": "DEMO-DECLARED",
+    "start_usage_month": "2024-01",
+    "end_usage_month_exclusive": "2024-02"
+  }
+}

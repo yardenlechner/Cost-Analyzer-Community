@@ -1,0 +1,27 @@
+{
+  "start": "2025-01-01T00:00:00",
+  "end": "2025-01-01T05:00:00",
+  "interval_minutes": 60,
+  "cpcs": {
+    "CPC1": [
+      "A",
+      "B"
+    ]
+  },
+  "currency": "DEMO",
+  "products": {
+    "zOS": {
+      "bands": [
+        {
+          "up_to": 100,
+          "rate": 2
+        },
+        {
+          "up_to": null,
+          "rate": 1
+        }
+      ]
+    },
+    "Db2": {}
+  }
+}

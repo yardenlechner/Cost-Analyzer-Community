@@ -1,0 +1,18 @@
+<div class="panel" id="monthlyContributors">
+<h2>Compare product peak contributors</h2>
+<p class="hint">Compare one product on one CPC using the LPAR contributions at the selected product peak in each usage month.
+Values are site-local gross MSU before imported reductions and follow modeled EXCLUDE89 where configured. These are measured LPAR contributions, not workload attribution, charges or billing.</p>
+<div class="tools monthActions">
+<label>CPC and product<select id="contributorScope"></select></label>
+<label>Compared usage month<select id="contributorComparedMonth"></select></label>
+<label>Reference usage month<select id="contributorReferenceMonth"></select></label>
+<label>Reference peak hour<select id="contributorReferenceHour"></select></label>
+<label>Compared peak hour<select id="contributorComparedHour"></select></label>
+<button type="button" id="contributorCsv">Export contributor comparison CSV</button>
+</div>
+<p id="contributorComparedScope" class="hint"></p>
+<p id="contributorReferenceScope" class="hint"></p>
+<p id="contributorStatus" role="status"></p>
+<p class="hint">Choose among tied maxima to see each hour’s own distribution. Equal measured MSU shares a rank (1, 1, 3). A positive rank move means moving toward rank 1.</p>
+<div class="scroll" id="contributorRows"></div>
+</div>

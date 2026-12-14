@@ -1,0 +1,12 @@
+{
+  "currency": "DEMO",
+  "solution": "Production",
+  "first_billing_month": "2025-01",
+  "entitlement": 1200,
+  "overage_rate": "2.5",
+  "future_consumption_percent": 125,
+  "budget_change_events": [
+    {"effective_billing_month": "2025-04", "monthly_budget": "82.50", "label": "April budget revision"},
+    {"effective_billing_month": "2025-07", "monthly_budget": "70.25", "label": "July budget revision"}
+  ]
+}

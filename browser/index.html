@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Analyze IBM z/OS SMF files locally in your browser without sending them to a server.">
+<title>Cost Analyzer Workbench | SMF analysis</title>
+<style>/* INLINE_CSS */</style>
+</head>
+<body>
+<header class="mast"><div class="frame mast-inner">
+  <div class="brand" dir="ltr"><svg viewBox="0 0 28 28" width="32" height="32" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#86ebd3"/><path d="M6 19l5-5 4 2 6-8" fill="none" stroke="#073135" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Cost Analyzer<span class="subbrand">Workbench</span></span></div>
+  <div class="privacy"><span></span>Processed in your browser</div>
+</div></header>
+<main class="frame">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-edit">
+      <div class="eyebrow" dir="ltr">IBM Z / SMF WORKBENCH</div>
+      <h1 id="hero-title">Analyze SMF files</h1>
+      <p>Choose an SMF file to explore CPU usage, WLM classes, product registrations and job activity. Check how much of each hour the records cover.</p>
+      <button id="demo" class="secondary" type="button">Load synthetic example</button>
+    </div>
+    <div class="import-card">
+      <label class="dropzone" id="dropzone" for="files">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M16 22V6m-6 6 6-6 6 6M6 22v4h20v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <strong>Choose SMF files</strong><span>or drop them here</span>
+        <small dir="ltr">BDW · RDW · SDW · ZIP</small>
+      </label>
+      <input id="files" type="file" multiple class="visually-hidden">
+      <details class="input-options">
+        <summary>Input options</summary>
+        <div class="form-fields"><label>Record format<select id="format"><option value="auto">Auto-detect</option><option value="bdw">BDW · Blocked</option><option value="rdw">RDW · Unblocked</option><option value="sdw">SDW · Spanned</option></select></label>
+        <label>Optional SID mapping (CSV)<input id="mapping" type="file" accept=".csv,text/csv"></label></div>
+      </details>
+      <div id="status" class="status" role="status" aria-live="polite">Your files stay on this device.</div>
+    </div>
+  </section>
+  <details id="advanced" class="advanced box">
+    <summary><span>Full analysis with a model</span><small>Workbench Python · Downloadable reports</small></summary>
+    <div class="advanced-body">
+      <p>Full analysis uses the original Python engine. Peak, scenario and pricing reports require a model and the relevant supporting files. The engine makes no assumptions about billing or rates.</p>
+      <p id="advanced-env" class="advanced-env"></p>
+      <form id="full-form">
+        <div class="advanced-fields">
+          <label>Required model (JSON)<input id="model" name="model" type="file" accept=".json"></label>
+          <label>SID mapping<input name="mapping" type="file" accept=".csv"></label>
+          <label>LPAR migration plan between machines (JSON)<input name="lpar_migration" type="file" accept=".json"></label>
+          <label>LPAR cloning plan (JSON)<input name="lpar_clone" type="file" accept=".json"></label>
+          <label>WLM workload removal plan for a partition (JSON)<input name="wlm_workload_removal" type="file" accept=".json"></label>
+          <label>LPAR removal plan (JSON)<input name="lpar_removal" type="file" accept=".json"></label>
+          <label>Job/STC run mapping to WLM workloads for peak details or group transfers<input name="workload_job_map" type="file" accept=".csv"></label>
+          <label>Product activity<input name="activity" type="file" accept=".csv"></label>
+          <label>Published P5 reference for the historical report (optional JSON)<input name="historical_peak_reference" type="file" accept=".json"></label>
+          <p>For a combined comparison, select Historical capacity and provide a JSON scope file for each section. Choose one shared report and leave the individual report fields empty, or provide a separate report for each section.</p>
+          <label>Shared IBM SCRT report for P5, N5, N7 and E5 (CP037, version 28.2.3)<input name="native_scrt_shared" type="file" accept=".csv,.bin,application/octet-stream"></label>
+          <label>Native IBM SCRT P5 report (CP037, version 28.2.3)<input name="native_scrt_p5" type="file" accept=".csv,.bin,application/octet-stream"></label>
+          <label>P5 scope by CPC, product and local time (JSON)<input name="native_scrt_p5_scope" type="file" accept=".json"></label>
+          <label>Native IBM SCRT N5 report (CP037, version 28.2.3)<input name="native_scrt_n5" type="file" accept=".csv,.bin,application/octet-stream"></label>
+          <label>N5 scope by CPC, machine, month and local time (JSON)<input name="native_scrt_n5_scope" type="file" accept=".json"></label>
+          <label>Native IBM SCRT N7 report (CP037, version 28.2.3)<input name="native_scrt_n7" type="file" accept=".csv,.bin,application/octet-stream"></label>
+          <label>N7 scope by CPC, machine, month and local time (JSON)<input name="native_scrt_n7_scope" type="file" accept=".json"></label>
+          <label>Native IBM SCRT E5 report (CP037, version 28.2.3)<input name="native_scrt_e5" type="file" accept=".csv,.bin,application/octet-stream"></label>
+          <label>E5 reporting scope and product ID mapping (JSON)<input name="native_scrt_e5_scope" type="file" accept=".json"></label>
+          <label>Recheck a saved SCRT metric (optional JSON)
+            <input name="recheck_scrt_evidence" type="file" accept=".json,application/json" aria-describedby="scrt-recheck-help">
+            <span id="scrt-recheck-help">Choose a single metric downloaded from the combined comparison, the original report and all four scope files. Select Historical capacity and run the full analysis.</span>
+          </label>
+          <label>Native IBM SCRT report for M5/H4/H6 coverage (CP037)<input name="native_scrt_coverage" type="file" accept=".csv,.bin,application/octet-stream"></label>
+          <label>Coverage scope by CPC, machine, month and local time (JSON)<input name="native_scrt_coverage_scope" type="file" accept=".json"></label>
+          <label>Hourly reference for the monthly report (optional JSON)<input name="monthly_reference" type="file" accept=".json"></label>
+          <label>Hourly container activity in R4HA before reductions (CSV)<input name="container_activity_r4ha" type="file" accept=".csv"></label>
+          <label>Job/STC suites and measurement window (JSON)<input name="job_stc_suites" type="file" accept=".json"></label>
+          <label>Two monthly peak windows for jobs and STCs (JSON)<input name="monthly_job_peak_comparison" type="file" accept=".json"></label>
+          <label>Two monthly peak windows for WLM workloads (JSON)<input name="monthly_wlm_contributors" type="file" accept=".json"></label>
+          <label>Adjust coefficients, clear pricing metrics or copy product pricing (optional JSON)<input name="cost_coefficient_adjustment" type="file" accept=".json"></label>
+          <label>Saved Single Version Charging declarations (SVC JSON)<input name="svc_terms" type="file" accept=".json"></label>
+          <label>Link or unlink SVC for a period (optional JSON)<input name="svc_edit" type="file" accept=".json"></label>
+          <label>Model Builder NO89 commands (optional file)<input id="no89-file" name="no89_commands" type="file" accept=".txt,text/plain"></label>
+          <label>CONTAINER and UPDATE CONTAINER commands or a combined Model Builder job file<input name="container_commands" type="file" accept=".txt,text/plain"></label>
+          <label>Paste NO89 commands instead of choosing a file<textarea id="no89-text" rows="3" dir="ltr" placeholder="NO89 5697-WSZ=AB37:LPAR1"></textarea></label>
+          <label>EXCLUDE89 commands (optional file)<input id="exclude89-file" name="exclude89_commands" type="file" accept=".txt,text/plain"></label>
+          <label class="exclude89-paste">Or paste EXCLUDE89 commands
+            <textarea id="exclude89-text" dir="ltr" spellcheck="false" rows="3" aria-describedby="exclude89-help"></textarea>
+            <span id="exclude89-help">Each command starts with EXCLUDE89 and may span multiple lines. Define the ID mapping in your model.</span>
+          </label>
+          <label>GP profile<input name="profiles" type="file" accept=".csv"></label>
+          <label>Additional local hours for product window details (comma-separated)<input id="job-hours" type="text" dir="ltr" placeholder="2025-01-10T14:00:00"></label>
+          <label>Job/STC group plan to move, scale or time-shift a group (optional JSON)<input name="job_group_plan" type="file" accept=".json"></label>
+          <label>Capacity plan<input name="cap" type="file" accept=".json"></label>
+          <label>Known reductions<input name="credits" type="file" accept=".csv"></label>
+          <label>Percentage change in reductions<input name="reduction_scaling_plan" type="file" accept=".json"></label>
+          <label>Contract<input name="contract_config" type="file" accept=".json"></label>
+          <label>Budget<input name="budget" type="file" accept=".csv"></label>
+          <label>Contract period comparison (JSON)<input name="contract_period_comparison" type="file" accept=".json"></label>
+          <label>Budget and charges for the comparison period (CSV)<input name="contract_comparison_budget" type="file" accept=".csv"></label>
+          <label>Product charge history for monthly comparisons<input name="contract_product_history" type="file" accept=".csv"></label>
+          <label>Contract costs by product<input name="contract_product_costs" type="file" accept=".csv"></label>
+          <label>CPC peak projections by billing month<input name="cpc_peak_projections" type="file" accept=".csv"></label>
+        </div>
+        <div class="checks"><label><input type="checkbox" name="historical"> Historical capacity</label><label><input type="checkbox" name="job_windows"> Peak-hour jobs</label><label><input type="checkbox" name="derive_profiles"> Derive GP profiles from SMF 70/72</label><label><input type="checkbox" name="workload_rollup"> WLM workloads across partitions</label><label><input type="checkbox" name="tenant_report_classes"> Tenant report classes in the product window</label><label><input type="checkbox" name="monthly_container_peaks"> Container details at the monthly peak</label><label><input type="checkbox" name="monthly_evidence_readiness"> Monthly evidence coverage</label><label><input type="checkbox" name="monthly_usage_efficiency"> Monthly usage-to-R4HA ratio</label><label><input type="checkbox" name="contract_cpc_summary"> CPC summary by billing month</label><label><input type="checkbox" name="contract_product_shares"> Product share of contract costs</label><label><input type="checkbox" name="show_prices"> Include prices in the report</label></div>
+        <div class="actions"><button id="run-full" class="primary" type="submit">Run full analysis</button><button id="demo-full" class="secondary" type="button">Run full example</button></div>
+      </form>
+      <p id="full-status" class="status" role="status" aria-live="polite"></p>
+      <div id="full-links" class="actions" hidden></div>
+    </div>
+  </details>
+  <section id="results" hidden aria-labelledby="source-title">
+    <div class="results-head">
+      <div><div id="source-tag" class="eyebrow light"></div><h2 id="source-title">SMF overview</h2><p id="source-name" dir="auto"></p></div>
+      <div class="actions"><button id="export" class="secondary" type="button">Export findings (JSON)</button><button id="clear" class="secondary" type="button">Clear data</button></div>
+    </div>
+    <div id="kpis" class="kpis"></div>
+    <nav id="tabs" class="tabs" aria-label="Analysis views">
+      <button type="button" data-view="overview" aria-current="page">Overview</button>
+      <button type="button" data-view="capacity">Capacity · 70</button>
+      <button type="button" data-view="workload">WLM workloads · 72</button>
+      <button type="button" data-view="products">Products · 89</button>
+      <button type="button" data-view="jobs">Jobs · 30</button>
+      <button type="button" data-view="coverage">Coverage and inventory</button>
+    </nav>
+    <div data-panel="overview">
+      <div class="overview-grid">
+        <section class="box card"><div class="panel-head"><div><div class="micro">RMF 70-1</div><h3>Capacity over time</h3><p>Raw measurements by writer partition and local time in the file. Gaps in the data break the line.</p></div><button type="button" class="text-btn" data-go="capacity">Details</button></div><div id="overview-capacity" class="visual"></div></section>
+        <section class="box card"><div class="panel-head"><div><div class="micro">RMF 72-3</div><h3>Top service classes</h3><p>TCB + SRB service units by service class.</p></div><button type="button" class="text-btn" data-go="workload">Details</button></div><div id="overview-workload" class="visual"></div></section>
+      </div>
+      <section class="box card note" id="overview-note"></section>
+    </div>
+    <div data-panel="capacity" hidden>
+      <section class="box card"><div class="panel-head"><div><div class="micro">RMF 70-1</div><h3>LAC and WLA by partition</h3><p>LAC is the recorded R4HA. WLA measures available capacity and does not indicate usage or charges.</p></div><label>Writer partition<select id="writer"></select></label></div><div id="capacity-plot" class="visual"></div></section>
+      <section class="box card"><h3>Capacity samples and recorded settings</h3><div id="capacity-table"></div></section>
+    </div>
+    <div data-panel="workload" hidden>
+      <section class="box card"><div class="panel-head"><div><div class="micro">RMF 72-3</div><h3>Service units by class</h3><p>The chart shows active service classes only. Report classes appear separately to avoid double counting.</p></div><label>System<select id="wlm-system"></select></label></div><div id="workload-plot" class="visual"></div></section>
+      <section class="box card"><div class="panel-head"><h3>Class periods</h3><label>Search<input type="search" id="workload-search" placeholder="Class or system name"></label></div><div id="workload-table"></div></section>
+    </div>
+    <div data-panel="products" hidden>
+      <section class="box card"><div class="micro">SMF 89-1</div><h3>Registered products</h3><p>Registration shows that the system reported a product. It does not establish licensing terms or billable usage, or replace an SCRT report.</p><div id="product-plot" class="visual"></div></section>
+      <section class="box card"><div class="panel-head"><h3>Product registration details</h3><label>Search<input type="search" id="product-search" placeholder="Product name or ID"></label></div><div id="product-table"></div></section>
+    </div>
+    <div data-panel="jobs" hidden>
+      <section class="box card"><div class="micro">SMF 30-2/3</div><h3>Jobs by measured CPU seconds</h3><p>Totals cover the available accounting intervals only. They do not represent cost or total usage. Assigning jobs to a peak window requires a suitable model.</p><div id="job-plot" class="visual"></div></section>
+      <section class="box card"><div class="panel-head"><h3>Job rankings</h3><label>Search<input type="search" id="job-search" placeholder="Job name or JES ID"></label></div><div id="job-table"></div></section>
+    </div>
+    <div data-panel="coverage" hidden>
+      <section class="box card"><div class="micro">UTC / RMF 70-1</div><h3>Hourly coverage</h3><p>Capacity comparisons require a full hour with compatible settings and no gaps or overlaps. Peak calculations exclude incomplete hours and samples that cross an hour boundary.</p><div id="coverage-summary"></div><div id="coverage-table"></div></section>
+      <section class="box card"><div class="micro">FRAME INVENTORY</div><h3>Record inventory by type</h3><p>Counts reflect records before decoding. A single record can produce multiple rows.</p><div id="inventory-table"></div><div id="errors"></div></section>
+    </div>
+  </section>
+</main>
+<footer class="frame">Cost Analyzer Workbench · IBM z/OS SMF · Data stays on this device.</footer>
+<script id="demo-binary" type="application/octet-stream">/* DEMO_BINARY */</script>
+<script>/* INLINE_ENGINE */</script>
+<script>/* INLINE_APP */</script>
+</body>
+</html>

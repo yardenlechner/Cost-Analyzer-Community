@@ -1,0 +1,8 @@
+{
+  "schema": "workbench-clear-pricing-metrics-v1",
+  "table": "Site scenario",
+  "targets": [
+    {"product": "DEMO-REGISTERED", "coefficient": "base_if_active"},
+    {"product": "DEMO-DECLARED", "coefficient": "rate", "up_to": null}
+  ]
+}

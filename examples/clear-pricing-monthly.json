@@ -1,0 +1,9 @@
+{
+  "schema": "workbench-clear-pricing-metrics-v1",
+  "table": "Site scenario",
+  "targets": [
+    {"product": "AT-TIER", "coefficient": "base_if_active"},
+    {"product": "ABOVE-TIER", "coefficient": "rate", "up_to": null},
+    {"product": "LEGACY-FLAT", "coefficient": "flat_if_active"}
+  ]
+}
