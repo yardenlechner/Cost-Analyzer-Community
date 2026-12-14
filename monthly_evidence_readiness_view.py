@@ -30,7 +30,7 @@ function month(){return report.months[Number(monthSelect.value)];}
 function cpc(){return month().cpcs[Number(cpcSelect.value)];}
 function render(){
   const m=month(), c=cpc(), l=c.lpars[Number(lparSelect.value)-1], summary=(l??c).summary;
-  set('readinessPeriod',span(m.usage_period)+' · '+words(report.usage_basis)+' · '+m.expected_usage_hours+' usage hours');
+  set('readinessPeriod',span(m.usage_period)+' · '+(report.usage_basis==='bmc'?'Day-2 usage period':'Calendar month')+' · '+m.expected_usage_hours+' usage hours');
   set('readinessModel',span((l??c).model_period)+' · '+m.modeled_hours+' modeled hours');
   set('readinessUtc',span((l??c).model_period,true)+' · '+words(c.clock_status));
   set('readinessStatus',words(c.coverage_status)+(c.blockers.length?' · '+c.blockers.map(words).join(', '):''));

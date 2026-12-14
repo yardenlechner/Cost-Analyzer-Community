@@ -2,7 +2,7 @@
 
 Open **Contract and consumption** and choose **Product Summary: cost shares**. Select an actual-through billing month and optionally show fewer products. The contract controls and unallocated residuals do not change when products are hidden, including when **Clear products** is selected. The full-term comparison is independent of the selected actual-through month.
 
-This is a local slice of BMC 26.4's [Accessing the Product Summary Report](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Generating-cost-analysis-reports/Quadrant-charts/Contract-Summary-quadrant/Accessing-the-Product-Summary-Report/). It reports the share of operator-supplied actual usage costs through the selected billing month and the share of total actual plus supplied projected costs through the contract end. It does not verify pricing or invoices, attribute a bill to RMF measurements, split a control across unknown products, or recalculate projected amounts.
+The report shows the share of operator-supplied actual usage costs through the selected billing month and the share of total actual plus supplied projected costs through the contract end. It does not verify pricing or invoices, attribute a bill to RMF measurements, split a control across unknown products, or recalculate projected amounts.
 
 ## Basis and safeguards
 

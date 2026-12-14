@@ -19,7 +19,7 @@ CSV_FIELDS = (
     "projected_peak_r4ha_msu_per_hour", "projection_status",
 )
 BASIS = ("Raw coincident CPC peaks in MSU/h on explicitly mapped billing labels. Usage windows and eligible "
-         "writer evidence are unchanged by billing labels. No BMC forecast, adjustments, or charges are computed.")
+         "writer evidence are unchanged by billing labels. The report does not calculate forecasts, adjustments or charges.")
 
 
 def billing_map(model):

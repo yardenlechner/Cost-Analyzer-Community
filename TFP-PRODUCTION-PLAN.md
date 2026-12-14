@@ -25,7 +25,7 @@ Add `tfp_production_plan` to a model that already declares solutions under [`tfp
 }
 ```
 
-Add a `months` array to that plan with exactly 12 ordered rows, one for each successive usage-month label. These are usage months, not billing months. The explicit basis must match the model. Calendar months run first to first. BMC usage months run second to second. In the example the actual period starts October 2, 2024 and ends just before October 2, 2025.
+Add a `months` array to that plan with exactly 12 ordered rows, one for each successive usage-month label. These are usage months, not billing months. The explicit basis must match the model. Calendar months begin on the first day. A day-2 usage month begins on the second day and includes the first day of the next month. In the example the actual period starts October 2, 2024 and ends just before October 2, 2025.
 
 | Month row form | Interpretation |
 |---|---|
@@ -42,7 +42,7 @@ The optional annual terms must identify the same solution, MSU unit, usage basis
 illustrative annual overage = max(0, annual consumption − annual entitlement) × overage per MSU
 ```
 
-The overage change is modeled minus baseline. No monthly charges, base fees, tiers, rollover, rounding policy or other contract provisions are inferred. DevTest R4HA is a rolling rate in MSU/h, not an additive MSU quantity. Neither DevTest nor unassigned LPARs contribute to this plan. This is a scenario comparison for a supplied series, not BMC's statistical projection, an IBM licensed meter, job/STC attribution, or vendor billing. Real forecast and billing parity require matching site inputs and vendor outputs. [BMC 26.4 TFP Planning](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Developing-cost-reduction-plans/TFP-Planning-tool-overview/)
+The overage change is modeled minus baseline. No monthly charges, base fees, tiers, rollover, rounding policy or other contract provisions are inferred. DevTest R4HA is a rolling rate in MSU/h, not an additive MSU quantity. Neither DevTest nor unassigned LPARs contribute to this plan. This is a scenario comparison for a supplied series, separate from an IBM licensed meter, job/STC attribution, or vendor billing. Validate the forecast against actual consumption and charges.
 
 ### Annual balance
 
@@ -54,7 +54,7 @@ Read the first usage month when cumulative consumption strictly exceeds the full
 
 ### Distribute the annual entitlement
 
-For an applicable annual entitlement, **Monthly entitlement allocation** shows the share and allocated MSU for each dated usage month. The default is 8%, 8%, and 9% for each consecutive three-month block, starting with the first usage month of the plan, not necessarily January. For 1,200 MSU starting in October 2024, October through December receive 96, 96, and 108 MSU, and the same sequence starts again in January 2025. The BMC December usage window ends just before January 2. [BMC 26.4 TFP configuration and distribution periods](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Setting-up-BMC-AMI-Cost-Management/Managing-TFP-configurations/Using-the-Manage-TFP-Configurations-tool/)
+For an applicable annual entitlement, **Monthly entitlement allocation** shows the share and allocated MSU for each dated usage month. The default is 8%, 8%, and 9% for each consecutive three-month block, starting with the first usage month of the plan, not necessarily January. For 1,200 MSU starting in October 2024, October through December receive 96, 96, and 108 MSU, and the same sequence starts again in January 2025. The usage window starting December 2 ends just before January 2.
 
 To override the default, add `monthly_entitlement_percent` inside `annual_terms`. Supply a list of 12 nonnegative decimal strings in the same order as the plan's months. The values must sum to exactly 100. For example, `["10.125", "0", "89.875", "0", "0", "0", "0", "0", "0", "0", "0", "0"]` allocates 12.65625 MSU to October, zero to November, and 112.34375 MSU to December from the supplied 125 MSU. Each allocation is `entitlement_msu × share ÷ 100`, without rounding.
 
@@ -64,7 +64,7 @@ The archives contain `tfp-production-plan.html`, `tfp-production-plan.csv` with 
 
 ### Compare observed usage through a selected month
 
-In **Cumulative Production entitlement comparison**, select **Through usage month** to compare the same prefix of the plan on both sides. The prefix begins at the first usage month and includes the selected month through its site-local, exclusive end. For the example BMC plan, December 2024 includes January 1, 2025 and ends just before January 2. The selection does not change the underlying Production series or annual scenario. It defaults to the latest observed usage month (or the first month when none are observed). To save another default in an ordinary CLI or hosted run, set `as_of_usage_month` to one of the plan's 12 usage-month labels. Changing the selector in an already generated report does not edit the model.
+In **Cumulative Production entitlement comparison**, select **Through usage month** to compare the same prefix of the plan on both sides. The prefix begins at the first usage month and includes the selected month through its site-local, exclusive end. For the example day-2 plan, December 2024 includes January 1, 2025 and ends just before January 2. The selection does not change the underlying Production series or annual scenario. It defaults to the latest observed usage month (or the first month when none are observed). To save another default in an ordinary CLI or hosted run, set `as_of_usage_month` to one of the plan's 12 usage-month labels. Changing the selector in an already generated report does not edit the model.
 
 - **Observed Production usage** sums one quantity in MSU per month only when every month in the selected prefix is observed. Operator-supplied observations and complete capture estimates retain their monthly sources. Neither a forecast, even one scaled to zero, nor a partial capture becomes an observation. A forecast or missing month anywhere in the prefix withholds the observed total and difference, including when a later month is observed.
 - **Allocated entitlement** sums only the corresponding dated monthly allocations under the applicable annual rule. It can remain known when usage is unavailable. No entitlement, or annual terms with the wrong scope or window, leaves the allocation unavailable. A supplied zero entitlement, zero monthly share and zero observed usage remain numeric zeros.

@@ -1,4 +1,4 @@
-"""Generate two complete BMC usage months of RMF with tied peaks and changing leaders."""
+"""Generate two complete day-2 usage months of RMF with tied peaks and changing leaders."""
 import argparse
 import csv
 from datetime import datetime, timedelta

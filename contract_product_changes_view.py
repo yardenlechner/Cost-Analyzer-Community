@@ -117,6 +117,7 @@ SCRIPT = r"""
  options(month,data.billing_months.map(m=>[m,m]));
  month.value=data.default_billing_month;
  options(scope,data.scopes.map((s,i)=>[String(i),scopeLabel(s.cpc)]));
+ const periodLabel=data.usage_period==='bmc'?'Day-2':'Calendar';
  function checkTariff(row){
    const box=$('tariff'), d=row.tariff_check;
    box.hidden=!d;
@@ -125,7 +126,7 @@ SCRIPT = r"""
    const result=d.actual_minus_model==null
      ?'Comparison unavailable'
      :'Modeled '+d.modeled_charge+' '+data.currency+' · Actual minus model '+signed(d.actual_minus_model)+' '+data.currency;
-   box.textContent=['Current tariff check',d.usage_month&&data.usage_period.toUpperCase()+' usage '+d.usage_month,
+   box.textContent=['Current tariff check',d.usage_month&&periodLabel+' usage '+d.usage_month,
      d.peak_msu!=null&&d.peak_msu+' MSU before reductions',d.cost_table,d.tariff,result,d.status.replaceAll('_',' ')].filter(Boolean).join(' · ');
    if(!d.usage_month || d.status==='usage_month_or_scope_absent')return;
    const link=document.createElement('a');
@@ -145,7 +146,7 @@ SCRIPT = r"""
    for(const side of ['prior','current']){
      const d=change[side];
      add([row[side].billing_month+' billed '+money(row[side].amount),
-       d.usage_month&&data.usage_period.toUpperCase()+' usage '+d.usage_month,
+       d.usage_month&&periodLabel+' usage '+d.usage_month,
        d.peak_msu!=null&&d.peak_msu+' MSU',d.cost_table,d.tariff,
        d.modeled_charge!=null&&'Modeled '+money(d.modeled_charge),d.status.replaceAll('_',' ')].filter(Boolean).join(' · '));
    }

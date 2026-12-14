@@ -1,6 +1,6 @@
 # Build from a local input-completion receipt
 
-A local collector can call `completion submit` after it has finished writing the expected files for a registered catalog schedule. BMC recommends running its Model Builder task after the Automator script completes population, and separately documents a timed alternative. Workbench implements only the local handoff. It does not run BMC Automator or the Model Builder Proxy, fetch SMF, or attest that the collector obtained a complete billing month. Existing timer and manual catalog commands keep their behavior. [BMC 26.4 Scheduling Model Builder Tasks](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Setting-up-BMC-AMI-Cost-Management/Scheduling-Model-Builder-Tasks/)
+Call `completion submit` after the local collector finishes writing the files for a registered catalog schedule. The collector remains responsible for obtaining the complete billing month. Manual and timed builds remain available.
 
 ## Register and submit
 
@@ -55,4 +55,4 @@ Retry reuses the immutable receipt. A new digest requires a new completion ID. I
 
 The existing local scheduled inbox has one entry per terminal attempt for each matching subscriber. For a completion receipt, `due` is the local receipt's recorded UTC arrival, not a timer slot. The catalog run ID links the inbox entry to the exact receipt and attempt in `completion history`. Repeated submissions do not add runs or notifications. Existing catalogs gain the receipt and attempt tables when the completion command first runs, without rewriting schedules, inboxes or archives.
 
-The checked-in example builds CPC-A at 155 MSU at its observed peak. Acceptance covers concurrent duplicate delivery, wrong digests, exact file sets, crash recovery, restored-input retry, stale pending and failed receipts, and source changes after staging. It does not reproduce native BMC scheduling or prove collection completeness. [Acceptance](test_completed_catalog.py)
+The checked-in example builds CPC-A at 155 MSU at its observed peak. Acceptance covers concurrent duplicate delivery, wrong digests, exact file sets, crash recovery, restored-input retry, stale pending and failed receipts, and source changes after staging. It does not prove collection completeness. [Acceptance](test_completed_catalog.py)

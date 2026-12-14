@@ -224,7 +224,7 @@ def csv_header(mode):
 
 
 def csv_row(report, month, row, cells, *, gross_before_reductions):
-    period = "BMC/SCRT usage period (site local)" if month["usage_period"] == BMC else "Calendar month (site local)"
+    period = "Day-2 usage period (site local)" if month["usage_period"] == BMC else "Calendar month (site local)"
     basis = "Modeled MVM; MSU only; family and versions are not additive"
     if gross_before_reductions:
         basis += "; gross before imported reductions"

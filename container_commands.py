@@ -1,4 +1,4 @@
-"""Resolve BMC CONTAINER declarations without deriving activity, rates or charge."""
+"""Resolve CONTAINER declarations without deriving activity, rates or charge."""
 from collections import defaultdict
 from hashlib import sha256
 import json

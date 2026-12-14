@@ -42,7 +42,7 @@ python examples/make_historical_peak_demo.py /tmp/historical-example
 python cost_analyzer.py /tmp/historical-example/historical-peak-shift.rdw --model /tmp/historical-example/historical-peak-shift-model.json --historical-caps --out /tmp/historical-example/report.zip
 ```
 
-[IBM Detail LPAR Data example and field definitions](https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/scrt-30-1-0.pdf#page=142) · [BMC LPAR historical data grid](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Generating-cost-analysis-reports/Working-with-the-Monthly-Reporting-tools/Drill-down-levels-for-Monthly-Summary-Reports/Comparing-average-hourly-MSUs-to-the-R4HA/)
+[IBM Detail LPAR Data example and field definitions](https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/scrt-30-1-0.pdf#page=142)
 
 ## Writer coverage and unreported time (0.11)
 
@@ -108,7 +108,7 @@ python cost_analyzer.py /tmp/group-products/synthetic-group-p5.rdw --model /tmp/
 
 Open **Group-capped product peaks** in Start.html. Expand **Compare 2 tied peak hours for Db2** below the first-peak matrix row. Each UTC timestamp opens that product's evidence for the selected hour. Follow an LPAR link to inspect the matching writer measurement. At 08:00, the reconstructed group is responsible for 70 MSU. At the additional synthetic 09:00 peak, LPAR2 and LPAR3 contribute 26 and 44 MSU.
 
-In each product's historical section, **Hours reduced by a candidate limit** counts a UTC hour once per affected LPAR or group. Individual and group counters can both include the same hour. Selecting the observed or unresolved count reveals the associated hours. A known inactive hour contributes zero. An unresolved hour withholds the full-period count for the affected column. The JSON field is `product_period_peaks[].cap_reduction_hours`. The published IBM comparison and its limits are in PARITY.md.
+In each product's historical section, **Hours reduced by a candidate limit** counts a UTC hour once per affected LPAR or group. Individual and group counters can both include the same hour. Selecting the observed or unresolved count reveals the associated hours. A known inactive hour contributes zero. An unresolved hour withholds the full-period count for the affected column. The JSON field is `product_period_peaks[].cap_reduction_hours`. The published IBM comparison and its limits are in RESULT-CHECKS.md.
 
 ## Independent reference at its reported hour
 

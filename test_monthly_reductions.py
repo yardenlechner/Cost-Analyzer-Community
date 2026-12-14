@@ -44,7 +44,7 @@ def rollover(root, *, mode="bmc"):
                 for component in ("Mobile","zCAP"):
                     if component=="Mobile" and (lpar,index) in (("DEMOA1",0),("DEMOA2",3),("DEMOA2",5)):
                         continue
-                    # A selected credit on the first hour in the next BMC month.
+                    # A selected credit on the first hour in the next day-2 month.
                     value = 2 if component=="Mobile" and (lpar,index)==("DEMOA1",4) else 0
                     writer.writerow((cpc,lpar,(START+timedelta(hours=index)).isoformat(),component,value))
     return configured(root,config,credits,captures)

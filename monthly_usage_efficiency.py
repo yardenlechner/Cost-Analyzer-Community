@@ -11,7 +11,7 @@ from tfp_production_plan import exact
 from usage_period import Policy
 
 BASIS = ("Observed shared-GP effective dispatch divided by nominal site hours, against the coincident raw "
-         "R4HA of the same fixed CPC/LPAR roster. Local usage evidence, not BMC contract efficiency or billing.")
+         "R4HA of the same fixed CPC/LPAR roster. Use this measure for local capacity planning only.")
 NUMERATOR = ("Sum of accepted RMF 70-1 GP dispatch quantities in MSU divided by the number of nominal included hours. "
              "Subsecond-short intervals contribute their measured quantity only.")
 DENOMINATOR = ("Maximum simultaneous CPC sum of each writer's validated raw hourly mean SMF70LAC (MSU/h). "

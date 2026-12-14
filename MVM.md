@@ -56,7 +56,7 @@ python3 -m unittest test_mvm_version_history
 COST_ANALYZER_MVM_CHROMIUM=/usr/bin/chromium node tests/pricingplex-mvm-hosted.cjs
 ```
 
-At 22:00 on February 1, BMC January still includes DEMO-V2. DEMOA1 contributes 100 once even though both versions use it. DEMOA2 adds 55, giving CPC-A 155 MSU. CPC-B simultaneously contributes 100 for a PricingPlex peak of **255 MSU**. The separate CPC maxima sum to 285.
+At 22:00 on February 1, the January usage month still includes DEMO-V2. DEMOA1 contributes 100 once even though both versions use it. DEMOA2 adds 55, giving CPC-A 155 MSU. CPC-B simultaneously contributes 100 for a PricingPlex peak of **255 MSU**. The separate CPC maxima sum to 285.
 
 At midnight on February 2, DEMO-DECLARED replaces DEMO-V2 and CPC-B leaves the plex independently. CPC-B still has MVM rows. At 02:00 DEMOA2 runs only DEMO-V2, so CPC-A contributes 100. Its new peak is **145 at 03:00**. The [fixed-roster example](PRICING-PLEX.md#reproduce-the-family-peak) retains 155 at 02:00. With calendar months all eight hours use February’s roster, while the CPC schedule still changes at midnight. The calendar plex high is 200 at both 20:00 and 21:00 on February 1.
 
@@ -66,7 +66,7 @@ At midnight on February 2, DEMO-DECLARED replaces DEMO-V2 and CPC-B leaves the p
 - A family uses the union of eligible LPARs **for the same hour on the same CPC**. The same LPAR contributes once even if multiple versions run on it. Family and version rows overlap and are not additive. Peaks are ranked independently from their own hourly series, retaining every occurrence of the first and second distinct values.
 - A known inactive hour is a rankable zero. A version marked fully excluded by EXCLUDE89 is not ranked. When no version remains active and at least one is fully excluded, the family hour is also excluded rather than zero. Existing complete-CPC-hour and product activity requirements remain in force. A missing capacity hour or unresolved activity for any participating version withholds the family result. The table distinguishes those from out-of-model hours and identifies how many hours of the full usage period could be ranked. A peak on incomplete evidence is an observed value, not a certified whole-month maximum.
 
-The report structure follows the BMC distinction between family and version CPC peaks. The IBM SCRT guide provides an independent definition of concurrent measurement across the LPARs on which any version of a family is running. Neither source provides a licensed report from the synthetic model here. [BMC MVM overview](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Managing-Multiple-Version-Measurement-pricing/Overview-of-Cost-Management-support-for-MVM/) · [BMC MVM setup and usage-month cadence](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Managing-Multiple-Version-Measurement-pricing/Setting-up-Cost-Management-to-support-MVM/) · [IBM SCRT 30.1 guide, Multiple Version Measurement](https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/scrt-30-1-0.pdf)
+Inspect family and version peaks separately. The family counts each contributing LPAR once per hour across its active versions. [IBM SCRT 30.1 guide, Multiple Version Measurement](https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/scrt-30-1-0.pdf)
 
 ## Reproduce the evidence
 
@@ -75,9 +75,9 @@ python3 cost_analyzer.py examples/synthetic70.rdw examples/evidence89.rdw --mode
 python3 -m unittest -v test_mvm_monthly
 ```
 
-At 10:00 local on CPC-A, the synthetic DEMO-REGISTERED version uses DEMOA1 at 100 and DEMOA2 at 55 MSU. DEMO-DECLARED also uses DEMOA1 at 100. The family value is **155**, not the additive **255**. A separate fixture puts both versions on different LPARs at the same hour and checks family first and second ties independently from both version peaks. The tests also cover identical MVM output for a BMC EXCLUDE89 command import and its equivalent inline model rule. The command reduces DEMO-REGISTERED to 55 at 10:00, while the eligible DEMO-DECLARED version keeps DEMOA1 in the 155-MSU family union. Additional cases check missing capacity, unresolved activity, inactive zero, a calendar month boundary, unaffected tariffs, and a Chromium report/CSV scope change when `COST_ANALYZER_TEST_BROWSER` is configured. These fixtures are synthetic. A same-input full-period IBM and BMC family/version report, complete licensing evidence and contract data are still needed to verify numerical and commercial parity.
+At 10:00 local on CPC-A, the synthetic DEMO-REGISTERED version uses DEMOA1 at 100 and DEMOA2 at 55 MSU. DEMO-DECLARED also uses DEMOA1 at 100. The family value is **155**, not the additive **255**. A separate fixture puts both versions on different LPARs at the same hour and checks family first and second ties independently from both version peaks. The tests also cover identical MVM output for an EXCLUDE89 command import and its equivalent inline model rule. The command reduces DEMO-REGISTERED to 55 at 10:00, while the eligible DEMO-DECLARED version keeps DEMOA1 in the 155-MSU family union. Additional cases check missing capacity, unresolved activity, inactive zero, a calendar month boundary, unaffected tariffs, and a Chromium report/CSV scope change when `COST_ANALYZER_TEST_BROWSER` is configured. These fixtures are synthetic. For commercial validation, obtain a full period of measurements, independent results and the applicable license terms.
 
-## Audit the BMC boundary
+## Audit the day-2 boundary
 
 Open **MVM usage-period scope** in `Start.html`, then open **MLC Monthly Summary**, or build the dual-CPC fixture. It combines the standard `mvm-model.json` family roster with the existing usage-period boundary binary generator.
 
@@ -91,13 +91,13 @@ python3 -m unittest -v test_mvm_usage_scope
 
 | CPC / selection | Expected coverage | Observed family levels | Version and configuration checks |
 |---|---:|---|---|
-| CPC-A · BMC 2024-01 | 744 hours | 250 at Feb 1 20:00 and 155 at 23:00 | At 23:00, version values 155 and 100 share DEMOA1. The family stays 155. One capacity hour is missing and one activity hour is unresolved. |
-| CPC-A · BMC 2024-02 | 696 hours | 145 at Feb 2 00:00 and 100 at 01:00 | At 00:00, version values 145 and 80 again share DEMOA1. The fully excluded registered version at 01:00 is not a zero. |
-| CPC-B · BMC 2024-01 | 744 hours in the selected window | No MVM row | Not opted in. The bounds and declared version roster are still visible, with the CSV button disabled for an empty MVM selection. |
-| CPC-B · BMC 2024-02 | 696 hours | 90 at Feb 2 00:00 and observed 0 at 01:00 | Opted in. The declared version has two tied inactive zero hours. |
+| CPC-A · day-2 2024-01 | 744 hours | 250 at Feb 1 20:00 and 155 at 23:00 | At 23:00, version values 155 and 100 share DEMOA1. The family stays 155. One capacity hour is missing and one activity hour is unresolved. |
+| CPC-A · day-2 2024-02 | 696 hours | 145 at Feb 2 00:00 and 100 at 01:00 | At 00:00, version values 145 and 80 again share DEMOA1. The fully excluded registered version at 01:00 is not a zero. |
+| CPC-B · day-2 2024-01 | 744 hours in the selected window | No MVM row | Not opted in. The bounds and declared version roster are still visible, with the CSV button disabled for an empty MVM selection. |
+| CPC-B · day-2 2024-02 | 696 hours | 90 at Feb 2 00:00 and observed 0 at 01:00 | Opted in. The declared version has two tied inactive zero hours. |
 | CPC-A · calendar 2024-02 | 696 hours | 250 and 155, both Feb 1 | Both dates fall in the same February period. The registered version ranks 155 on Feb 1 before 145 on Feb 2. Omitting `usage_period` gives the same calendar rows. |
 
-BMC usage month January starts January 2 at 00:00 and ends before February 2 at 00:00. Its explicitly configured billing label 2024-04 is independent. February starts at that boundary and ends before March 2 at 00:00 without a supplied billing label. This fixture tests the existing basis, peak arithmetic, and the new scope and export audit. It is not a comparison against BMC charges or a same-input native report.
+The January usage month on the day-2 schedule starts January 2 at 00:00 and ends before February 2 at 00:00. Its explicitly configured billing label 2024-04 is independent. February starts at that boundary and ends before March 2 at 00:00 without a supplied billing label. Use this fixture to check month boundaries, peak arithmetic and exported evidence.
 
 To verify the native CSV download from both the hosted upload preview and the portable demo, run the optional Chromium check with Playwright available to Node. Point it at a system Chromium executable if a Playwright-managed browser is not installed.
 

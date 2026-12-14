@@ -1,6 +1,6 @@
 # Import Model Builder LPAR container declarations
 
-BMC enters a `CONTAINER` command in the SCRT Commands field of a Model Builder task and rebuilds the relevant usage month. This Workbench accepts that command to audit a site's declared whole-LPAR members. It does not observe container use from a declaration, infer tenant Report Class activity, establish eligibility or calculate a reduction or price. Any separately supplied reduction stays under its ordinary evidence and coverage rules. This is not native SCRT or BMC command execution. [BMC 26.4 specifying LPAR containers](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Managing-Container-Pricing/Specifying-LPAR-containers-in-Cost-Management/)
+Use a `CONTAINER` command to audit the whole-LPAR members declared by your site. A declaration alone supplies no measured usage, tenant activity, eligibility, credit or price. Provide separate evidence for reductions. The importer reads text locally without executing commands.
 
 ```text
 CONTAINER CPC=2827-2AB37,IMAGE_ID=(LPAR1,LPAR2),ID=Demo-Solution-A
@@ -42,17 +42,17 @@ A task input must include at least one `CONTAINER`. It can also contain the supp
 
 `container-input.txt` is the exact task text for replay, including BOM, line breaks and any accompanying directives. `container-commands.txt` is the normalized replay of whole-LPAR declarations and explicit solution names, without legacy commands. Supply the same NO89 and EXCLUDE89 inputs separately to reproduce their effects. Only the raw original reproduces the original line audit. The audit and `input-digests.json` record SHA-256 fingerprints for the two files. Reuse the same model, capture and other inputs for full report reproduction. Use `container-declarations.csv` and `container-declarations.json` to inspect the same scopes outside the Workbench.
 
-The synthetic mixed example declares LPAR1 and LPAR2 on CPC-A and LPARB on CPC-B, mapped to DEMOA1, DEMOA2 and DEMOB1. With the accompanying NO89 and EXCLUDE89 applied, raw CPC-A peak remains 155 MSU and its separately priced, measured product peak remains 145 MSU with or without the container declarations. A test supplies an independent 7-MSU Container reduction and verifies it is unchanged. This is declaration and replay evidence, not native price parity. [CLI acceptance](test_container_commands.py) · [Hosted upload and download acceptance](tests/container-declarations-hosted.cjs)
+The synthetic mixed example declares LPAR1 and LPAR2 on CPC-A and LPARB on CPC-B, mapped to DEMOA1, DEMOA2 and DEMOB1. With the accompanying NO89 and EXCLUDE89 applied, raw CPC-A peak remains 155 MSU and its separately priced, measured product peak remains 145 MSU with or without the container declarations. A test supplies an independent 7-MSU Container reduction and verifies it is unchanged. This is declaration and replay evidence, without verifying prices. [CLI acceptance](test_container_commands.py) · [Hosted upload and download acceptance](tests/container-declarations-hosted.cjs)
 
 ## Set or change a solution display name
 
-Add this line to the same task text as the solution's whole-LPAR declaration. It can go before or after the membership. [BMC Model Builder CONTAINER commands](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/UIE-and-SCRT-commands/Adding-Container-commands-to-Model-Builder-Tasks/)
+Add this line to the same task text as the solution's whole-LPAR declaration. It can go before or after the membership.
 
 ```text
 UPDATE CONTAINER,ID=Demo-Solution-A,SET_NAME="Online, Central"
 UPDATE CONTAINER,ID=Demo-Solution-B,SET_NAME="Online, Central"
 ```
 
-The Workbench accepts one update per exact, case-sensitive ID in each build. The quoted name must be nonempty printable ASCII on one physical line, with no padding or embedded double quotes. Internal spaces, case and commas are preserved. The cited BMC page does not specify a maximum name length. If an already mapped collocated member shares the same exact solution ID, it displays the same validated name. This import doesn't emulate BMC's automatic abbreviated name when `SET_NAME` is absent, doesn't accept an update for a solution known only through a collocated mapping, and doesn't make updates persistent across different inputs.
+The Workbench accepts one update per exact, case-sensitive ID in each build. The quoted name must be nonempty printable ASCII on one physical line, with no padding or embedded double quotes. Internal spaces, case and commas are preserved. If an already mapped collocated member shares the same exact solution ID, it displays the same validated name. This import doesn't generate a shortened name when `SET_NAME` is absent, doesn't accept an update for a solution known only through a collocated mapping, and doesn't make updates persistent across different inputs.
 
 To reproduce the portable example, use `--container-commands examples/container-names-commands.txt --no89-commands examples/no89-commands.txt` in place of the mixed input in the command above. Both IDs display **Online, Central**, but keep separate memberships of two and one partition. To rename only solution B, replace its `SET_NAME` in the downloaded normalized file or original task text and run the same inputs again. Do not append another update for the same ID. The declarations audit shows the name, exact ID and update source lines. If enabled, Monthly Container detail at the peak and Monthly Container activity maxima show the same label beside the ID. These names are display metadata in exports and reports, and don't affect membership, observed R4HA, supplied reductions or pricing.

@@ -197,7 +197,7 @@ class MonthlyReferenceTests(unittest.TestCase):
         ref, _ = example()
         ref["scope"].update(usage_period="bmc",usage_month="2024-02")
         ref["coverage"].update(kind="full_period",start_local=config["start"],end_local_exclusive=config["end"])
-        ref["provenance"] = {"source":"Independent synthetic February fixture","alignment":"Same invented site-local BMC window"}
+        ref["provenance"] = {"source":"Independent synthetic February fixture","alignment":"Same invented site-local day-2 window"}
         ref["hours"] = []
         intervals, activity = ["cpc,lpar,timestamp,r4ha"], ["cpc,lpar,hour,product,active"]
         for i in range(696):

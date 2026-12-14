@@ -1,6 +1,6 @@
 # Attach one Workbench reduction CSV to a catalog month
 
-BMC documents that an uploaded MWP/zCAP reduction file is associated with the next Model Builder Task, and its staging folder is not a repository. Workbench uses a different scope. It stores the exact bytes of an operator-supplied Workbench reduction CSV in SQLite and binds them to a named model and usage month. Later builds and scheduled retries can consume those same bytes. It neither reads native IBM/BMC MWP/zCAP files nor checks workload eligibility or entitlement. [BMC 26.4 reduction file uploads](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Setting-up-BMC-AMI-Cost-Management/Defining-Model-Builder-Tasks/Adding-Workload-Reduction-CSV-files-to-Model-Builder-Tasks/)
+The catalog stores the exact bytes of a supplied [reduction CSV](REDUCTIONS.md) in SQLite for one model and usage month. Builds and scheduled retries can reuse those bytes. Confirm eligibility and entitlement separately before attaching the file.
 
 ## Register and build
 
@@ -17,7 +17,7 @@ python3 model_catalog.py --db /tmp/reduction-model/catalog.sqlite build demo 202
 python3 model_catalog.py --db /tmp/reduction-model/catalog.sqlite export demo 2024-01 /tmp/reduction-january.zip
 ```
 
-Use the same build command with usage month `2024-02` for the second attachment. The sample's February 1 hours belong to January under BMC/SCRT usage-month rules. February 2 at 00:00 begins February. Under calendar rules, both dates belong to February. The sample's CPC-A gross and adjusted observed peaks are 250 and 240 MSU for January, and 200 and 180 MSU for February. A raw capture window spanning both usage months does not cause one month's attachment to be used in the other. Adjusted coverage depends on the supplied components and observed LPAR hours. An uncovered hour is not adjusted to zero.
+Use the same build command with usage month `2024-02` for the second attachment. The sample's February 1 hours belong to January under day-2 usage-month rules. February 2 at 00:00 begins February. Under calendar rules, both dates belong to February. The sample's CPC-A gross and adjusted observed peaks are 250 and 240 MSU for January, and 200 and 180 MSU for February. A raw capture window spanning both usage months does not cause one month's attachment to be used in the other. Adjusted coverage depends on the supplied components and observed LPAR hours. An uncovered hour is not adjusted to zero.
 
 `reduction attach` requires the catalog model name, a `YYYY-MM` usage label, and an explicit `--usage-period calendar|bmc`. Every nonempty CSV must use the Workbench columns `cpc,lpar,hour,component,reduction_msu`. All hours must be whole, unambiguous site-local hours in the declared usage month. The ordinary reduction calculator still validates model roster, component policy and the amounts against captured LAC. A second identical attach is idempotent. It does not substitute a new filename or working copy. Different bytes or period policy are not a replacement. Use a new model name for a revised attachment.
 

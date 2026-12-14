@@ -65,7 +65,7 @@ Open **IBM group capacity** or run the report on hourly evidence.
 python3 group_report.py examples/ibm-group-hour.json --html group.html > group.json
 ```
 
-Specify one CPC, a UTC range with an exclusive end, LPARs, active products, group membership and eligibility, group capacity and MSU after individual caps. The example uses hour 80 of IBM Table 61 with an illustrative date. Each product shows its observed peak, contributors and period coverage. A missing or unresolved hour prevents a final peak for that product. [Assumptions and checks](PARITY.md)
+Specify one CPC, a UTC range with an exclusive end, LPARs, active products, group membership and eligibility, group capacity and MSU after individual caps. The example uses hour 80 of IBM Table 61 with an illustrative date. Each product shows its observed peak, contributors and period coverage. A missing or unresolved hour prevents a final peak for that product. [Assumptions and checks](RESULT-CHECKS.md)
 
 ### Inspect group changes from SMF
 
@@ -128,7 +128,7 @@ Start in **MLC Monthly Summary** for product and workload comparisons. Check tha
 | [Compare product peak contributors](MONTHLY-PEAK-CONTRIBUTORS.md) | Choose a peak hour for the same product in each of two usage months and download the CSV. Changes require two complete months with matching LPAR scope. |
 | [Monthly Job/STC peak window comparison](MONTHLY-JOB-PEAK-COMPARISON.md) | Choose a CPC, product and two usage months. Compare CPT/CPS seconds on contributing partitions. Check measured zeros, missing measurements and repeated run names separately. |
 | [Monthly usage efficiency](MONTHLY-USAGE-EFFICIENCY.md) | Enable **Monthly usage-to-R4HA ratio** in full analysis. The ratio uses observed usage on the same CPC and time window. Partial months show a separate sample. Download the CSV for analysis. No billing estimate is included. |
-| [NO89 command scope](NO89.md) | Inspect BMC Model Builder product and partition mappings. DEMO-DECLARED peaks at 100 MSU on CPC-A, entirely on DEMOA1. Upload or paste commands in the model form or use the CLI. Missing records cannot confirm activity. |
+| [NO89 command scope](NO89.md) | Inspect product and partition mappings. DEMO-DECLARED peaks at 100 MSU on CPC-A, entirely on DEMOA1. Upload or paste commands in the model form or use the CLI. Missing records cannot confirm activity. |
 | [MVM monthly family](MVM.md) | At 10:00 on CPC-A the versions show 155 and 100 MSU. Counting the shared LPAR once gives a family total of 155. Export a filtered CSV of measurements for the modeled usage period. |
 | [PricingPlex MVM family](PRICING-PLEX.md#reproduce-the-family-peak) | Select a family to combine CPCs at the same site hour using effective membership. The peak is 255 MSU. Summing independent peaks gives 285. The CSV separates Plex, CPC and partition values. CMP eligibility and charges require separate checks. |
 | [Monthly reference reconciliation](MONTHLY-REFERENCE.md) | Supply a normalized hourly reference with a modeled run or `--monthly-reference`. Compare MSU by usage month, CPC, product and eligible partitions. The IBM z/OS example shows 130 MSU over five hours. The full monthly peak remains unverified. |

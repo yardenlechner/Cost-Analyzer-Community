@@ -1,4 +1,4 @@
-"""Translate the BMC Model Builder NO89 command into ordinary model activity."""
+"""Translate the NO89 command into ordinary model activity."""
 import re
 
 from exclude89_commands import PRODUCT, SiteMap

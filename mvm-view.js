@@ -4,7 +4,7 @@ function drawMvm(month,cpcs,monthlyRows){
  const effective=months.find(item=>item.usage===usage);
  const rows=(effective?.rows ?? []).filter(r=>cpcs.includes(r.cpc));
  const period=effective ?? month;
- $('mvmScope').textContent=rows.length ? (period.usage_period==='bmc'?'BMC/SCRT usage month ':'Site-local calendar usage month ')+usage+' · CPCs: '+[...new Set(rows.map(r=>r.cpc))].join(', ')
+ $('mvmScope').textContent=rows.length ? (period.usage_period==='bmc'?'Day-2 usage month ':'Site-local calendar usage month ')+usage+' · CPCs: '+[...new Set(rows.map(r=>r.cpc))].join(', ')
    : 'No modeled MVM scope for this usage month and CPC selection.';
  $('mvmPeriod').hidden=false;
  $('mvmPeriod').textContent=usagePeriodText(period);

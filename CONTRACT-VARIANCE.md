@@ -8,7 +8,7 @@ Open **Contract and consumption** in a priced Workbench report, or use **Contrac
 
 The arithmetic is **charge minus budget**, in the currency named in the contract model. Positive means over budget, negative means under, and zero means on budget. These are supplied billing months, not SMF usage months or labels inferred from a capacity report. The separate annual consumption and Production overage scenario is unchanged and does not calculate the monthly projected charges.
 
-BMC's 26.4 monthly and cumulative charts also distinguish actual from projected variance and describe values relative to budget from the contract start. The Workbench report covers one 12-month operator-supplied budget and does not import native BMC contract reports, reconstruct invoices, reproduce native Cost Table change events, or combine multiple contract periods. [BMC Cost Variance by Billing Month](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Generating-cost-analysis-reports/Quadrant-charts/Cost-Variance-by-Billing-Month-quadrant/) · [BMC Cost Variance to Date](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Generating-cost-analysis-reports/Quadrant-charts/Cost-Variance-by-Billing-Month-quadrant/Accessing-the-Cost-Variance-to-Date-chart/)
+The report covers one supplied 12-month budget. Compare actual and projected amounts separately, then inspect the running variance from the start of the contract. Invoice validation requires independent site evidence.
 
 ## Apply a budget change from a billing month
 
@@ -25,7 +25,7 @@ Add `budget_change_events` to the ordinary contract JSON, alongside the original
 
 Earlier billing months are unchanged. The CLI and browser charts and table calculate charge minus the effective budget, and they sum the effective budgets from the original contract start without resetting at an event. CSV and JSON identify the original budget, the monthly difference, the original budget to date, and the active event. Event-enabled ledger arithmetic preserves decimal amounts and rejects amounts outside the supported exact range rather than treating a very small nonzero value as zero. Supplied actual, projected, and unknown charges do not change. A missing charge still withholds the corresponding monthly variance and all cumulative charge/variance figures from that point onward, even across later events. The annual consumption and illustrative overage calculations are separate.
 
-BMC's documented *Cost Table* change selects a software cost table from the start of a stated month until another change or term end. Workbench uses that date and replacement pattern for an **operator-declared budget comparator**, not for software ratings or invoice charges. The effective month is the billing ledger's `YYYY-MM`, regardless of the SMF usage-month mode or the modeled usage-to-billing mapping. [BMC 26.4 change events](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Setting-up-BMC-AMI-Cost-Management/Manage-Software-Contracts/Adding-a-change-event-to-the-software-contract/)
+Each dated event replaces the **budget comparator** from its effective month until another event or term end. The event leaves software rates and invoice charges unchanged.
 
 ### Reproduce, check and replay
 

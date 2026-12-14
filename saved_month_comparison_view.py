@@ -84,7 +84,7 @@ button:disabled{background:#e7edef;color:#4b6068;cursor:default}
   const missing = '—';
   const key = row => JSON.stringify([row.cpc, row.product]);
   const month = selection => data.months.find(item => item.usage === selection.value);
-  const policyLabel = value => value === 'bmc' ? 'BMC · starts on day two' : 'Calendar · starts on day one';
+  const policyLabel = value => value === 'bmc' ? 'Usage month · starts on day two' : 'Calendar · starts on day one';
   const isComplete = row => row && row.coverage.observed + row.coverage.excluded === row.coverage.expected &&
     !row.coverage.missing_capacity && !row.coverage.unknown_activity && !row.coverage.outside_model;
 
@@ -107,7 +107,7 @@ button:disabled{background:#e7edef;color:#4b6068;cursor:default}
   function availability(left, right, a, b) {
     const why = [];
     if (left.usage === right.usage) why.push('Choose two different saved usage months.');
-    if (left.policy !== right.policy) why.push('Usage-period policies differ (calendar versus BMC day-two).');
+    if (left.policy !== right.policy) why.push('Usage-period policies differ (calendar versus day 2).');
     if (!a || !b) return [...why, 'The selected CPC/product is absent from one saved month.'];
     if (!isComplete(a) || !isComplete(b)) why.push('Monthly coverage is incomplete for the selected scope.');
     const ac = left.cpcs[a.cpc], bc = right.cpcs[b.cpc];

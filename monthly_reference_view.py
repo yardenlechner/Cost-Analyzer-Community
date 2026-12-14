@@ -60,7 +60,7 @@ def contributors(cell):
 
 def render(report, *, back=False):
     scope, coverage, prov, counts = (report[key] for key in ("scope", "coverage", "provenance", "counts"))
-    period_name = {"calendar": "Calendar month", "bmc": "BMC/SCRT usage period"}[scope["usage_period"]]
+    period_name = {"calendar": "Calendar month", "bmc": "Day-2 usage period"}[scope["usage_period"]]
     full = coverage["kind"] == "full_period"
     display_assessment = {
         "match": "matches",

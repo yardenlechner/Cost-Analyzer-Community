@@ -2,7 +2,7 @@
 
 Use **WLM workload removal plan** to compare captured and modeled general-purpose service after removing one recorded WLM workload from one LPAR. The LPAR itself, other workloads, all other LPARs and every hour before the cutoff stay in place. This is a separate counterfactual over the unchanged capture. It does not combine with an LPAR removal or any other plan supplied to the same build.
 
-BMC 26.4's procedure lets an operator delete one or more selected workloads from an LPAR. It removes their activity from the plan and separately offers Mobile/zCAP and licensed-product changes. Workbench models only one workload's measured GP service. The hourly cutoff is a Workbench extension, not a field reported by the BMC procedure. Workbench does not edit licensed products, reductions, product activity, or charges, and does not claim BMC evaluation or billing parity. [Deleting workloads from the LPAR](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Developing-cost-reduction-plans/Overview-of-LPAR-and-Workload-plans/Working-with-a-plan-at-the-LPAR-level/Deleting-workloads-from-the-LPAR/)
+Select one workload on one LPAR and a UTC cutoff. The scenario removes its measured GP service from that point forward. It leaves licenses, reductions, product activity and charges unchanged.
 
 ## Preview from a WLM row
 

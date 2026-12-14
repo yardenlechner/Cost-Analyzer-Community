@@ -1,4 +1,5 @@
 """Portable reduction scaling plan and exact component/hour evidence."""
+from usage_period import period_label
 from base64 import b64encode
 from collections import defaultdict
 from fractions import Fraction
@@ -101,7 +102,7 @@ def render(report, evidence_csv, replay, effective):
         rows = table(("Site-local hour","Gross MSU","Baseline adjusted MSU","Modeled adjusted MSU","Change (MSU)",
                       "Modeled evidence","Missing LPAR/components"),hour_records,f"scaling-hours-{i}")
         panels.append(f'<section data-scaling-panel id="scaling-window-{i}"{"" if i==default else " hidden"}>'
-                      f'<h3>{show(title)}</h3><p>{show(row["usage_period"])} · {show(row["period_start"])} '
+                      f'<h3>{show(title)}</h3><p>{show(period_label(row["usage_period"]))} · {show(row["period_start"])} '
                       f'to {show(row["period_end_exclusive"])} exclusive · {show(coverage)}</p>'
                       + chart(series,title) + rows + "</section>")
     peaks = table(("Usage month","CPC","Scope","Gross MSU","Baseline adjusted MSU","Modeled adjusted MSU",

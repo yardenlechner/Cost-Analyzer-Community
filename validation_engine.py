@@ -26,8 +26,8 @@ GUIDE = {
     "MONTHLY_PEAKS": ("monthly.build", "Review eligible hours and all tied times within each site-local usage period."),
     "HOURLY_LAC": ("smf70.iter_samples / analyze.run", "Check 70-1 measurement starts, interval length and reported SMF70LAC."),
     "R4HA_REBUILD": ("smf70.parse_record", "Obtain independent consumption history including the preceding four-hour window."),
-    "BMC_REFERENCE": ("BMC-COMPARISON.md", "Compare a matched BMC export for the same site, roster and hours independently."),
-    "SCRT_REFERENCE": ("PARITY.md", "Compare native SCRT evidence with identical inputs, policy and usage period independently."),
+    "EXTERNAL_REFERENCE": ("VALIDATION.md", "Review independent evidence for the same site, roster and hours."),
+    "SCRT_REFERENCE": ("RESULT-CHECKS.md", "Compare native SCRT evidence with identical inputs, policy and usage period independently."),
     "MONTHLY_REFERENCE": ("monthly_reference.compare", "Check scope, basis, LPARs and hourly values against MONTHLY-REFERENCE.md."),
 }
 CODES = tuple(GUIDE)
@@ -228,7 +228,7 @@ def run(inputs, model=None, mapping=None, activity=None, monthly_reference=None,
                 Path(monthly_reference) if monthly_reference else None, metrics)}
     reasons = {
         "R4HA_REBUILD": "Reported SMF70LAC does not establish an independent rolling four-hour reconstruction.",
-        "BMC_REFERENCE": "No authenticated BMC export comparison.",
+        "EXTERNAL_REFERENCE": "Independent site evidence requires separate review.",
         "SCRT_REFERENCE": "No native SCRT comparison.",
     }
     if not monthly_reference:

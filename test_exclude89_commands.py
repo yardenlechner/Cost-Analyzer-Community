@@ -1,4 +1,4 @@
-"""The two public BMC command examples and the ordinary Workbench import path."""
+"""The two command examples and the ordinary Workbench import path."""
 import json
 import os
 import subprocess

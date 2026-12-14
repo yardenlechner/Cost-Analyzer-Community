@@ -1,6 +1,6 @@
 # Read local model build completion notifications
 
-Opt in to a named inbox in the same SQLite catalog used by `model_catalog.py build` and `schedule run-due`. A completion lists how the build ran, the model and usage month, its status, and the published SHA-256 or the error. BMC offers task subscriptions with this kind of information in email. Workbench saves matching events locally for CLI readers. It does not send email, contact a network service, or start a daemon. [BMC 26.4 task subscriptions](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Customizing-after-installation/Setting-up-BMC-AMI-Cost-Management/Scheduling-Model-Builder-Tasks/Monitoring-Model-Builder-Tasks/)
+Opt in to a named inbox in the same SQLite catalog used by `model_catalog.py build` and `schedule run-due`. A completion lists how the build ran, the model and usage month, its status, and the published SHA-256 or the error. Workbench saves matching events locally for CLI readers. It does not send email, contact a network service, or start a daemon.
 
 ## Subscribe and inspect
 
@@ -33,7 +33,7 @@ Each matching subscription gets one durable row per terminal catalog run. A fail
 
 The archive update, terminal journal entry and local delivery commit together. If the catalog cannot write the delivery, it does not publish an unannounced success. When a scheduled worker vanishes before commit, the next scheduler invocation that acquires the worker lock records and delivers its `interrupted` outcome once. Before that recovery, merely reading the inbox does not change its state. A direct `build` has no durable in-progress claim. If its catalog process is killed before it can commit a terminal outcome, there is no completion event to recover. The catalog does not run an automated inbox reader or forward events. Durable tracking of direct-build processes is outside this slice.
 
-[Schedule and retry commands](MODEL-BUILD-SCHEDULE.md) · [CLI, rollback and worker interruption tests](test_build_notifications.py) · [BMC completion email configuration](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Configuring-settings-for-the-Model-Build-task-completion-process/)
+[Schedule and retry commands](MODEL-BUILD-SCHEDULE.md) · [CLI, rollback and worker interruption tests](test_build_notifications.py)
 
 ## Check catalog health
 

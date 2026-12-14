@@ -94,7 +94,7 @@ globalThis.StudioMachines = (() => {
       root.innerHTML = `<div class="tr-view stack">
         <section class="panel stack"><div class="pad stack">
           <div class="cluster between"><div><h2>Monthly peaks by CPC</h2>
-            <p class="small">${esc(product ?? "Whole CPC")} · R4HA in MSU · ${periods[0].usage_period === "bmc" ? "BMC usage months (2nd to 1st)" : "Calendar months"}</p></div>
+            <p class="small">${esc(product ?? "Whole CPC")} · R4HA in MSU · ${periods[0].usage_period === "bmc" ? "Usage months (2nd through 1st)" : "Calendar months"}</p></div>
             ${comparing ? `<div class="cluster">From ${sel("machine-from", options, state.from, "First usage month")}
               through ${monthName(month)} ${sel("machine-order", [["msu", "Largest MSU change"], ["pct", "Largest % change"]], state.order, "Rank CPCs by")}</div>` : ""}</div>
           <div class="cluster" role="group" aria-label="CPCs to compare">${checks}</div>

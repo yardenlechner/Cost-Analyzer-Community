@@ -1,4 +1,5 @@
 """Offline and hosted report for measured Job/STC CPU at two product windows."""
+from usage_period import period_label
 from base64 import b64encode
 from html import escape
 import json
@@ -102,7 +103,7 @@ def render(report, csv, structured, selection):
         basis = "Modeled EXCLUDE89" if side["peak_basis"] == "modeled_exclude89" else "Ordinary raw LAC"
         mvm = ' Standalone MVM version, not the family.' if side['mvm_version'] else ''
         sections.append(f'''<section id="{side['role']}"><h2>{role} · usage {safe(side['usage_month'])}</h2>
-<p>{safe(side['usage_period'])} usage period {safe(side['period_start'])} to {safe(side['period_end_exclusive'])} exclusive.
+<p>{safe(period_label(side['usage_period']))} usage period {safe(side['period_start'])} to {safe(side['period_end_exclusive'])} exclusive.
 Billing label {safe(side['billing_month'])}. {counts['observed']}/{counts['expected']} rankable hours, {counts['excluded']} fully excluded,
 {counts['missing_capacity']} missing capacity, {counts['unknown_activity']} unknown activity, {counts['outside_model']} outside model.{mvm}</p>
 <p>{basis} peak candidate {safe(side['peak_msu'])} MSU at {safe(side['selected_peak_hour'])} site time.

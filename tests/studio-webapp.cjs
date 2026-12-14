@@ -119,7 +119,7 @@ const file = name => join(root, name);
     assert.match(await january.innerText(), /4 \/ 744[\s\S]*Partial/);
     assert.equal(await interval('2024-12-01').locator('td').nth(1).innerText(), '—');
 
-    // A second-day BMC reporting month includes the first day of the next calendar month.
+    // A second-day reporting month includes the first day of the next calendar month.
     await click('import');
     await click('raw');
     await page.locator('#smf-files').setInputFiles(file('contributors-capture.rdw'));

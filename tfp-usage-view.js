@@ -17,7 +17,7 @@
  function draw(){
    const month=report.months.find(s=>s.usage===select.value);
    if(!month)return;
-   const basis=month.usage_period==='bmc'?'BMC/SCRT usage period':'Calendar month';
+   const basis=month.usage_period==='bmc'?'Day-2 usage period':'Calendar month';
    get('tfp-period').textContent=basis+' (site local) · '+stamp(month.period_start)+' inclusive to '+stamp(month.period_end_exclusive)+' exclusive.';
    const feeOutput=get('tfp-cost-month');
    if(feeOutput){

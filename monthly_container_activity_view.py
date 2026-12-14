@@ -90,7 +90,7 @@ def render(report, original, structured, archive_csv):
    const shown=allowed.filter(r=>!lpar.value||r.lpar===lpar.value);
    const sample=maxima[0];
    get('activity-period').textContent=sample?
-     sample.usage_period+' usage '+sample.usage_month+(sample.billing_month?' · billing '+sample.billing_month:'')+
+     (sample.usage_period==='bmc'?'Day-2':'Calendar')+' usage '+sample.usage_month+(sample.billing_month?' · billing '+sample.billing_month:'')+
      ' · site-local '+sample.period_start+' to '+sample.period_end_exclusive+' exclusive.':'No modeled period.';
    const facts=occurrence?
      'Selected gross occurrence '+occurrence.hour+' local'+(occurrence.hour_utc?' / '+occurrence.hour_utc:'')+' · gross '+occurrence.gross_peak_r4ha_msu+

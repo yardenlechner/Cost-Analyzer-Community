@@ -1,4 +1,4 @@
-"""Generate short synthetic SMF captures bracketing the leap-February BMC usage boundary."""
+"""Generate short synthetic SMF captures bracketing the leap-February day-2 usage boundary."""
 import argparse
 from datetime import datetime, timedelta
 import json

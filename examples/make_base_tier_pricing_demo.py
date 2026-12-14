@@ -1,4 +1,4 @@
-"""Generate complete BMC usage months and a separate captured-GP planning model."""
+"""Generate complete day-2 usage months and a separate captured-GP planning model."""
 import argparse
 import csv
 from datetime import datetime, timedelta
@@ -57,7 +57,7 @@ def write_months(root, *, gap=False, product_copy=False):
         writer.writerow(("cpc","lpar","hour","product","active"))
         for index in range((END-START)//HOUR):
             hour = START + index*HOUR
-            # February 1 at 23:00 is January in the site's BMC basis; March 1
+            # February 1 at 23:00 is January in the site's day-2 basis; March 1
             # at 23:00 is February. Other hourly utilization is known zero.
             peak = (10,11,0) if hour==FEBRUARY-HOUR else (11,10,0) if hour==END-HOUR else (0,0,0)
             for system, msu in zip(SYSTEMS,peak):

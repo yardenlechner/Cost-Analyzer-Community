@@ -525,7 +525,7 @@ function monthTable(selection,present=false){
  return {headers,records};
 }
 const usagePeriodHeaders=['Usage period basis','Period start (inclusive)','Period end (exclusive)'];
-const usageBasis=month=>month.usage_period==='bmc'?'BMC/SCRT usage period (site local)':'Calendar month (site local)';
+const usageBasis=month=>month.usage_period==='bmc'?'Day-2 usage period (site local)':'Calendar month (site local)';
 const usagePeriodFields=month=>[usageBasis(month),month.period_start,month.period_end_exclusive];
 const usagePeriodText=month=>usageBasis(month)+' · '+monthStamp(month.period_start)+' inclusive to '+monthStamp(month.period_end_exclusive)+' exclusive';
 const gapHeaders=['Missing capacity hours','Unknown activity hours','Outside model hours'];
@@ -1327,7 +1327,7 @@ function drawMvm(month,cpcs,monthlyRows){
  const effective=months.find(item=>item.usage===usage);
  const rows=(effective?.rows ?? []).filter(r=>cpcs.includes(r.cpc));
  const period=effective ?? month;
- $('mvmScope').textContent=rows.length ? (period.usage_period==='bmc'?'BMC/SCRT usage month ':'Site-local calendar usage month ')+usage+' · CPCs: '+[...new Set(rows.map(r=>r.cpc))].join(', ')
+ $('mvmScope').textContent=rows.length ? (period.usage_period==='bmc'?'Day-2 usage month ':'Site-local calendar usage month ')+usage+' · CPCs: '+[...new Set(rows.map(r=>r.cpc))].join(', ')
    : 'No modeled MVM scope for this usage month and CPC selection.';
  $('mvmPeriod').hidden=false;
  $('mvmPeriod').textContent=usagePeriodText(period);

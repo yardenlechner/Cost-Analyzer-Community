@@ -17,7 +17,7 @@ The example has 24 product/LPAR-hours. Twelve are active and twelve are inactive
 - Set `registration_extract_complete` to true only when the supplied 89-1 data includes the full unfiltered record stream for every selected system and hour, including all continuation records. For every member/hour, the estimator also checks that the union of relevant recording intervals spans the whole hour before inferring absence or resolving a NO89 declaration. An attestation alone cannot fill a time gap. The raw decoder preserves usage and recording times separately. A missing continuation in an otherwise fully spanned hour cannot be discovered using interval coverage alone.
 - The audit reports matching registrations, complete negative evidence, unreviewed flags, unmapped roster members, partial coverage and unconfirmed completeness as distinct outcomes. An observed matching registration can establish presence during an hour even if other evidence from that hour is missing. The status of one product never implies visibility into a different product.
 
-Use [NO89 Model Builder import](NO89.md) to declare this same membership from a supported BMC command file or local browser paste. The import does not change the coverage policy or interpret SCRT/IBM eligibility.
+Use [NO89 Model Builder import](NO89.md) to declare this same membership from a supported command file or local browser paste. The import does not change the coverage policy or interpret SCRT/IBM eligibility.
 
 ## Simultaneous cross-CPC product peak
 
@@ -27,7 +27,7 @@ An `aggregate_groups` entry selects a single configured product and two or more 
 
 The usage bucket must be the hour beginning at its recorded start and ending exactly at the next hour; recording coverage uses half-open intervals. Validate that convention against a sample captured at your installation before pricing. Each hour of a declared product requires complete SMF89-1 coverage as a conservative local evidence-quality policy. The IBM guide describes SMF 70-1 and both 89 subtypes as inputs and IBM reports missing 89 data. This implementation uses 89-1 registrations and site declarations; it does not replicate the SCRT subtype-2 product-state engine, official eligibility catalog, boost or container intersection rules, exclusions or every SCRT behavior around missing hours.
 
-Compare every auto-derived product/LPAR/hour to a reference trace at the same service level. Test an absent hour, duplicate records, zero CPU registration, wrong owner, mixed registration flags, a losing product peak after a workload shift, two equal monthly peaks and an entire LPAR omitted. Check price separately against the contract's metric, effective date, groups and eligible adjustments. CMP needs multiplex membership, product families and contract base values. A TFP consumption estimate needs production/dev-test classification and entitlement data. Direct BMC comparisons require the same assigned workloads, agreement settings and simulation inputs.
+Compare every auto-derived product/LPAR/hour to a reference trace at the same service level. Test an absent hour, duplicate records, zero CPU registration, wrong owner, mixed registration flags, a losing product peak after a workload shift, two equal monthly peaks and an entire LPAR omitted. Check price separately against the contract's metric, effective date, groups and eligible adjustments. CMP needs multiplex membership, product families and contract base values. A TFP consumption estimate needs production/dev-test classification and entitlement data.
 
 Sources
 
@@ -37,8 +37,6 @@ Sources
 - [IBM APAR OA60126 on validating product owner](https://www.ibm.com/support/pages/apar/OA60126)
 - [IBM APAR OA54648 on missing paired SMF data](https://www.ibm.com/support/pages/apar/OA54648)
 - [IBM Sub-Capacity Reporting Tool user guide](https://www.ibm.com/docs/en/SSLTBW_3.1.0/pdf/scrt-30-1-0.pdf)
-- [BMC CMP configuration](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm263/Customizing-after-installation/Managing-Country-Multiplex-Pricing/Setting-up-Cost-Management-to-support-CMP/)
-- [BMC TFP planning](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm252/Using/Developing-cost-reduction-plans/TFP-Planning-tool-overview/)
 
 ## Product peak exclusions
 

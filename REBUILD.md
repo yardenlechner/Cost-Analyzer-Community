@@ -6,7 +6,6 @@ Follow [SITE-INSTALL.md](SITE-INSTALL.md) for the source launcher, including the
 
 ## Prepare the terminal
 
-
 Before any steps, enable Python UTF-8 mode in each new terminal so that text reads use UTF-8 even on systems with a different default encoding.
 
 - Bash — `export PYTHONUTF8=1`
@@ -43,7 +42,7 @@ python3 -B cost_analyzer.py examples/synthetic70.rdw examples/evidence89.rdw --m
 python3 -m zipfile -e demo.zip demo-report
 ```
 
-Expect 60 records, 48 intervals and 12 registrations. In `capacity.json` check the two peaks with null product. On January 10, 2025 CPC-A reaches **155 MSU at 10:00** (100 + 55 in that hour, independent LPAR maxima sum to 165). CPC-B reaches **107 at 11:00**. See `examples/synthetic70-expected.json`. These four synthetic hours test arithmetic only. They cannot establish complete monthly coverage, independently reconstruct rolling utilization, or verify BMC, SCRT or invoice agreement.
+Expect 60 records, 48 intervals and 12 registrations. In `capacity.json` check the two peaks with null product. On January 10, 2025 CPC-A reaches **155 MSU at 10:00** (100 + 55 in that hour, independent LPAR maxima sum to 165). CPC-B reaches **107 at 11:00**. See `examples/synthetic70-expected.json`. These four synthetic hours test arithmetic only. They cannot establish complete monthly coverage, independently reconstruct rolling utilization, or verify SCRT or invoice agreement.
 
 On a complete checkout, run `python offline_check.py`. The full check also compares runtime members against maintained source, checks pinned runtime assets and standalone viewer, builds both distributions in temporary storage and runs the extracted launcher with `--check`. Expect exit 0 and two PASS lines ending with `PASS runtime, viewer, hosted build and extracted portable bundle`. Missing files, changed checksums or stale generated content on an untouched copy mean stop and verify the import. Do not change expected hashes to make a test pass. No browser runs during this check.
 

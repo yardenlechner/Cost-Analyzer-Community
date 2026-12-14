@@ -1,4 +1,4 @@
-"""Build two Workbench reduction CSVs around a synthetic BMC month boundary."""
+"""Build two Workbench reduction CSVs around a synthetic day-2 month boundary."""
 import argparse
 import csv
 from datetime import datetime, timedelta
