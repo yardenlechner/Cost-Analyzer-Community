@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hourly MSU vs R4HA · Cost Analyzer</title>
+<style>
+body{font:16px system-ui;color:#19333e;max-width:1120px;margin:1.5rem auto;padding:1rem}
+h1{margin-bottom:.5rem}p{line-height:1.45;margin-top:0}a{color:#075d8b}
+.filters{display:flex;gap:1rem;flex-wrap:wrap;margin:1.25rem 0}.filters label{display:grid;gap:.3rem}
+select,button{font:inherit;padding:.35rem;max-width:100%}
+#chart{width:100%;height:auto;display:block;margin-bottom:.8rem}
+.legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem}
+.dispatch{color:#006c67}.lac{color:#864615}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:left;border-bottom:1px solid #ccd9df;padding:.45rem;vertical-align:top}
+thead{background:#eef3f5}td:first-child,td:nth-child(2){white-space:nowrap}
+.pager{margin-top:1rem;display:flex;gap:1rem;align-items:center}
+</style>
+<a href="summary.html">Capacity report</a>
+<h1>Hourly MSU vs R4HA</h1>
+<p><strong>Estimated hourly GP consumption</strong> uses the LPAR writer's RMF 70-1 effective shared general-purpose CP dispatch time (SMF70EDT), multiplied by each interval's physical CPU service rate (SMF70CPA) and normalized to one hour. It excludes specialty processors and partition management time. This is a dispatch-based estimate, not a direct measurement of billed or product-specific usage.</p>
+<p><strong>Raw R4HA</strong> is the mean of the same hour's reported SMF70LAC samples. Those samples are already rolling averages and are not averaged over another four hours. No mobile reductions, capping, or licensing adjustments are applied.</p>
+<p>Both rates are shown in millions of service units per hour (MSU/h) for the same fixed-grid hour, labeled by its site-local start. The equivalent UTC start is shown when the writer clock can be aligned. A product selection filters by known LPAR activity and does not allocate the LPAR's consumption to that product. An em dash means the value is unavailable or outside the selected scope.</p>
+<div class="filters"><label>CPC <select id="comparison-cpc"></select></label>
+<label>LPAR <select id="comparison-lpar"></select></label>
+<label>Product context <select id="comparison-product"></select></label></div>
+<p id="coverage" role="status"></p>
+<div class="legend"><span class="dispatch">● Estimated hourly GP consumption</span><span class="lac">◆ Raw R4HA (mean LAC)</span></div>
+<svg id="chart" viewBox="0 0 900 190" aria-hidden="true"></svg>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Site-local hour start</th><th scope="col">Equivalent UTC start</th>
+<th scope="col">Hourly GP estimate (MSU/h)</th><th scope="col">Raw R4HA (MSU/h)</th><th scope="col">Comparison status</th></tr></thead>
+<tbody id="comparison-rows"></tbody></table></div>
+<div class="pager"><button id="previous" type="button">Previous</button><span id="range"></span><button id="next" type="button">Next</button></div>
+<noscript><p>Enable JavaScript to select a scope and view the hourly comparison, or use hourly-msu.json from the report archive.</p></noscript>
+<script type="application/json" id="hourly-data">{"unit":"MSU/h","hour_basis":"Fixed-grid site-local hour start, with equivalent UTC start when aligned.","dispatch_basis":"RMF 70-1 writer shared GP CP effective dispatch (SMF70EDT), converted by interval physical CPU service rates and normalized to one hour.","r4ha_basis":"Unadjusted hourly mean of the writer's already-rolling SMF70LAC samples.","product_basis":"LPAR activity filter only. Not product usage or billing.","products":["DEMO-REGISTERED","DEMO-DECLARED"],"series":[{"cpc":"3931-02-0000000000000001","lpar":"DEMOA1","hours":[{"hour_local":"2025-01-10T08:00:00","hour_utc":"2025-01-10T06:00:00+00:00","dispatch_msu_per_hour":"50","raw_mean_lac_msu_per_hour":"6.25","active_products":["DEMO-DECLARED"],"unknown_products":[],"issues":[]},{"hour_local":"2025-01-10T09:00:00","hour_utc":"2025-01-10T07:00:00+00:00","dispatch_msu_per_hour":"50","raw_mean_lac_msu_per_hour":"16.25","active_products":["DEMO-DECLARED"],"unknown_products":[],"issues":[]},{"hour_local":"2025-01-10T10:00:00","hour_utc":"2025-01-10T08:00:00+00:00","dispatch_msu_per_hour":"100","raw_mean_lac_msu_per_hour":"38.75","active_products":["DEMO-REGISTERED","DEMO-DECLARED"],"unknown_products":[],"issues":[]},{"hour_local":"2025-01-10T11:00:00","hour_utc":"2025-01-10T09:00:00+00:00","dispatch_msu_per_hour":"120","raw_mean_lac_msu_per_hour":"68.75","active_products":["DEMO-REGISTERED","DEMO-DECLARED"],"unknown_products":[],"issues":[]},{"hour_local":"2025-01-10T12:00:00","hour_utc":"2025-01-10T10:00:00+00:00","dispatch_msu_per_hour":"10","raw_mean_lac_msu_per_hour":"75","active_products":["DEMO-DECLARED"],"unknown_products":[],"issues":[]},{"hour_local":"2025-01-10T13:00:00","hour_utc":"2025-01-10T11:00:00+00:00","dispatch_msu_per_hour":"20","raw_mean_lac_msu_per_hour":"68","active_products":["DEMO-DECLARED"],"unknown_products":[],"issues":[]},{"hour_local":"2025-01-10T14:00:00","hour_utc":"2025-01-10T12:00:00+00:00","dispatch_msu_per_hour":"40","raw_mean_lac_msu_per_hour":"47.75","active_products":["DEMO-DECLARED"],"unknown_products":[],"issues":[]},{"hour_local":"2025-01-10T15:00:00","hour_utc":"2025-01-10T13:00:00+00:00","dispatch_msu_per_hour":null,"raw_mean_lac_msu_per_hour":"20.5","active_products":["DEMO-DECLARED"],"unknown_products":[],"issues":["Nonshared or unknown cp weight"]}]}]}</script><script>(() => {
+ const get = id => document.getElementById(id);
+ const report = JSON.parse(get('hourly-data').textContent);
+ const cpc = get('comparison-cpc'), lpar = get('comparison-lpar'), product = get('comparison-product');
+ const rows = get('comparison-rows'), coverage = get('coverage'), chart = get('chart');
+ const previous = get('previous'), next = get('next'), range = get('range');
+ const pageSize = 48;
+ let page = 0;
+ function options(select, values) {
+   select.replaceChildren(...values.map(([label, value]) => new Option(label, value)));
+ }
+ const stamp = value => value ? value.replace('T', ' ').replace('+00:00', '') : '—';
+ function drawChart(data) {
+   chart.replaceChildren();
+   const fields = [['dispatch', '#006c67'], ['lac', '#864615']];
+   const values = data.flatMap(row => fields.map(([field]) => row[field])).filter(value => value !== null);
+   chart.hidden = !values.length;
+   if (!values.length) return;
+   const max = Math.max(0, ...values.map(Number));
+   const x = i => data.length === 1 ? 485 : 68 + i * 810 / (data.length - 1);
+   const y = v => 145 - (max ? 110 * Number(v) / max : 0);
+   function mark(tag, attrs, label) {
+     const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+     if (label) node.textContent = label;
+     chart.append(node);
+   }
+   for (const value of max ? [0, max / 2, max] : [0]) {
+     mark('line', {x1:68, x2:878, y1:y(value), y2:y(value), stroke:'#c7d2d7'});
+     mark('text', {x:62, y:y(value)+4, 'text-anchor':'end', 'font-size':12}, value.toPrecision(3));
+   }
+   mark('text', {x:68, y:20, 'font-size':12}, 'MSU/h');
+   mark('text', {x:68, y:174, 'font-size':12}, stamp(data[0].hour_local));
+   if (data.length > 1)
+     mark('text', {x:878, y:174, 'text-anchor':'end', 'font-size':12}, stamp(data.at(-1).hour_local));
+   for (const [field, color] of fields) {
+     let path = '', joined = false;
+     data.forEach((row, i) => {
+       if (row[field] === null) { joined = false; return; }
+       path += (joined ? 'L' : 'M') + x(i) + ' ' + y(row[field]) + ' ';
+       joined = true;
+     });
+     mark('path', {d:path, stroke:color, fill:'none', 'stroke-width':2});
+     data.forEach((row, i) => {
+       if (row[field] === null) return;
+       if (field === 'dispatch') mark('circle', {cx:x(i), cy:y(row[field]), r:3, fill:color});
+       else mark('rect', {x:x(i)-2.7, y:y(row[field])-2.7, width:5.4, height:5.4,
+                         transform:'rotate(45 '+x(i)+' '+y(row[field])+')', fill:color});
+     });
+   }
+ }
+ function draw() {
+   const selected = report.series.find(row => row.cpc === cpc.value && row.lpar === lpar.value);
+   const scope = product.value === '' ? null : report.products[Number(product.value)];
+   const hours = (selected?.hours ?? []).map(hour => {
+     const context = scope === null || hour.active_products.includes(scope) ? '' :
+       hour.unknown_products.includes(scope) ? 'Product activity unknown' : 'Product inactive on this LPAR';
+     const dispatch = context ? null : hour.dispatch_msu_per_hour;
+     const lac = context ? null : hour.raw_mean_lac_msu_per_hour;
+     return {...hour, dispatch, lac,
+             status: context || (dispatch === null || lac === null ? hour.issues.join('; ') : 'Compared')};
+   });
+   const comparables = hours.filter(hour => hour.dispatch !== null && hour.lac !== null).length;
+   coverage.textContent = comparables
+     ? comparables + ' of ' + hours.length + ' hour starts have both measures in this scope.'
+     : 'No comparable hours in this scope.';
+   const visible = hours.slice(page * pageSize, (page + 1) * pageSize);
+   rows.replaceChildren(...visible.map(item => {
+     const tr = document.createElement('tr');
+     for (const value of [stamp(item.hour_local), stamp(item.hour_utc), item.dispatch, item.lac, item.status]) {
+       const td = document.createElement('td');
+       td.textContent = value ?? '—';
+       tr.append(td);
+     }
+     return tr;
+   }));
+   drawChart(visible);
+   previous.disabled = page === 0;
+   next.disabled = (page + 1) * pageSize >= hours.length;
+   range.textContent = hours.length ? (page * pageSize + 1) + '–' + Math.min((page + 1) * pageSize, hours.length) + ' of ' + hours.length : '';
+ }
+ function reset() { page = 0; draw(); }
+ function lpars() {
+   options(lpar, report.series.filter(row => row.cpc === cpc.value).map(row => [row.lpar, row.lpar]));
+   reset();
+ }
+ options(cpc, [...new Set(report.series.map(row => row.cpc))].map(name => [name, name]));
+ options(product, [['All LPAR activity', ''], ...report.products.map((name, i) => [name, String(i)])]);
+ cpc.addEventListener('change', lpars);
+ product.addEventListener('change', reset);
+ lpar.addEventListener('change', reset);
+ previous.addEventListener('click', () => { page--; draw(); });
+ next.addEventListener('click', () => { page++; draw(); });
+ lpars();
+})();
+</script>
+</html>

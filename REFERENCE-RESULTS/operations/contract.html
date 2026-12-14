@@ -1,0 +1,130 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contract and consumption</title><style>
+body{font:16px system-ui;max-width:76rem;margin:2rem auto;padding:0 1rem;color:#19343f}
+a{color:#075b72} h1{margin-bottom:.4rem} h2{margin-top:1.5rem}
+p{line-height:1.5} .scope{color:#415b69} .actions{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+button{font:inherit;padding:.4rem .7rem;border:1px solid #516d77;border-radius:.25rem;background:#fff;color:#19343f}
+button[aria-pressed=true]{background:#16495b;color:white} .download{margin-left:.6rem}
+.scroll{overflow:auto} table{border-collapse:collapse;font-variant-numeric:tabular-nums;width:100%}
+th,td{text-align:left;padding:.55rem;border-bottom:1px solid #ccd8d5}
+thead{background:#edf2f4} td{white-space:nowrap} tr.billing-selected{background:#fff0cf}
+figure{margin:.7rem 0} figure svg{display:block;min-width:46rem;width:100%;height:auto;font-size:12px;fill:#293f4c}
+.legend{font-size:.9rem;color:#415b69} .over{color:#961c36;font-weight:650} .under{color:#056342;font-weight:650}
+svg a:hover text,svg a:focus text{font-weight:bold;text-decoration:underline}
+@media print{ .actions,.back{display:none} figure[hidden]{display:block} .scroll{overflow:visible} table{font-size:.76rem} th,td{padding:.25rem;white-space:normal} }
+</style><main>
+<p class="back"><a href="summary.html">Capacity report</a> · <a href="#variance-table">Billing-month table</a></p>
+<h1>Contract and consumption</h1>
+<p class="scope">Production · <strong>DEMO</strong> · Billing months 2025-01 to 2025-12</p>
+<h2>Budget variance</h2>
+<p>Variance is charge minus budget. A positive value is over budget; a negative value is under budget. To-date figures start at the first billing month of this contract. A dash means unavailable or not applicable, not a zero charge.</p>
+<div class="actions"><button id="monthly-button" type="button" aria-pressed="true" aria-controls="monthly-chart">By billing month</button>
+<button id="to-date-button" type="button" aria-pressed="false" aria-controls="to-date-chart">To date</button>
+<a class="download" download="contract-variance.csv" href="data:text/csv;charset=utf-8;base64,77u/YmlsbGluZ19tb250aCxjdXJyZW5jeSxidWRnZXQsYWN0dWFsX2NoYXJnZSxwcm9qZWN0ZWRfY2hhcmdlLGNoYXJnZSxjaGFyZ2Vfc3RhdHVzLHZhcmlhbmNlX3RvX2J1ZGdldCxjdW11bGF0aXZlX2J1ZGdldCxjdW11bGF0aXZlX2NoYXJnZSxjdW11bGF0aXZlX3ZhcmlhbmNlLGN1bXVsYXRpdmVfY2hhcmdlX3N0YXR1cyxjdW11bGF0aXZlX21pc3NpbmdfYmlsbGluZ19tb250aHMNCjIwMjUtMDEsREVNTyw3NSw3NSwsNzUsYWN0dWFsLDAsNzUsNzUsMCxhY3R1YWwsDQoyMDI1LTAyLERFTU8sNzUsNzUsLDc1LGFjdHVhbCwwLDE1MCwxNTAsMCxhY3R1YWwsDQoyMDI1LTAzLERFTU8sNzUsNzUsLDc1LGFjdHVhbCwwLDIyNSwyMjUsMCxhY3R1YWwsDQoyMDI1LTA0LERFTU8sNzUsLDgwLDgwLHByb2plY3RlZCw1LDMwMCwzMDUsNSxwcm9qZWN0ZWQsDQoyMDI1LTA1LERFTU8sNzUsLDgwLDgwLHByb2plY3RlZCw1LDM3NSwzODUsMTAscHJvamVjdGVkLA0KMjAyNS0wNixERU1PLDc1LCw4MCw4MCxwcm9qZWN0ZWQsNSw0NTAsNDY1LDE1LHByb2plY3RlZCwNCjIwMjUtMDcsREVNTyw3NSwsODAsODAscHJvamVjdGVkLDUsNTI1LDU0NSwyMCxwcm9qZWN0ZWQsDQoyMDI1LTA4LERFTU8sNzUsLDgwLDgwLHByb2plY3RlZCw1LDYwMCw2MjUsMjUscHJvamVjdGVkLA0KMjAyNS0wOSxERU1PLDc1LCw4MCw4MCxwcm9qZWN0ZWQsNSw2NzUsNzA1LDMwLHByb2plY3RlZCwNCjIwMjUtMTAsREVNTyw3NSwsODAsODAscHJvamVjdGVkLDUsNzUwLDc4NSwzNSxwcm9qZWN0ZWQsDQoyMDI1LTExLERFTU8sNzUsLDgwLDgwLHByb2plY3RlZCw1LDgyNSw4NjUsNDAscHJvamVjdGVkLA0KMjAyNS0xMixERU1PLDc1LCw4MCw4MCxwcm9qZWN0ZWQsNSw5MDAsOTQ1LDQ1LHByb2plY3RlZCwNCg==">Export variance CSV</a></div>
+<p class="legend">Solid: actual only. Striped: uses a supplied projection. ×: unknown, not zero.
+<span class="under">Under budget</span> · <span class="over">Over budget</span>.</p>
+<figure class="scroll" id="monthly-chart"><svg viewBox="0 0 900 225" role="img" aria-labelledby="monthly-title monthly-desc"><title id="monthly-title">Cost variance by billing month (DEMO)</title><desc id="monthly-desc">Charge minus budget. Solid actual, striped with projection, crossed marker unknown. All exact amounts and evidence status are available in the table.</desc><defs><pattern id="monthly-over" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="6" height="6" fill="#fff"/><path d="M0 0v6" stroke="#a12840" stroke-width="3"/></pattern><pattern id="monthly-under" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="6" height="6" fill="#fff"/><path d="M0 0v6" stroke="#0a694f" stroke-width="3"/></pattern><pattern id="monthly-even" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="6" height="6" fill="#fff"/><path d="M0 0v6" stroke="#405963" stroke-width="3"/></pattern></defs><line x1="115" x2="888" y1="27.00" y2="27.00" stroke="#d4dee1"/><text x="106" y="31.00" text-anchor="end">+5</text><line x1="115" x2="888" y1="176.00" y2="176.00" stroke="#526973"/><text x="106" y="180.00" text-anchor="end">0</text><a href="#billing-2025-01"><title>2025-01 · Actual · 0 DEMO</title><circle cx="147" cy="176.00" r="4" fill="#405963" stroke="#405963"/><text x="147" y="209" text-anchor="middle">2025-01</text></a><a href="#billing-2025-02"><title>2025-02 · Actual · 0 DEMO</title><circle cx="210" cy="176.00" r="4" fill="#405963" stroke="#405963"/><text x="210" y="209" text-anchor="middle">2025-02</text></a><a href="#billing-2025-03"><title>2025-03 · Actual · 0 DEMO</title><circle cx="273" cy="176.00" r="4" fill="#405963" stroke="#405963"/><text x="273" y="209" text-anchor="middle">2025-03</text></a><a href="#billing-2025-04"><title>2025-04 · Projected · +5 DEMO</title><rect x="321" y="27.00" width="30" height="149.00" fill="url(#monthly-over)" stroke="#a12840"/><text x="336" y="209" text-anchor="middle">2025-04</text></a><a href="#billing-2025-05"><title>2025-05 · Projected · +5 DEMO</title><rect x="384" y="27.00" width="30" height="149.00" fill="url(#monthly-over)" stroke="#a12840"/><text x="399" y="209" text-anchor="middle">2025-05</text></a><a href="#billing-2025-06"><title>2025-06 · Projected · +5 DEMO</title><rect x="447" y="27.00" width="30" height="149.00" fill="url(#monthly-over)" stroke="#a12840"/><text x="462" y="209" text-anchor="middle">2025-06</text></a><a href="#billing-2025-07"><title>2025-07 · Projected · +5 DEMO</title><rect x="510" y="27.00" width="30" height="149.00" fill="url(#monthly-over)" stroke="#a12840"/><text x="525" y="209" text-anchor="middle">2025-07</text></a><a href="#billing-2025-08"><title>2025-08 · Projected · +5 DEMO</title><rect x="573" y="27.00" width="30" height="149.00" fill="url(#monthly-over)" stroke="#a12840"/><text x="588" y="209" text-anchor="middle">2025-08</text></a><a href="#billing-2025-09"><title>2025-09 · Projected · +5 DEMO</title><rect x="636" y="27.00" width="30" height="149.00" fill="url(#monthly-over)" stroke="#a12840"/><text x="651" y="209" text-anchor="middle">2025-09</text></a><a href="#billing-2025-10"><title>2025-10 · Projected · +5 DEMO</title><rect x="699" y="27.00" width="30" height="149.00" fill="url(#monthly-over)" stroke="#a12840"/><text x="714" y="209" text-anchor="middle">2025-10</text></a><a href="#billing-2025-11"><title>2025-11 · Projected · +5 DEMO</title><rect x="762" y="27.00" width="30" height="149.00" fill="url(#monthly-over)" stroke="#a12840"/><text x="777" y="209" text-anchor="middle">2025-11</text></a><a href="#billing-2025-12"><title>2025-12 · Projected · +5 DEMO</title><rect x="825" y="27.00" width="30" height="149.00" fill="url(#monthly-over)" stroke="#a12840"/><text x="840" y="209" text-anchor="middle">2025-12</text></a></svg></figure>
+<figure class="scroll" id="to-date-chart" hidden><svg viewBox="0 0 900 225" role="img" aria-labelledby="to-date-title to-date-desc"><title id="to-date-title">Cost variance to date (DEMO)</title><desc id="to-date-desc">Charge minus budget. Solid actual, striped with projection, crossed marker unknown. All exact amounts and evidence status are available in the table.</desc><defs><pattern id="to-date-over" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="6" height="6" fill="#fff"/><path d="M0 0v6" stroke="#a12840" stroke-width="3"/></pattern><pattern id="to-date-under" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="6" height="6" fill="#fff"/><path d="M0 0v6" stroke="#0a694f" stroke-width="3"/></pattern><pattern id="to-date-even" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><rect width="6" height="6" fill="#fff"/><path d="M0 0v6" stroke="#405963" stroke-width="3"/></pattern></defs><line x1="115" x2="888" y1="27.00" y2="27.00" stroke="#d4dee1"/><text x="106" y="31.00" text-anchor="end">+45</text><line x1="115" x2="888" y1="176.00" y2="176.00" stroke="#526973"/><text x="106" y="180.00" text-anchor="end">0</text><a href="#billing-2025-01"><title>2025-01 · Actual only · 0 DEMO</title><circle cx="147" cy="176.00" r="4" fill="#405963" stroke="#405963"/><text x="147" y="209" text-anchor="middle">2025-01</text></a><a href="#billing-2025-02"><title>2025-02 · Actual only · 0 DEMO</title><circle cx="210" cy="176.00" r="4" fill="#405963" stroke="#405963"/><text x="210" y="209" text-anchor="middle">2025-02</text></a><a href="#billing-2025-03"><title>2025-03 · Actual only · 0 DEMO</title><circle cx="273" cy="176.00" r="4" fill="#405963" stroke="#405963"/><text x="273" y="209" text-anchor="middle">2025-03</text></a><a href="#billing-2025-04"><title>2025-04 · Includes projections · +5 DEMO</title><rect x="321" y="159.44" width="30" height="16.56" fill="url(#to-date-over)" stroke="#a12840"/><text x="336" y="209" text-anchor="middle">2025-04</text></a><a href="#billing-2025-05"><title>2025-05 · Includes projections · +10 DEMO</title><rect x="384" y="142.89" width="30" height="33.11" fill="url(#to-date-over)" stroke="#a12840"/><text x="399" y="209" text-anchor="middle">2025-05</text></a><a href="#billing-2025-06"><title>2025-06 · Includes projections · +15 DEMO</title><rect x="447" y="126.33" width="30" height="49.67" fill="url(#to-date-over)" stroke="#a12840"/><text x="462" y="209" text-anchor="middle">2025-06</text></a><a href="#billing-2025-07"><title>2025-07 · Includes projections · +20 DEMO</title><rect x="510" y="109.78" width="30" height="66.22" fill="url(#to-date-over)" stroke="#a12840"/><text x="525" y="209" text-anchor="middle">2025-07</text></a><a href="#billing-2025-08"><title>2025-08 · Includes projections · +25 DEMO</title><rect x="573" y="93.22" width="30" height="82.78" fill="url(#to-date-over)" stroke="#a12840"/><text x="588" y="209" text-anchor="middle">2025-08</text></a><a href="#billing-2025-09"><title>2025-09 · Includes projections · +30 DEMO</title><rect x="636" y="76.67" width="30" height="99.33" fill="url(#to-date-over)" stroke="#a12840"/><text x="651" y="209" text-anchor="middle">2025-09</text></a><a href="#billing-2025-10"><title>2025-10 · Includes projections · +35 DEMO</title><rect x="699" y="60.11" width="30" height="115.89" fill="url(#to-date-over)" stroke="#a12840"/><text x="714" y="209" text-anchor="middle">2025-10</text></a><a href="#billing-2025-11"><title>2025-11 · Includes projections · +40 DEMO</title><rect x="762" y="43.56" width="30" height="132.44" fill="url(#to-date-over)" stroke="#a12840"/><text x="777" y="209" text-anchor="middle">2025-11</text></a><a href="#billing-2025-12"><title>2025-12 · Includes projections · +45 DEMO</title><rect x="825" y="27.00" width="30" height="149.00" fill="url(#to-date-over)" stroke="#a12840"/><text x="840" y="209" text-anchor="middle">2025-12</text></a></svg></figure>
+<h2 id="forecast-reduction">Reduction needed in the remaining forecast</h2><p>Reduce the combined forecast by <strong>45 DEMO</strong>. The smallest uniform cut in steps of 0.01% is <strong>6.25%</strong> (rounded up).</p>
+<p>Annual budget of 900 less fixed actual charges of 225
+leaves 675 DEMO against a supplied forecast
+of 720 across 9 projected months.</p>
+<p class="scope">Projected billing months: 2025-04, 2025-05, 2025-06, 2025-07, 2025-08, 2025-09, 2025-10, 2025-11, 2025-12.
+This planning calculation leaves all charges unchanged and assumes no monthly rounding.</p><h2 id="forecast-discount">Try a forecast discount</h2>
+<p>Only supplied projections in the inclusive billing range change here. Actual charges stay fixed.
+No monthly rounding. The report and downloads keep their original values.</p>
+<div id="discount-controls" class="actions">
+<label>From <select id="discount-start"><option>2025-01</option><option>2025-02</option><option>2025-03</option><option>2025-04</option><option>2025-05</option><option>2025-06</option><option>2025-07</option><option>2025-08</option><option>2025-09</option><option>2025-10</option><option>2025-11</option><option>2025-12</option></select></label>
+<label>Through <select id="discount-end"><option>2025-01</option><option>2025-02</option><option>2025-03</option><option>2025-04</option><option>2025-05</option><option>2025-06</option><option>2025-07</option><option>2025-08</option><option>2025-09</option><option>2025-10</option><option>2025-11</option><option>2025-12</option></select></label>
+<label>Discount (%) <input id="discount-rate" inputmode="decimal" size="10" placeholder="0 to 100"></label>
+<button type="button" id="discount-reset">Reset</button></div>
+<p id="discount-status" role="status"></p>
+<div class="scroll" id="discount-result" hidden>
+<table data-places="0" data-budget="900">
+<caption>Charges in DEMO</caption>
+<thead><tr><th>Billing month</th><th>Source</th><th>Original</th><th>Scenario</th></tr></thead>
+<tbody><tr data-units="75" data-source="actual"><th scope="row">2025-01</th><td>Actual</td><td>75</td><td></td></tr><tr data-units="75" data-source="actual"><th scope="row">2025-02</th><td>Actual</td><td>75</td><td></td></tr><tr data-units="75" data-source="actual"><th scope="row">2025-03</th><td>Actual</td><td>75</td><td></td></tr><tr data-units="80" data-source="projected"><th scope="row">2025-04</th><td>Projected</td><td>80</td><td></td></tr><tr data-units="80" data-source="projected"><th scope="row">2025-05</th><td>Projected</td><td>80</td><td></td></tr><tr data-units="80" data-source="projected"><th scope="row">2025-06</th><td>Projected</td><td>80</td><td></td></tr><tr data-units="80" data-source="projected"><th scope="row">2025-07</th><td>Projected</td><td>80</td><td></td></tr><tr data-units="80" data-source="projected"><th scope="row">2025-08</th><td>Projected</td><td>80</td><td></td></tr><tr data-units="80" data-source="projected"><th scope="row">2025-09</th><td>Projected</td><td>80</td><td></td></tr><tr data-units="80" data-source="projected"><th scope="row">2025-10</th><td>Projected</td><td>80</td><td></td></tr><tr data-units="80" data-source="projected"><th scope="row">2025-11</th><td>Projected</td><td>80</td><td></td></tr><tr data-units="80" data-source="projected"><th scope="row">2025-12</th><td>Projected</td><td>80</td><td></td></tr></tbody>
+<tfoot><tr><th colspan="2">Annual charges</th><td>945</td><td></td></tr>
+<tr><th colspan="2">Variance against budget of 900</th>
+<td>+45</td><td></td></tr></tfoot></table></div>
+<script>
+(()=>{
+ const controls=document.getElementById('discount-controls');
+ const start=controls.querySelector('#discount-start'), end=controls.querySelector('#discount-end');
+ const rate=controls.querySelector('#discount-rate'), status=document.getElementById('discount-status');
+ const result=document.getElementById('discount-result'), table=result.querySelector('table');
+ const rows=Array.from(table.tBodies[0].rows);
+ function update(){
+   result.hidden=true;
+   const input=rate.value.trim();
+   if(!input){status.textContent='Enter a percentage to compare charges.';return;}
+   if(!/^\d{1,3}(?:\.\d{1,12})?$/.test(input)){
+     status.textContent='Use 0 to 100 with up to 12 decimal places.';return;
+   }
+   const digits=(input.split('.')[1]||'').length+2;
+   const denominator=10n**BigInt(digits), cut=BigInt(input.replace('.',''));
+   if(cut>denominator){status.textContent='Discount must be between 0 and 100%.';return;}
+   if(start.value>end.value){status.textContent='Choose an end month on or after the start.';return;}
+   const places=Number(table.dataset.places)+digits;
+   function amount(value){
+     const raw=(value<0n?-value:value).toString().padStart(places+1,'0');
+     const fraction=raw.slice(-places).replace(/0+$/,'');
+     return (value<0n?'-':'')+raw.slice(0,-places)+(fraction?'.'+fraction:'');
+   }
+   let total=0n, count=0;
+   for(const [i,row] of rows.entries()){
+     const selected=row.dataset.source==='projected' && i>=start.selectedIndex && i<=end.selectedIndex;
+     if(selected) count++;
+     const charge=BigInt(row.dataset.units)*(selected?denominator-cut:denominator);
+     row.cells[3].textContent=amount(charge);
+     total+=charge;
+   }
+   if(!count){status.textContent='Choose a range containing a projected charge.';return;}
+   const variance=total-BigInt(table.dataset.budget)*denominator;
+   table.tFoot.rows[0].cells[2].textContent=amount(total);
+   table.tFoot.rows[1].cells[2].textContent=(variance>0n?'+':'')+amount(variance);
+   status.textContent=count+' projected month(s) selected. Annual charges are '+
+     (variance===0n?'on budget':amount(variance<0n?-variance:variance)+(variance<0n?' under':' over')+' budget')+'.';
+   result.hidden=false;
+ }
+ function reset(){
+   start.selectedIndex=0;
+   end.selectedIndex=rows.length-1;
+   rate.value='';
+   update();
+ }
+ controls.addEventListener('input',update);
+ controls.querySelector('#discount-reset').addEventListener('click',reset);
+ reset();
+})();
+</script><h2 id="variance-table">Billing-month budget and variance to date</h2>
+<p>The chart and table use only operator-supplied charges for billing months, not usage periods or measured MSU. One missing charge withholds the cumulative charge and variance from that month onward. Later known monthly values and the cumulative budget remain available. If a prior month uses a projection, the cumulative series includes projections even when a later row has an actual charge.</p>
+<div class="scroll"><table><thead><tr>
+<th scope="col">Billing month</th><th scope="col">Budget</th><th scope="col">Actual charge</th><th scope="col">Projected charge</th>
+<th scope="col">Charge source</th><th scope="col">Monthly variance</th><th scope="col">Budget to date</th>
+<th scope="col">Charge to date</th><th scope="col">Variance to date</th><th scope="col">To-date source</th>
+<th scope="col">Missing charges to date</th></tr></thead><tbody><tr id="billing-2025-01"><th scope="row">2025-01</th><td>75</td><td>75</td><td>—</td><td>Actual</td><td><span class="even">0</span></td><td>75</td><td>75</td><td><span class="even">0</span></td><td>Actual only</td><td>None</td></tr><tr id="billing-2025-02"><th scope="row">2025-02</th><td>75</td><td>75</td><td>—</td><td>Actual</td><td><span class="even">0</span></td><td>150</td><td>150</td><td><span class="even">0</span></td><td>Actual only</td><td>None</td></tr><tr id="billing-2025-03"><th scope="row">2025-03</th><td>75</td><td>75</td><td>—</td><td>Actual</td><td><span class="even">0</span></td><td>225</td><td>225</td><td><span class="even">0</span></td><td>Actual only</td><td>None</td></tr><tr id="billing-2025-04"><th scope="row">2025-04</th><td>75</td><td>—</td><td>80</td><td>Projected</td><td><span class="over">+5</span></td><td>300</td><td>305</td><td><span class="over">+5</span></td><td>Includes projections</td><td>None</td></tr><tr id="billing-2025-05"><th scope="row">2025-05</th><td>75</td><td>—</td><td>80</td><td>Projected</td><td><span class="over">+5</span></td><td>375</td><td>385</td><td><span class="over">+10</span></td><td>Includes projections</td><td>None</td></tr><tr id="billing-2025-06"><th scope="row">2025-06</th><td>75</td><td>—</td><td>80</td><td>Projected</td><td><span class="over">+5</span></td><td>450</td><td>465</td><td><span class="over">+15</span></td><td>Includes projections</td><td>None</td></tr><tr id="billing-2025-07"><th scope="row">2025-07</th><td>75</td><td>—</td><td>80</td><td>Projected</td><td><span class="over">+5</span></td><td>525</td><td>545</td><td><span class="over">+20</span></td><td>Includes projections</td><td>None</td></tr><tr id="billing-2025-08"><th scope="row">2025-08</th><td>75</td><td>—</td><td>80</td><td>Projected</td><td><span class="over">+5</span></td><td>600</td><td>625</td><td><span class="over">+25</span></td><td>Includes projections</td><td>None</td></tr><tr id="billing-2025-09"><th scope="row">2025-09</th><td>75</td><td>—</td><td>80</td><td>Projected</td><td><span class="over">+5</span></td><td>675</td><td>705</td><td><span class="over">+30</span></td><td>Includes projections</td><td>None</td></tr><tr id="billing-2025-10"><th scope="row">2025-10</th><td>75</td><td>—</td><td>80</td><td>Projected</td><td><span class="over">+5</span></td><td>750</td><td>785</td><td><span class="over">+35</span></td><td>Includes projections</td><td>None</td></tr><tr id="billing-2025-11"><th scope="row">2025-11</th><td>75</td><td>—</td><td>80</td><td>Projected</td><td><span class="over">+5</span></td><td>825</td><td>865</td><td><span class="over">+40</span></td><td>Includes projections</td><td>None</td></tr><tr id="billing-2025-12"><th scope="row">2025-12</th><td>75</td><td>—</td><td>80</td><td>Projected</td><td><span class="over">+5</span></td><td>900</td><td>945</td><td><span class="over">+45</span></td><td>Includes projections</td><td>None</td></tr></tbody></table></div>
+<h2>Annual projection</h2><table><tbody><tr><th scope="row">Annual budget</th><td>900</td></tr><tr><th scope="row">Known charges</th><td>945</td></tr><tr><th scope="row">Annual variance</th><td>45</td></tr><tr><th scope="row">Observed consumption months</th><td>3</td></tr><tr><th scope="row">Projected consumption (MSU)</th><td>1425.00</td></tr><tr><th scope="row">Modeled production overage</th><td>562.500</td></tr></tbody></table>
+<p><small>Known charges may be a partial subtotal. The separate consumption scenario uses the mean of observed consumption and the configured future percentage. Supplied charges are not derived from that scenario or validated against an invoice.</small></p>
+</main><script>
+for(const selected of ['monthly','to-date']){
+ document.getElementById(selected+'-button').addEventListener('click',()=>{
+  for(const view of ['monthly','to-date']){
+   document.getElementById(view+'-chart').hidden=view!==selected;
+   document.getElementById(view+'-button').setAttribute('aria-pressed',String(view===selected));
+  }
+ });
+}
+document.addEventListener('click',event=>{
+ const link=event.target.closest('a[href^="#billing-"],a[href="#variance-table"]');
+ if(!link)return;
+ const target=document.getElementById(link.getAttribute('href').slice(1));
+ if(!target)return;
+ event.preventDefault();
+ document.querySelector('.billing-selected')?.classList.remove('billing-selected');
+ if(target.matches('tr'))target.classList.add('billing-selected');
+ target.tabIndex=-1;
+ target.focus({preventScroll:true});
+ target.scrollIntoView({block:'center'});
+});
+</script></html>

@@ -1,0 +1,1310 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capacity analysis · Cost Analyzer</title>
+<style>
+:root{font-family:Inter,Arial,sans-serif;color:#152c3b;background:#f4f6f7;font-size:15px;--navy:#122b3b;--teal:#006c67;--line:#ced8dd;--muted:#4d626e}
+*{box-sizing:border-box}body{margin:0}aside{position:fixed;inset:0 auto 0 0;width:205px;background:var(--navy);color:white;padding:30px 14px}
+.brand{font-size:20px;font-weight:750;letter-spacing:-.7px;margin:0 9px 40px}nav{display:grid;gap:6px}nav button,nav a{font:inherit;text-align:left;padding:12px;border:0;border-radius:5px;color:#d9e6e9;background:transparent;text-decoration:none;cursor:pointer}nav [aria-current=page]{background:#274753;color:white;box-shadow:inset 3px 0 #6ed8bf}nav button:hover,nav a:hover{background:#234250}
+main{margin-left:205px;max-width:1580px;padding:32px clamp(18px,3vw,52px) 48px}h1{font-size:clamp(25px,3vw,43px);letter-spacing:-1.5px;margin:0 0 6px}h2{font-size:19px;letter-spacing:-.4px;margin:0}p{line-height:1.5;margin:5px 0 12px}header p,.hint,.empty,footer{color:var(--muted)}.top,.tools{display:flex;align-items:flex-end;flex-wrap:wrap;justify-content:space-between;gap:14px}.top{margin-bottom:22px}.tools{margin-bottom:15px}.group{display:flex;flex-wrap:wrap;gap:10px}label{font-size:12px;display:grid;gap:4px;color:var(--muted);font-weight:650}select,input,button.page{font:inherit;font-size:14px;padding:8px 10px;border:1px solid #aabcc2;border-radius:5px;background:white;color:var(--navy)}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:15px}.card,.panel{background:white;border:1px solid var(--line);border-radius:8px}.card{padding:16px}.card>span{display:block;font-size:13px;color:var(--muted)}.card strong{display:block;font-size:28px;margin:8px 0 1px;font-variant-numeric:tabular-nums}.panel{padding:18px;margin-bottom:14px;min-width:0}.hint{font-size:13px;margin-top:5px}.scroll{overflow:auto;max-height:410px}.smallscroll{max-height:325px}table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 10px;white-space:nowrap;border-bottom:1px solid #e3e9ed}th{position:sticky;top:0;background:#eef3f4;z-index:1;font-weight:650}tbody tr:nth-child(even){background:#f8fafa}button.page{cursor:pointer}button:disabled{opacity:.45;cursor:default}.status{font-size:12px;color:var(--muted)}.pager{display:flex;align-items:center;gap:9px;margin-top:10px}.nowrap{white-space:nowrap}.plot{height:220px;width:100%;display:block}.key{font-size:13px;color:var(--teal)}.subhead{font-size:16px;margin:16px 0 8px}.tag{color:var(--teal);font-size:13px;font-weight:650}.empty{padding:12px 2px}.source{color:#633f0c;background:#fff4d8;border-radius:5px;padding:7px 12px;font-size:13px;display:inline-block;overflow-wrap:anywhere}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #db8a00;outline-offset:2px}footer{font-size:12px;line-height:1.5;margin-top:18px}
+@media(max-width:790px){aside{position:static;width:auto;padding:12px 15px}.brand{margin:0 6px 7px;font-size:17px}nav{display:flex;flex-wrap:wrap;gap:3px}nav button,nav a{padding:7px 10px;font-size:13px}main{margin:0;padding:20px 12px}.panel{padding:13px}.cards{gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:12px}.card strong{font-size:23px}.top{margin-bottom:16px}.plot{height:180px}}
+</style></head><body>
+<aside><p class="brand">Cost Analyzer</p><nav aria-label="Report sections">
+<button data-view="overview" aria-current="page">Capacity overview</button><button data-view="monthly">MLC Monthly Summary</button><button data-view="evidence">SMF evidence</button><button data-view="jobs">Job ranking</button><button data-view="quality">Data quality</button><a href="planning.html">Scenario planner ↗</a><a href="contract.html">Contract and consumption ↗</a><a href="hourly-msu.html">Hourly MSU vs R4HA ↗</a><a href="peak-jobs.html">Jobs in peak window ↗</a><a href="gp-control.html">GP capture by LPAR and workload ↗</a><a href="cap.html">Defined Capacity ↗</a>
+</nav></aside><main><header class="top"><div><h1 id="title">Capacity overview</h1><p id="period"></p></div><span id="source" class="source" hidden></span></header>
+<noscript>This report requires JavaScript for interactive tables. Full numeric results are included in capacity.json and the decoded CSV files.</noscript>
+<section id="overview">
+<div class="panel"><div class="tools"><div><h2>Hourly capacity</h2><p class="hint">Raw hourly mean LAC from SMF 70-1.</p></div><div class="group"><label>CPC<select id="cpc"></select></label><label>LPAR<select id="lpar"></select></label></div></div>
+<div id="cards" class="cards"></div><canvas class="plot" id="plot" aria-label="Hourly capacity in MSU. Exact values are available in the hourly observations table." role="img"></canvas><p class="hint" id="plotnote"></p></div>
+<div class="panel"><h2>Period peaks</h2><p class="hint">CPC and configured product peaks across complete CPC-hours. Brackets count observed hours at each value. Times are hour-start labels in the site clock.</p><p class="hint" id="peakScope" hidden>Modeled EXCLUDE89 applies to product peaks, not CPC totals. Coverage distinguishes missing evidence from fully excluded hours.</p><div id="peaks"></div><section id="peakdistribution" hidden><h3 id="distributiontitle"></h3><div id="contributors"></div></section><p class="hint"><a href="planning.html">Model product peaks in Workload planning</a></p></div>
+
+
+<div class="panel" id="productpanel" hidden><div class="tools"><h2>Hourly product MSU</h2><label>View<select id="gridproduct"></select></label><button id="exportproducts" type="button">Export CSV</button></div><p class="hint">Choose a product for its hourly LPAR contributions. A blank contribution indicates an inactive LPAR or unresolved hour. The product total is blank for unresolved hours.</p><p class="hint" id="productScope" hidden>When EXCLUDE89 applies, the total and LPAR columns show eligible values. Select a product to see its raw total and withheld LPARs. An excluded hour is not zero.</p><div id="productgrid"></div></div>
+<div class="panel" id="grouppanel" hidden><div class="tools"><div><h2>Coincident CPC group peaks</h2><p class="hint">Configured groups across CPCs. Each total uses one product at the same hour across the selected machines.</p></div><label>Group<select id="group"></select></label></div><div id="groupcards" class="cards"></div><p class="hint" id="groupmeta"></p><div id="grouptable"></div></div>
+<div class="panel"><h2>Hourly observations</h2><p class="hint">Select an hour to inspect the recorded LPAR means.</p><label>Hour<select id="hour"></select></label><div id="detail"></div>
+<section id="activityEvidence">
+<div class="tools"><h3 class="subhead">Product activity and peak eligibility</h3>
+<label>Product<select id="activityProduct"></select></label>
+<button type="button" id="activityExport">Export selected hour CSV</button></div>
+<p id="activityRule" class="hint"></p><p id="activityOutcome"></p><div id="activityRows"></div>
+<p class="hint">Each row shows the LPAR’s raw mean LAC. A candidate requires capacity and known activity across the CPC.
+EXCLUDE89 changes peak eligibility only. A matching registration can establish activity with partial coverage.
+NO89 membership and absence of registration require full mapped recording and a confirmed complete extract.
+Check product-audit.csv by CPC, LPAR, site hour and product. Recording references use registrations.csv by SID, system and usage hour.</p>
+</section><h3 class="subhead">Selected series</h3><div id="series"></div></div>
+</section>
+<section id="monthly" hidden>
+<div class="panel">
+<div class="tools"><label>Usage month<select id="usageMonth"></select></label><fieldset id="monthCpcs"><legend>Included CPCs</legend></fieldset><label>Reporting format<select id="monthLocale"><option value="">Default (legacy)</option><option value="en-US">English (United States)</option><option value="fr-FR">Français (France)</option></select></label></div>
+<h2 id="monthTitle"></h2><p id="monthPeriod" class="tag"></p><p id="monthScope"></p>
+<p id="monthCompositeNote" class="hint" hidden>The site's fixed base applies once per active CPC/product usage month, including measured zero usage. Known inactivity costs zero. The progressive bands apply only to usage within each tier. The one-MSU increment holds activity fixed, and unsupported charge components stay blank.</p>
+<p id="monthFormatNote" class="hint" hidden></p>
+<p class="hint">Brackets count peak occurrences. Peak values rank only observed candidates, and coverage counts them against the full usage period.<span id="monthExclusionNote" hidden> Product peaks use modeled EXCLUDE89. Fully excluded hours are counted separately, not ranked as zero or treated as missing evidence. CPC totals remain raw.</span></p>
+<div class="tools monthActions"><button id="monthCsv" type="button">Export summary CSV</button><button id="monthPdf" type="button">Print / Save PDF</button></div>
+<p id="monthGrossNote" class="hint" hidden>The peak table, chart and any scenario prices use values before imported reductions. Adjusted peaks below are MSU comparisons only.</p>
+
+<div id="monthReport" class="scroll"></div>
+</div>
+<div class="panel" id="monthPricing" hidden>
+<h2>Monthly charge breakdown</h2>
+<label class="monthActions">CPC and product for pricing<select id="monthPricingScope"></select></label>
+<p id="monthPricingBasis"></p>
+<div id="monthPricingTiers"></div>
+<p id="monthPricingTotal" role="status"></p>
+<details id="monthTarget">
+<summary>Find a peak within a spending ceiling</summary>
+<p class="hint">Planning only. Keep the product active and use the effective table before reductions. The target is limited to whole MSU up to the observed peak. No cap or workload change is applied.</p>
+<label>Spending ceiling (<span id="monthTargetCurrency"></span>)
+<input id="monthCeiling" type="text" autocomplete="off" placeholder="Optional, e.g. 135.50"></label>
+<p id="monthTargetResult" role="status"></p>
+</details>
+<details id="monthImpact">
+<summary>Compare products under one LPAR limit</summary>
+<p class="hint">For every product on the selected CPC, limit this LPAR’s eligible contribution in each observed hour and find the new peak. Activity stays fixed. Prices use the effective table before imported reductions. This sensitivity check does not simulate cap enforcement or change the report.</p>
+<div class="tools" id="monthImpactForm">
+<label>LPAR<select id="monthImpactLpar"></select></label>
+<label>Hourly limit (MSU)<input id="monthImpactLimit" type="text" autocomplete="off" placeholder="e.g. 10.5"></label>
+<button id="monthImpactRun" type="button">Compare products</button>
+</div>
+<p id="monthImpactStatus" role="status"></p>
+<div id="monthImpactResult"></div>
+</details>
+<details id="monthComparison" hidden>
+<summary>Compare cost tables for this peak</summary>
+<p class="hint">Both tables use the same measured peak and activity. The effective table and summary CSV stay unchanged.</p>
+<div class="tools"><label>Table A<select id="monthPriceA"></select></label><label>Table B<select id="monthPriceB"></select></label></div>
+<div id="monthComparisonResult" role="status"></div>
+<h3>Savings under one LPAR limit</h3>
+<p class="hint">Run Compare products above to price the selected product under both tables. Savings equal the observed charge minus the limited charge with activity held fixed.</p>
+<p id="monthSavingsScope" role="status"></p>
+<div id="monthSavingsResult"></div>
+</details>
+</div>
+<div class="panel" id="monthAdjustmentPanel" hidden>
+<h2>Gross and adjusted monthly peaks</h2>
+<p id="monthAdjustmentBasis" class="hint"></p>
+<p class="hint">Both peaks are observed values. The same-hour reduction asks how much was subtracted at each adjusted peak hour, not how far the two maxima moved. An unknown component withholds only the affected candidate. None eligible means no component is required. Missing or excluded values are not zero.</p>
+<p class="hint" id="monthAdjustmentMvmNote" hidden>Version rows show standalone scoped product comparisons. They do not adjust the gross MVM family peak, and no adjusted family charge is modeled.</p>
+<div id="monthAdjustmentTable" class="scroll"></div>
+</div>
+<div class="panel" id="monthChartPanel" hidden>
+<label class="monthActions">First peak distribution<select id="monthChartScope"></select></label>
+<h3 id="monthChartTitle"></h3><canvas id="monthChart" width="960" height="180" style="max-width:100%;height:auto" role="img" aria-labelledby="monthChartTitle"></canvas>
+<div class="tools monthActions"><button id="monthPng" type="button">Save PNG</button><button id="monthJpeg" type="button">Save JPEG</button></div>
+</div>
+<div class="panel" id="monthCpcSeriesPanel" hidden>
+<h2>Hourly CPC and selected products</h2>
+<p class="hint">The raw CPC total counts each LPAR once at each hour. Product scopes can overlap, so product lines are not stacked or added to form that total. All values are before imported reductions.</p>
+<div class="tools monthActions"><label>Chart CPC<select id="monthCpcSeriesScope"></select></label><fieldset class="monthSeriesChoices" id="monthCpcSeriesProducts"><legend>Show product series</legend></fieldset><label>Inspect site hour<select id="monthCpcSeriesHour"></select></label></div>
+<p class="hint" id="monthCpcSeriesRange"></p>
+<ul class="monthSeriesLegend" id="monthCpcSeriesLegend" aria-label="Visible CPC and product series"></ul>
+<svg class="monthSeriesPlot" id="monthCpcSeriesChart" viewBox="0 0 960 240" role="img" aria-label="Raw CPC and selected product hourly R4HA in MSU. Click to inspect an hour, or use the Inspect site hour menu for exact values."></svg>
+<div class="tools monthActions"><button id="monthCpcSeriesCsv" type="button" aria-label="Export visible CPC and product series CSV">Export visible series CSV</button><button id="monthCpcSeriesPng" type="button" aria-label="Save CPC and product chart PNG">Save chart PNG</button><span id="monthCpcSeriesExportNotice" role="status"></span></div>
+<section aria-label="Selected CPC hour detail">
+<h3 id="monthCpcSeriesDetailTitle"></h3>
+<dl class="monthSeriesTotals" id="monthCpcSeriesTotals"></dl>
+<div id="monthCpcSeriesDetail"></div>
+</section>
+</div>
+<div class="panel" id="monthSeriesPanel" hidden>
+<h2>Hourly product and LPAR series</h2>
+<p class="hint">Both totals and LPAR contributions use measured hourly raw R4HA before imported reductions. LPAR lines show active, eligible contributions. Hiding a line does not change either total or the hour detail.</p>
+<div class="tools monthActions"><label>CPC and product<select id="monthSeriesScope"></select></label><fieldset class="monthSeriesChoices" id="monthSeriesLpars"><legend>Show LPAR series</legend></fieldset><label>Inspect site hour<select id="monthSeriesHour"></select></label></div>
+<p class="hint" id="monthSeriesRange"></p>
+<ul class="monthSeriesLegend" id="monthSeriesLegend" aria-label="Visible series"></ul>
+<svg class="monthSeriesPlot" id="monthSeriesChart" viewBox="0 0 960 240" role="img" aria-label="Shared hourly R4HA chart in MSU. Click to inspect an hour, or use the Inspect site hour menu for exact values."></svg>
+<div class="tools monthActions"><button id="monthSeriesCsv" type="button" aria-label="Export visible product and LPAR series CSV">Export visible series CSV</button><button id="monthSeriesPng" type="button" aria-label="Save product and LPAR chart PNG">Save chart PNG</button><span id="monthSeriesExportNotice" role="status"></span></div>
+<section aria-label="Selected hour detail">
+<h3 id="monthSeriesDetailTitle"></h3>
+<p id="monthSeriesCoverage" class="hint"></p>
+<dl class="monthSeriesTotals" id="monthSeriesTotals"></dl>
+<div id="monthSeriesDetail"></div>
+</section>
+</div>
+
+
+
+</section>
+<style>
+#monthCpcs label{display:inline-flex;align-items:center;margin:.3em .7em}
+.monthSeriesChoices label{display:inline-flex;align-items:center;margin:.3em .7em}
+.monthSeriesLegend{display:flex;gap:1em;flex-wrap:wrap;list-style:none;padding:0;font-size:.9em}
+.monthSeriesLegend li{display:flex;align-items:center;gap:.4em}
+.monthSeriesPlot{display:block;width:100%;background:#fff;border-radius:6px;cursor:crosshair}
+.monthSeriesTotals{display:grid;grid-template-columns:max-content auto;gap:.2em 1em}
+.monthSeriesTotals dd{margin:0;font-weight:600}
+@media print{
+ body.printMonthly aside, body.printMonthly main>header, body.printMonthly footer,
+ body.printMonthly #monthly .tools, body.printMonthly .monthActions,
+ body.printMonthly #monthlyContributors{display:none}
+ body.printMonthly main{margin:0;padding:0;max-width:none}
+ body.printMonthly #monthly{page:monthly-workbench}
+ body.printMonthly #monthly .scroll{overflow:visible;max-height:none}
+ body.printMonthly #monthly table{table-layout:fixed;font-size:8pt}
+ body.printMonthly #monthly :is(th,td){position:static;white-space:normal;overflow-wrap:anywhere;padding:.3em}
+ body.printMonthly #monthReport .printMonthMoney{width:11%}
+ body.printMonthly #monthReport .printMonthTime{width:12%}
+ body.printMonthly #monthReport .monthlyComposite .printMonthMoney{width:8%}
+ body.printMonthly #monthReport .monthlyComposite .printMonthTime{width:10%}
+ body.printMonthly #monthly .panel{border:none;padding:0}
+}
+@page monthly-workbench{size:landscape;margin:10mm}
+</style>
+
+<section id="evidence" hidden><div class="panel"><div class="tools"><div><h2>Decoded records</h2><p class="hint">Evidence from all input streams. Records use their original system identities.</p></div><label>Record family<select id="family"></select></label></div><p class="tag" id="record"></p><p id="evnote" class="hint"></p><label>Filter preview by any field<input id="search" type="search" placeholder="Job, WLM class, product or system"></label><p id="evcount" class="hint"></p><div id="evtable"></div></div></section>
+<section id="jobs" hidden><div class="panel"><h2>Rank job intervals</h2><p class="hint">Recorded SMF 30 interval values, ranked separately by CPU or SRB seconds. Time filters use the interval start on the source system clock. Each row represents one decoded step interval.</p><div class="group"><label>Metric<select id="jobmetric"><option value="step_cpu_seconds">Step CPU · CPT</option><option value="step_srb_seconds">Step SRB · CPS</option></select></label><label>System ID<select id="jobsid"></select></label><label>From (inclusive)<input type="datetime-local" step="1" id="jobfrom"></label><label>Until (exclusive)<input type="datetime-local" step="1" id="jobuntil"></label></div><p class="hint" id="jobscope"></p><div id="jobtable"></div></div></section>
+<section id="quality" hidden><div class="panel"><h2>Capture coverage</h2><div id="qualitycards" class="cards" style="margin-top:12px"></div><p class="hint">Missing expected capacity samples are grouped by LPAR-hour across all CPCs.</p><div id="gaps"></div><h3 class="subhead">Unresolved product scope</h3><p class="hint">These CPC and product hours have complete capacity samples and unresolved product activity on at least one LPAR.</p><div id="unknown"></div></div><div class="panel" id="exclusionPanel" hidden><h2>Modeled EXCLUDE89</h2><p class="hint">These rules affect product peak candidates only. Raw capacity, decoded records and the activity audit remain unchanged.</p><div id="exclusionRules"></div><h3 class="subhead">Hourly decisions</h3><div id="exclusionAudit"></div></div><div class="panel"><h2>Calculation scope</h2><p id="basis"></p><p id="pricebasis"></p></div></section>
+<footer>Local report · site-clock hour starts · exact reported MSU values are preserved in the tables.</footer>
+</main><template id="job-window-0"><a href="jobs-peak-1.html">Job/STC details</a></template><template id="job-window-1"><a href="product-jobs-1.html">Job/STC details</a></template><template id="job-window-2"><a href="product-jobs-2.html">Job/STC details</a></template><script id="report" type="application/json">{"hours":[{"cpc":"3931-02-0000000000000001","hour":"2025-01-10T08:00:00","lpar_means":{"DEMOA1":"6.25"},"product_means":{"DEMO-REGISTERED":"0","DEMO-DECLARED":"6.25"},"complete":true,"active_product_lpars":{"DEMO-REGISTERED":[],"DEMO-DECLARED":["DEMOA1"]}},{"cpc":"3931-02-0000000000000001","hour":"2025-01-10T09:00:00","lpar_means":{"DEMOA1":"16.25"},"product_means":{"DEMO-REGISTERED":"0","DEMO-DECLARED":"16.25"},"complete":true,"active_product_lpars":{"DEMO-REGISTERED":[],"DEMO-DECLARED":["DEMOA1"]}},{"cpc":"3931-02-0000000000000001","hour":"2025-01-10T10:00:00","lpar_means":{"DEMOA1":"38.75"},"product_means":{"DEMO-REGISTERED":"38.75","DEMO-DECLARED":"38.75"},"complete":true,"active_product_lpars":{"DEMO-REGISTERED":["DEMOA1"],"DEMO-DECLARED":["DEMOA1"]}},{"cpc":"3931-02-0000000000000001","hour":"2025-01-10T11:00:00","lpar_means":{"DEMOA1":"68.75"},"product_means":{"DEMO-REGISTERED":"68.75","DEMO-DECLARED":"68.75"},"complete":true,"active_product_lpars":{"DEMO-REGISTERED":["DEMOA1"],"DEMO-DECLARED":["DEMOA1"]}},{"cpc":"3931-02-0000000000000001","hour":"2025-01-10T12:00:00","lpar_means":{"DEMOA1":"75"},"product_means":{"DEMO-REGISTERED":"0","DEMO-DECLARED":"75"},"complete":true,"active_product_lpars":{"DEMO-REGISTERED":[],"DEMO-DECLARED":["DEMOA1"]}},{"cpc":"3931-02-0000000000000001","hour":"2025-01-10T13:00:00","lpar_means":{"DEMOA1":"68"},"product_means":{"DEMO-REGISTERED":"0","DEMO-DECLARED":"68"},"complete":true,"active_product_lpars":{"DEMO-REGISTERED":[],"DEMO-DECLARED":["DEMOA1"]}},{"cpc":"3931-02-0000000000000001","hour":"2025-01-10T14:00:00","lpar_means":{"DEMOA1":"47.75"},"product_means":{"DEMO-REGISTERED":"0","DEMO-DECLARED":"47.75"},"complete":true,"active_product_lpars":{"DEMO-REGISTERED":[],"DEMO-DECLARED":["DEMOA1"]}},{"cpc":"3931-02-0000000000000001","hour":"2025-01-10T15:00:00","lpar_means":{"DEMOA1":"20.5"},"product_means":{"DEMO-REGISTERED":"0","DEMO-DECLARED":"20.5"},"complete":true,"active_product_lpars":{"DEMO-REGISTERED":[],"DEMO-DECLARED":["DEMOA1"]}}],"peaks":[{"cpc":"3931-02-0000000000000001","product":null,"peak_msu":"75","hours":["2025-01-10T12:00:00"],"coverage_complete":true,"second_distinct_peak_msu":"68.75","second_distinct_hours":["2025-01-10T11:00:00"],"job_window_template":"job-window-0"},{"cpc":"3931-02-0000000000000001","product":"DEMO-REGISTERED","peak_msu":"68.75","hours":["2025-01-10T11:00:00"],"coverage_complete":true,"second_distinct_peak_msu":"38.75","second_distinct_hours":["2025-01-10T10:00:00"],"currency":"DEMO","charge":"68.75","job_window_template":"job-window-1"},{"cpc":"3931-02-0000000000000001","product":"DEMO-DECLARED","peak_msu":"75","hours":["2025-01-10T12:00:00"],"coverage_complete":true,"second_distinct_peak_msu":"68.75","second_distinct_hours":["2025-01-10T11:00:00"],"job_window_template":"job-window-2"}],"missing":[],"unknown":[],"duplicates":0,"basis":"Raw hourly mean LAC, fixed roster and intervals. Scenario prices on observed period peaks only. No IBM billing adjustments.","prices":true,"records":200,"source":"Synthetic demo","evidence":{"workloads":{"title":"WLM classes","record":"SMF 72-3","columns":["interval_start_local","sid","system","workload","class_type","class_name","period","tcb_su","srb_su","ziip_su"],"note":"Service and report classes can overlap. The counters retain their recorded service units.","total":96,"rows":[["2025-01-10T08:00:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T08:00:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T08:00:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T08:15:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T08:15:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T08:15:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T08:30:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T08:30:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T08:30:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T08:45:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T08:45:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T08:45:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T09:00:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T09:00:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T09:00:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T09:15:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T09:15:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T09:15:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T09:30:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T09:30:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T09:30:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T09:45:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T09:45:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T09:45:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T10:00:00","DM01","SYS1","BATCH","service","BATCH","1","2002000.0","0.0","1000.0"],["2025-01-10T10:00:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T10:00:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T10:15:00","DM01","SYS1","BATCH","service","BATCH","1","2002000.0","0.0","1000.0"],["2025-01-10T10:15:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T10:15:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T10:30:00","DM01","SYS1","BATCH","service","BATCH","1","2002000.0","0.0","1000.0"],["2025-01-10T10:30:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T10:30:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T10:45:00","DM01","SYS1","BATCH","service","BATCH","1","2002000.0","0.0","1000.0"],["2025-01-10T10:45:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T10:45:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T11:00:00","DM01","SYS1","BATCH","service","BATCH","1","2002000.0","0.0","1000.0"],["2025-01-10T11:00:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T11:00:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T11:15:00","DM01","SYS1","BATCH","service","BATCH","1","2002000.0","0.0","1000.0"],["2025-01-10T11:15:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T11:15:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T11:30:00","DM01","SYS1","BATCH","service","BATCH","1","2002000.0","0.0","1000.0"],["2025-01-10T11:30:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T11:30:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T11:45:00","DM01","SYS1","BATCH","service","BATCH","1","2002000.0","0.0","1000.0"],["2025-01-10T11:45:00","DM01","SYS1","ONLINE","service","ONLINE","1","1002000.0","0.0","1000.0"],["2025-01-10T11:45:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T12:00:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T12:00:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T12:00:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T12:15:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T12:15:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T12:15:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T12:30:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T12:30:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T12:30:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T12:45:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T12:45:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T12:45:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T13:00:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T13:00:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T13:00:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T13:15:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T13:15:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T13:15:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T13:30:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T13:30:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T13:30:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T13:45:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T13:45:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T13:45:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T14:00:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T14:00:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T14:00:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T14:15:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T14:15:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T14:15:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T14:30:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T14:30:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T14:30:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T14:45:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T14:45:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T14:45:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T15:00:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T15:00:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T15:00:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T15:15:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T15:15:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T15:15:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T15:30:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T15:30:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T15:30:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"],["2025-01-10T15:45:00","DM01","SYS1","BATCH","service","BATCH","1","2000.0","0.0","1000.0"],["2025-01-10T15:45:00","DM01","SYS1","ONLINE","service","ONLINE","1","252000.0","0.0","1000.0"],["2025-01-10T15:45:00","DM01","SYS1","OVERLAP","report","OVERLAP","1","2002000.0","0.0","1000.0"]]},"jobs":{"title":"Jobs and started tasks","record":"SMF 30-2/3","columns":["interval_start_local","sid","job","jes_id","step","step_cpu_seconds","step_srb_seconds"],"note":"CPU and SRB values are interval seconds. Matching jobs to CPC peaks requires a time-valid system map.","total":64,"rows":[["2025-01-10T08:00:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T08:00:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T08:15:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T08:15:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T08:30:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T08:30:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T08:45:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T08:45:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T09:00:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T09:00:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T09:15:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T09:15:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T09:30:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T09:30:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T09:45:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T09:45:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T10:00:00","DM01","BATCH001","JOB00001","STEP01","200.00","0.00"],["2025-01-10T10:00:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T10:15:00","DM01","BATCH001","JOB00001","STEP01","200.00","0.00"],["2025-01-10T10:15:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T10:30:00","DM01","BATCH001","JOB00001","STEP01","200.00","0.00"],["2025-01-10T10:30:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T10:45:00","DM01","BATCH001","JOB00001","STEP01","200.00","0.00"],["2025-01-10T10:45:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T11:00:00","DM01","BATCH001","JOB00001","STEP01","200.00","0.00"],["2025-01-10T11:00:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T11:15:00","DM01","BATCH001","JOB00001","STEP01","200.00","0.00"],["2025-01-10T11:15:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T11:30:00","DM01","BATCH001","JOB00001","STEP01","200.00","0.00"],["2025-01-10T11:30:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T11:45:00","DM01","BATCH001","JOB00001","STEP01","200.00","0.00"],["2025-01-10T11:45:00","DM01","ONLINE01","JOB00002","STEP01","100.00","0.00"],["2025-01-10T12:00:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T12:00:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T12:15:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T12:15:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T12:30:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T12:30:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T12:45:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T12:45:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T13:00:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T13:00:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T13:15:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T13:15:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T13:30:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T13:30:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T13:45:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T13:45:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T14:00:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T14:00:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T14:15:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T14:15:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T14:30:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T14:30:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T14:45:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T14:45:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T15:00:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T15:00:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T15:15:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T15:15:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T15:30:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T15:30:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"],["2025-01-10T15:45:00","DM01","BATCH001","JOB00001","STEP01","0.00","0.00"],["2025-01-10T15:45:00","DM01","ONLINE01","JOB00002","STEP01","25.00","0.00"]]},"registrations":{"title":"Product registrations","record":"SMF 89-1","columns":["usage_start_local","usage_end_local","sid","system","evidence","owner","name","product_id","tcb_seconds","srb_seconds"],"note":"Registrations describe product evidence for the recorded bucket. Product peak scope comes from supplied activity or configured product-registration and declaration rules.","total":8,"rows":[["2025-01-10T08:00:00","2025-01-10T09:00:00","DM01","SYS1","no_registration","","","","",""],["2025-01-10T09:00:00","2025-01-10T10:00:00","DM01","SYS1","no_registration","","","","",""],["2025-01-10T10:00:00","2025-01-10T11:00:00","DM01","SYS1","registered","DEMO","DEMOAPP","DM000001","0.0","0.0"],["2025-01-10T11:00:00","2025-01-10T12:00:00","DM01","SYS1","registered","DEMO","DEMOAPP","DM000001","0.0","0.0"],["2025-01-10T12:00:00","2025-01-10T13:00:00","DM01","SYS1","no_registration","","","","",""],["2025-01-10T13:00:00","2025-01-10T14:00:00","DM01","SYS1","no_registration","","","","",""],["2025-01-10T14:00:00","2025-01-10T15:00:00","DM01","SYS1","no_registration","","","","",""],["2025-01-10T15:00:00","2025-01-10T16:00:00","DM01","SYS1","no_registration","","","","",""]]},"activity":{"title":"Product activity decisions","record":"Product-scope audit","columns":["cpc","lpar","hour","product","active","reason"],"note":"Hourly model decisions and the recorded reason for each decision.","total":16,"rows":[["3931-02-0000000000000001","DEMOA1","2025-01-10T08:00:00","DEMO-REGISTERED","0","complete_extract_no_matching_registration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T08:00:00","DEMO-DECLARED","1","no89_declaration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T09:00:00","DEMO-REGISTERED","0","complete_extract_no_matching_registration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T09:00:00","DEMO-DECLARED","1","no89_declaration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T10:00:00","DEMO-REGISTERED","1","matching_registration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T10:00:00","DEMO-DECLARED","1","no89_declaration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T11:00:00","DEMO-REGISTERED","1","matching_registration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T11:00:00","DEMO-DECLARED","1","no89_declaration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T12:00:00","DEMO-REGISTERED","0","complete_extract_no_matching_registration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T12:00:00","DEMO-DECLARED","1","no89_declaration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T13:00:00","DEMO-REGISTERED","0","complete_extract_no_matching_registration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T13:00:00","DEMO-DECLARED","1","no89_declaration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T14:00:00","DEMO-REGISTERED","0","complete_extract_no_matching_registration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T14:00:00","DEMO-DECLARED","1","no89_declaration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T15:00:00","DEMO-REGISTERED","0","complete_extract_no_matching_registration"],["3931-02-0000000000000001","DEMOA1","2025-01-10T15:00:00","DEMO-DECLARED","1","no89_declaration"]]}},"activity_trace":{"products":["DEMO-REGISTERED","DEMO-DECLARED"],"complete":true,"members":[{"cpc":"3931-02-0000000000000001","lpar":"DEMOA1","system":["DM01","SYS1"],"hours":[[1,0,1],[1,0,1],[1,[2,4],1],[1,[2,5],1],[1,0,1],[1,0,1],[1,0,1],[1,0,1]]}],"decisions":[[0,"complete_extract_no_matching_registration"],[1,"no89_declaration"],[1,"matching_registration","DM000001","00"]],"rules":[{"owner":"DEMO","ids":["DM000001"],"flags":["00"]},{"line":null,"members":"ALL"}]},"groups":[],"monthly":[{"usage":"2025-01","billing":null,"rows":[{"cpc":"3931-02-0000000000000001","product":null,"levels":[["75",["2025-01-10T12:00:00"]],["68.75",["2025-01-10T11:00:00"]]],"observed":8,"expected":744,"missing_capacity":0,"outside_model":736,"unknown_activity":0},{"cpc":"3931-02-0000000000000001","product":"DEMO-REGISTERED","levels":[["68.75",["2025-01-10T11:00:00"]],["38.75",["2025-01-10T10:00:00"]]],"observed":8,"expected":744,"missing_capacity":0,"outside_model":736,"unknown_activity":0},{"cpc":"3931-02-0000000000000001","product":"DEMO-DECLARED","levels":[["75",["2025-01-10T12:00:00"]],["68.75",["2025-01-10T11:00:00"]]],"observed":8,"expected":744,"missing_capacity":0,"outside_model":736,"unknown_activity":0}],"usage_period":"calendar","period_start":"2025-01-01T00:00:00","period_end_exclusive":"2025-02-01T00:00:00","expected_hours":744,"currency":"DEMO","cost_table":"Model tariffs"}]}</script><script>
+'use strict';
+const d=JSON.parse(document.getElementById('report').textContent), $=id=>document.getElementById(id);
+const stamp=value=>String(value).replace('T',' '), fmt=value=>value==null?'—':String(value), cpcs=[...new Set(d.hours.map(x=>x.cpc).concat(d.peaks.map(x=>x.cpc)))];
+const sections={overview:'Capacity overview',monthly:'MLC Monthly Summary',evidence:'SMF evidence',jobs:'Job ranking',quality:'Data quality'};
+function element(tag,value){const e=document.createElement(tag);if(value!=null)e.textContent=String(value);return e}
+function options(id,items){const select=$(id);select.replaceChildren(...items.map(([value,label])=>new Option(label,value)))}
+function cards(id,items){$(id).replaceChildren(...items.map(([name,value])=>{const e=element('div');e.className='card';e.append(element('span',name),element('strong',fmt(value)));return e}))}
+function table(id,headers,rows,empty){
+ const root=$(id);let page=0;const size=35;
+ function draw(){root.replaceChildren();if(!rows.length){const p=element('p',empty);p.className='empty';root.append(p);return}
+ const scroll=element('div');scroll.className='scroll';const t=element('table'),head=t.createTHead().insertRow();headers.forEach(s=>{const cell=element('th',s);cell.scope='col';head.append(cell)});const body=t.createTBody();
+ rows.slice(page*size,(page+1)*size).forEach(r=>{let row=body.insertRow();r.forEach(v=>{const cell=row.insertCell();if(v instanceof HTMLTemplateElement)cell.append(v.content.cloneNode(true));else if(v instanceof HTMLElement)cell.append(v);else cell.textContent=fmt(v)})});scroll.append(t);root.append(scroll);
+ if(rows.length>size){let pager=element('div');pager.className='pager';const back=element('button','Previous'),next=element('button','Next');[back,next].forEach(b=>b.className='page');back.disabled=page===0;next.disabled=(page+1)*size>=rows.length;back.onclick=()=>{page--;draw()};next.onclick=()=>{page++;draw()};pager.append(back,element('span',(page*size+1)+'–'+Math.min((page+1)*size,rows.length)+' of '+rows.length),next);root.append(pager)}}
+ draw()
+}
+function navigate(view){view=view.split('?')[0];if(!Object.hasOwn(sections,view))view='overview';for(const key of Object.keys(sections))$(key).hidden=key!==view;
+ document.querySelectorAll('nav button').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ $('title').textContent=sections[view];$('period').hidden=view==='monthly';if(view==='monthly' && monthlyReports.length)restoreMonth();if(view==='overview')paint()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{location.hash=b.dataset.view==='monthly'?monthlyLocation:b.dataset.view});window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)));
+const clocks=[...new Set(d.hours.map(x=>x.hour))].sort();
+$('period').textContent=clocks.length?stamp(clocks[0])+' to '+stamp(clocks[clocks.length-1])+' · selected hour starts':'No capacity hours';
+if(d.source){$('source').hidden=false;$('source').textContent=d.source}else $('source').remove();
+options('cpc',cpcs.map(c=>[c,c]));let selected=[],points=[];
+const hasExclusions=Boolean(d.exclude89?.length);
+const decisionFor=(point,product)=>point?.product_exclusions && Object.hasOwn(point.product_exclusions,product) ? point.product_exclusions[product] : null;
+function eligibleMembers(point,product){
+ const decision=decisionFor(point,product);
+ const scope=point?.active_product_lpars ?? {};
+ return decision ? decision.eligible_lpars : (Object.hasOwn(scope,product) ? scope[product] : null);
+}
+const decisions={excluded:'Excluded',partial:'Partially excluded',no_active_match:'No active LPAR matched',unknown_activity:'Unknown activity',missing_capacity:'Missing capacity'};
+$('peakScope').hidden=$('productScope').hidden=$('exclusionPanel').hidden=!hasExclusions;
+if(hasExclusions){
+ const lines=d.exclusion_source_lines;
+ table('exclusionRules',['Rule',...(lines?['Command lines']:[]),'CPC','LPARs','Products','Start (inclusive)','Resume (exclusive)','Active'],
+    d.exclude89.map(r=>[r.rule,...(lines?[lines[r.rule]]:[]),r.cpc,[r.lpars].flat().join(', '),[r.products].flat().join(', '),stamp(r.start),stamp(r.resume),r.active?'Yes':'No']),
+    'No exclusion rules configured.');
+ table('exclusionAudit',['CPC','Site hour start','Product','Rule matches','Decision','Raw product MSU','Withheld active LPARs','Unknown activity LPARs','Missing capacity LPARs'],
+    d.hours.flatMap(h=>Object.entries(h.product_exclusions ?? {}).map(([p,r])=>[h.cpc,stamp(h.hour),p,
+    Object.entries(r.matches).map(([n,lpars])=>n+' ('+lpars.join(', ')+')').join(', '),decisions[r.status],r.raw_product_msu,
+    r.withheld_active_lpars.join(', '),r.unknown_activity_lpars.join(', '),r.missing_capacity_lpars.join(', ')])),
+    'No active exclusion rule matched the model period.');
+}
+function peakWithCount(value,hours){return value==null ? null : value+' ['+hours.length+']'}
+function peakHours(peak,hours){
+ if(peak.product==null || !hours.length)return hours.map(stamp).join(', ')||'—';
+ const links=element('span');
+ for(const hour of hours){
+   const button=element('button',stamp(hour));button.type='button';
+   button.onclick=()=>{
+     const point=selected.find(h=>h.hour===hour);
+     const members=eligibleMembers(point,peak.product);
+     const total=point?.product_means?.[peak.product];
+     $('distributiontitle').textContent=peak.cpc+' · '+peak.product+' · '+stamp(hour);
+     const rows=Array.isArray(members) ? members.map(lpar=>{
+       const msu=point.lpar_means[lpar];
+       const share=Number(total)>0 ? (Number(msu)*100/Number(total)).toFixed(2)+'%' : null;
+       return [lpar,msu,share];
+     }) : [];
+     table('contributors',[hasExclusions?'Eligible LPAR':'Active LPAR','Raw MSU','Share of product MSU'],rows,
+       Array.isArray(members)?'No active LPARs at this hour.':'Contributor detail unavailable for this hour.');
+     $('peakdistribution').hidden=false;
+   };
+   links.append(button,' ');
+ }
+ return links;
+}
+function showHourlyProducts(cpc,products){
+ const panel=$('productpanel');
+ panel.hidden=products.length===0;
+ if(panel.hidden)return;
+ const selector=$('gridproduct');
+ options('gridproduct',[['','All products on CPC'],...products.map(p=>[p,p])]);
+ function drawGrid(){
+   const product=selector.value;
+   const lpars=Array.from($('lpar').options,option=>option.value).filter(Boolean);
+   const headers=product
+     ? ['CPC','Site hour start','Product',...(hasExclusions?['Eligible MSU','Raw product MSU','Peak scope','Withheld active LPARs']:['Total MSU']),...lpars]
+     : ['CPC','Site hour start',...products.flatMap(p=>hasExclusions?[p+' · eligible MSU',p+' · peak scope']:[p])];
+   const rows=selected.map(h=>{
+     const totals=h.product_means ?? {};
+     const total=name=>Object.hasOwn(totals,name) ? totals[name] : null;
+     const context=[cpc,stamp(h.hour)];
+     const status=p=>decisions[decisionFor(h,p)?.status] ?? (total(p)!=null?'Unchanged':(h.complete?'Unknown activity':'Missing capacity'));
+     if(!product)return [...context,...products.flatMap(p=>hasExclusions?[total(p),status(p)]:[total(p)])];
+     const active=eligibleMembers(h,product) ?? [];
+     const rule=decisionFor(h,product);
+     const scope=hasExclusions?[rule ? rule.raw_product_msu : total(product),status(product),rule?.withheld_active_lpars.join(', ')]:[];
+     return [...context,product,total(product),...scope,...lpars.map(l=>total(product)!=null && active.includes(l) ? h.lpar_means[l] : null)];
+   });
+   table('productgrid',headers,rows,'No product hours.');
+   $('exportproducts').onclick=()=>downloadCsv(headers,rows,'hourly-product-msu.csv');
+ }
+ selector.onchange=drawGrid;
+ drawGrid();
+}
+function downloadCsv(headers,rows,filename){
+   function csvCell(value){
+     let text=String(value ?? '');
+     if(/^\s*[=+@-]|^[\t\r\n]/.test(text))text="'"+text;
+     return '"'+text.replaceAll('"','""')+'"';
+   }
+   const csv=[headers,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
+   downloadCsvText(csv,filename);
+}
+function downloadCsvText(csv,filename){
+   const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+   const link=element('a');link.href=url;link.download=filename;
+   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function selectCpc(){const c=$('cpc').value;selected=d.hours.filter(h=>h.cpc===c).sort((a,b)=>a.hour.localeCompare(b.hour));
+ const members=new Set(selected.flatMap(h=>Object.keys(h.lpar_means)));for(const gap of d.missing)if(gap.cpc===c)members.add(gap.lpar);
+ options('lpar',[['','All LPARs'],...[...members].sort().map(l=>[l,l])]);options('hour',selected.map((h,i)=>[i,stamp(h.hour)]));
+ const peaks=d.peaks.filter(p=>p.cpc===c),peak=peaks.find(p=>p.product==null);
+ if(peak?.hours?.length){const i=selected.findIndex(h=>h.hour===peak.hours[0]);if(i>=0)$('hour').value=String(i)}
+ $('peakdistribution').hidden=true;
+ showHourlyProducts(c,peaks.filter(p=>p.product!=null).map(p=>p.product));
+ const fields=['Scope','Peak MSU','Peak hour(s)','Second distinct MSU','Second hour(s)','Coverage'];if(hasExclusions)fields.push('Excluded hours');if(d.prices)fields.push('Illustrative charge');
+ const hasWindows=peaks.some(p=>p.job_window_template);if(hasWindows)fields.push('Job/STC window');
+ table('peaks',fields,peaks.map(p=>{const cells=[p.product??'All LPARs',peakWithCount(p.peak_msu,p.hours),peakHours(p,p.hours),peakWithCount(p.second_distinct_peak_msu,p.second_distinct_hours),peakHours(p,p.second_distinct_hours),p.coverage_complete?'Complete':'Incomplete'];if(hasExclusions)cells.push(p.product==null?null:(p.excluded_hours?.length ?? 0));if(d.prices)cells.push(p.mvm_price_withheld?'Withheld (modeled MVM)':p.charge==null?'—':p.charge+' '+p.currency);if(hasWindows)cells.push(p.job_window_template?$(p.job_window_template):null);return cells}),'No peaks available.');
+ series();detail()}
+function series(){const l=$('lpar').value;
+ points=selected.map(h=>[h.hour,l?(Object.hasOwn(h.lpar_means,l)?h.lpar_means[l]:null):(h.complete?sumValues(Object.values(h.lpar_means)):null)]);
+ const valid=points.filter(p=>p[1]!=null);let peak=null;for(const [,v] of valid)if(peak===null||Number(v)>Number(peak))peak=v;
+ cards('cards',[['Observed peak · MSU',peak],['Hours with a value',valid.length+' / '+selected.length],['Series',l||'CPC total']]);table('series',['Hour start','Mean LAC · MSU'],points.map(p=>[stamp(p[0]),p[1]]),'No capacity observations.');
+ $('plotnote').textContent='Gaps mark hours without a complete value for the selected series.';paint()}
+function sumValues(values){if(!values.length)return null;
+ // Decimal-string addition keeps the displayed CPC sum identical to the source means.
+ const parts=values.map(v=>String(v).toLowerCase().split('e')).map(([m,e])=>{let [a,b='']=m.split('.');return [BigInt(a+b),b.length-Number(e||0)]});
+ const scale=Math.max(0,...parts.map(p=>p[1]));const sum=parts.reduce((s,[n,k])=>s+n*10n**BigInt(scale-k),0n);
+ if(!scale)return String(sum);const digits=String(sum).padStart(scale+1,'0');return digits.slice(0,-scale)+'.'+digits.slice(-scale)}
+// Each member timeline uses the same contiguous site-hour order as the CPC selector.
+const activityTrace=d.activity_trace;
+options('activityProduct',activityTrace.products.map((name,i)=>[i,name]));
+$('activityProduct').onchange=detail;
+
+function showActivity(hour,index){
+ const {products,rules,members,complete}=activityTrace;
+ const i=Number($('activityProduct').value), product=products[i], rule=rules[i];
+ const exclusion=decisionFor(hour,product);
+ const eligible=Object.hasOwn(hour.product_means,product)?hour.product_means[product]:null;
+ const raw=exclusion?exclusion.raw_product_msu:eligible;
+ const basis=rule.members
+   ? 'NO89 '+(rule.line?'command line '+rule.line:'model declaration')+' · '+(Array.isArray(rule.members)?'selected members':rule.members)
+   : '89-1 owner '+rule.owner+' · product IDs '+rule.ids.join(', ')+' · accepted flags '+rule.flags.join(', ');
+ $('activityRule').textContent=basis+' · Extract completeness '+(complete?'confirmed':'unconfirmed');
+ const reasons={
+   matching_registration:'Matching 89-1 registration',
+   no89_declaration:'NO89 declaration',
+   complete_extract_no_matching_registration:'Complete 89-1 extract without a matching registration',
+   missing_recording_coverage:'Missing 89-1 recording coverage',
+   extract_completeness_unconfirmed:'Extract completeness unconfirmed',
+   unreviewed_registration_flags:'Unreviewed 89-1 flags',
+   no_system_mapping:'No SID/system mapping'
+ };
+ const gaps=[], unknown=[];
+ const rows=members.filter(m=>m.cpc===hour.cpc).map(({lpar,system,hours})=>{
+   const evidence=hours[index], entry=evidence[i+1];
+   const [code,line]=Array.isArray(entry)?entry:[entry];
+   const [state,reason,id,flags]=activityTrace.decisions[code];
+   const measured=Object.hasOwn(hour.lpar_means,lpar);
+   if(!measured)gaps.push(lpar);
+   if(state==null)unknown.push(lpar);
+   const matched=Object.entries(exclusion?.matches??{}).filter(([,lpars])=>lpars.includes(lpar))
+     .map(([n])=>'#'+n+(d.exclusion_source_lines?.[n]?' · lines '+d.exclusion_source_lines[n]:''));
+   const withheld=exclusion?.withheld_active_lpars.includes(lpar);
+   const status=withheld?'Withheld by EXCLUDE89':state===0?'Inactive':eligible==null?'Unresolved':'Eligible';
+   const declared=rule.members==='ALL'||(Array.isArray(rule.members)&&rule.members.some(([c,l])=>c===hour.cpc&&l===lpar));
+   const source=rule.members?(declared?'Declared member':'Outside declaration'):
+     line?'registrations.csv line '+line+' · '+id+' · flags '+flags:null;
+   return [lpar,measured?hour.lpar_means[lpar]:null,state==null?'Unknown':state?'Active':'Inactive',
+           status,status==='Eligible'?hour.lpar_means[lpar]:null,matched.join(', ')||null,reasons[reason],
+           source,system?.join(' / '),measured?'Complete':'Missing capacity',system?(evidence[0]?'Full hour':'Incomplete or missing'):'Unmapped',reason];
+ });
+ const outcome=[hour.cpc,stamp(hour.hour),product,'Raw product MSU '+fmt(raw),'Eligible MSU '+fmt(eligible)];
+ if(gaps.length)outcome.push('Missing capacity on '+gaps.join(', '));
+ if(unknown.length)outcome.push('Unknown activity on '+unknown.join(', '));
+ if(exclusion)outcome.push(decisions[exclusion.status]);
+ $('activityOutcome').textContent=outcome.join(' · ');
+ const headers=['LPAR','Raw MSU','Activity','Peak eligibility','Eligible MSU','EXCLUDE89 matches','Decision','Evidence','SID / system','70-1 capacity','89-1 recording','Audit reason'];
+ table('activityRows',headers,rows,'No modeled members.');
+ $('activityExport').onclick=()=>downloadCsv(
+   ['CPC','Site hour start','Product','Activity rule','Extract complete','Raw product MSU','Eligible product MSU','Hour outcome',...headers],
+   rows.map(row=>[hour.cpc,hour.hour,product,basis,complete,raw,eligible,outcome.slice(5).join(' · '),...row]),
+   'product-activity-evidence.csv');
+}
+
+function detail(){const h=selected[Number($('hour').value)];if(!h){table('detail',[],[],'No hour selected.');return}
+ if(d.activity_trace)showActivity(h,Number($('hour').value));
+ const missing=d.missing.filter(m=>m.cpc===h.cpc&&m.timestamps.some(t=>t.slice(0,13)===h.hour.slice(0,13))).map(m=>m.lpar);
+ table('detail',['LPAR','Mean LAC · MSU','Samples'],[...Object.entries(h.lpar_means).map(([l,v])=>[l,v,'Complete']),...missing.map(l=>[l,null,'Incomplete'])],'No LPAR evidence.')}
+function paint(){const canvas=$('plot');if(canvas.offsetWidth===0)return;const w=canvas.clientWidth,h=canvas.clientHeight,scale=window.devicePixelRatio||1;canvas.width=w*scale;canvas.height=h*scale;let ctx=canvas.getContext('2d');if(!ctx)return;ctx.scale(scale,scale);
+ const finite=points.map(p=>p[1]==null?null:Number(p[1]));const max=finite.reduce((v,p)=>p!=null&&Number.isFinite(p)?Math.max(v,p):v,0)||1;const left=54,right=w-12,top=12,bottom=h-28;const x=i=>finite.length===1?(right+left)/2:left+i*(right-left)/Math.max(1,finite.length-1);const y=v=>bottom-v/max*(bottom-top);
+ ctx.font='11px Arial';ctx.textAlign='right';for(let i=0;i<5;i++){const v=max*i/4;ctx.strokeStyle='#d9e4e7';ctx.beginPath();ctx.moveTo(left,y(v));ctx.lineTo(right,y(v));ctx.stroke();ctx.fillStyle='#49606c';ctx.fillText(Number(v.toPrecision(3)),left-6,y(v)+3)}
+ ctx.fillStyle='#49606c';ctx.textAlign='left';if(points.length)ctx.fillText(stamp(points[0][0]).slice(0,16),left,h-6);ctx.textAlign='right';if(points.length>1&&w>305)ctx.fillText(stamp(points.at(-1)[0]).slice(0,16),right,h-6);
+ ctx.strokeStyle='#00746c';ctx.lineWidth=2;ctx.beginPath();let prev=false;finite.forEach((v,i)=>{if(v==null||!Number.isFinite(v)){prev=false;return}if(prev)ctx.lineTo(x(i),y(v));else ctx.moveTo(x(i),y(v));prev=true});ctx.stroke();
+ ctx.fillStyle='#00746c';finite.forEach((v,i)=>{if(v!=null&&Number.isFinite(v)&&(finite.length<=60||(finite[i-1]==null&&finite[i+1]==null))){ctx.beginPath();ctx.arc(x(i),y(v),3,0,Math.PI*2);ctx.fill()}})}
+function evidence(){const s=d.evidence[$('family').value],q=$('search').value.trim().toLowerCase();const rows=s.rows.filter(r=>!q||r.some(v=>String(v).toLowerCase().includes(q)));
+ $('record').textContent=s.record;$('evnote').textContent=s.note;$('evcount').textContent=s.total+' decoded rows · '+s.rows.length+' in preview · '+rows.length+' matching';
+ table('evtable',s.columns.map(c=>c.replaceAll('_',' ')),rows,q?'No preview rows match the filter.':'No evidence rows for this record family.')}
+options('family',Object.entries(d.evidence).map(([k,s])=>[k,s.title]));$('family').onchange=()=>{$('search').value='';evidence()};$('search').oninput=evidence;
+function showGroup(){
+ if(!d.groups.length)return;
+ const g=d.groups[Number($('group').value)], summary=[['Observed peak · MSU',g.observed_peak_msu],['Second distinct · MSU',g.second_distinct_msu],['Missing hours',g.missing_hours.length]];
+ if(hasExclusions)summary.push(['Fully excluded group hours',g.excluded_hours?.length ?? 0]);
+ if(d.prices&&g.mvm_price_withheld)summary.push(['Illustrative group charge','Withheld (modeled MVM)']);
+ else if(d.prices&&g.charge!=null)summary.push(['Illustrative group charge',g.charge+' '+g.currency]);
+ cards('groupcards',summary);$('groupmeta').textContent=g.product+' · Peak hour(s): '+(g.observed_peak_hours.map(stamp).join(', ')||'—');
+ table('grouptable',['Hour start',hasExclusions?'Eligible group MSU':'Group MSU',...g.cpcs,...(hasExclusions?['Excluded CPCs']:[])],
+    g.hourly.map(h=>[stamp(h.hour),h.msu,...g.cpcs.map(c=>h.cpc_product_msu[c]),...(hasExclusions?[h.excluded_cpcs?.join(', ')]:[])]),'No group hours.');
+}
+if(d.groups.length){$('grouppanel').hidden=false;options('group',d.groups.map((g,i)=>[i,g.group]));$('group').onchange=showGroup;showGroup()}
+function rankedJobs(){
+ const jobs=d.evidence.jobs, ix=k=>jobs.columns.indexOf(k), metric=$('jobmetric').value, sid=$('jobsid').value, from=$('jobfrom').value, until=$('jobuntil').value;
+ const norm=t=>t.length===16?t+':00':t;
+ const within=jobs.rows.filter(row=>{const t=row[ix('interval_start_local')];return (!sid||row[ix('sid')]===sid)&&(!from||t>=norm(from))&&(!until||t<norm(until))});
+ const valid=within.filter(r=>r[ix(metric)]!==''&&Number.isFinite(Number(r[ix(metric)]))).sort((a,b)=>Number(b[ix(metric)])-Number(a[ix(metric)]));
+ const truncated=jobs.total>jobs.rows.length;
+ $('jobscope').textContent=(truncated?'Partial ranking: first '+jobs.rows.length+' of '+jobs.total+' decoded intervals.':jobs.total+' decoded intervals in this run.')+' '+valid.length+' intervals have a valid selected timer in this scope. '+(within.length-valid.length)+' omitted for missing timers. These seconds measure one accounting component.';
+ table('jobtable',['Rank','SID','Job','JES ID','Step','Interval start',metric==='step_cpu_seconds'?'CPT seconds':'CPS seconds'],valid.map((r,i)=>[i+1,...['sid','job','jes_id','step','interval_start_local',metric].map(k=>r[ix(k)]||'—')]),from&&until&&norm(from)>=norm(until)?'Select an end later than the start.':'No matching intervals with a valid timer.');
+}
+const jobData=d.evidence.jobs;const sids=[...new Set(jobData.rows.map(r=>r[jobData.columns.indexOf('sid')]).filter(Boolean))].sort();
+options('jobsid',[['','All systems'],...sids.map(sid=>[sid,sid])]);for(const key of ['jobmetric','jobsid','jobfrom','jobuntil'])$(key).onchange=rankedJobs;rankedJobs();
+cards('qualitycards',[['Records read',d.records],['Incomplete LPAR-hours',d.missing.length],['Duplicate capacity samples',d.duplicates],['Unresolved CPC/product hours',d.unknown.length]]);
+table('gaps',['CPC','LPAR','Missing sample starts'],d.missing.map(g=>[g.cpc,g.lpar,g.timestamps.map(stamp).join(', ')]),'No missing expected capacity samples.');
+table('unknown',['CPC','Product','Hour start'],d.unknown.map(r=>[r.cpc,r.product,stamp(r.hour)]),'No unresolved product activity among hours with complete capacity.');
+$('basis').textContent=d.basis;$('pricebasis').textContent=d.prices?'Configured illustrative prices are visible in this HTML.':'This HTML omits price values. Access to the other archive files is managed separately.';
+$('monthExclusionNote').hidden=!hasExclusions;
+const monthlyReports=d.monthly ?? [];
+const hasAdjustments=Boolean(d.monthly_adjustment_basis);
+$('monthGrossNote').hidden=!hasAdjustments;
+const monthlyLocales=['en-US','fr-FR'];
+let monthlyLocation='monthly';
+const monthlyLocale=()=>$('monthLocale').value;
+function monthNumber(value){
+ const locale=monthlyLocale();
+ if(!locale||value==null)return value;
+ // Group decimal strings without converting an amount to a binary float or rounding its scale.
+ const match=/^([+-]?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(String(value));
+ if(!match)return value;
+ const [,sign,whole,fraction='',exponent='0']=match;
+ const french=locale==='fr-FR', group=french?'\u202f':',', decimal=french?',':'.';
+ const grouping=text=>text.replace(/\B(?=(?:\d{3})+(?!\d))/g,group);
+ const shift=Number(exponent), digits=whole+fraction, point=whole.length+shift;
+ // Preserve unusual scientific amounts without expanding arbitrarily many zeroes.
+ if(Math.abs(shift)+digits.length>10000)return sign+grouping(whole)+(fraction?decimal+fraction:'')+'E'+exponent;
+ const integer=point<=0?'0':digits.slice(0,point).padEnd(point,'0').replace(/^0+(?=\d)/,'');
+ const rest=point<0?'0'.repeat(-point)+digits:digits.slice(point);
+ return sign+grouping(integer)+(rest?decimal+rest:'');
+}
+function monthMoney(value,currency){
+ if(!monthlyLocale()||value==null)return value;
+ const amount=monthNumber(value);
+ return monthlyLocale()==='fr-FR'?amount+'\u00a0'+currency:currency+'\u00a0'+amount;
+}
+function monthStamp(value,{utc=false}={}){
+ if(value==null)return null;
+ const locale=monthlyLocale();
+ if(!locale)return utc?String(value):stamp(value);
+ // These are recorded clock components, not dates in the browser's host time zone.
+ const parts=/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(Z|[+-]\d{2}:\d{2})?$/.exec(value);
+ if(!parts)return stamp(value);
+ const [,year,month,day,hour,minute,second,offset]=parts;
+ const clock=offset==='Z'||offset==='+00:00'?'UTC':offset??(utc?'UTC':'site local');
+ return locale==='fr-FR'
+   ? day+'/'+month+'/'+year+' '+hour+':'+minute+':'+second+' '+clock
+   : month+'/'+day+'/'+year+' '+String(Number(hour)%12||12)+':'+minute+':'+second+(Number(hour)<12?' AM ':' PM ')+clock;
+}
+function monthlyParams(){return new URLSearchParams(location.hash.split('?')[1] ?? '')}
+function restoreMonth(){
+ const params=monthlyParams();
+ const month=monthlyReports.find(m=>m.usage===params.get('usage')) ?? monthlyReports[0];
+ if(!month)return;
+ monthlyLocation=location.hash.slice(1)||'monthly';
+ $('monthLocale').value=monthlyLocales.includes(params.get('locale'))?params.get('locale'):'';
+ options('usageMonth',monthlyReports.map(m=>[m.usage,m.usage]));
+ $('usageMonth').value=month.usage;
+ const choices=$('monthCpcs');
+ choices.replaceChildren(element('legend','Included CPCs'));
+ for(const cpc of new Set(month.rows.map(r=>r.cpc))){
+   const box=element('input');box.type='checkbox';box.value=cpc;
+   box.checked=!params.has('usage') || (!params.has('cpc') && !params.has('empty')) || params.getAll('cpc').includes(cpc);
+   const label=element('label');label.append(box,document.createTextNode(cpc));choices.append(label);
+ }
+ drawMonth();
+ if(params.has('product') && month.usage===params.get('usage') && selectedCpcs().length===1){
+   const row=month.rows.find(r=>r.cpc===params.get('cpc') && r.product===params.get('product'));
+   if(!row)return;
+   const key=monthSeriesKey(row);
+   for(const id of ['monthPricingScope','monthChartScope','contributorScope','monthSeriesScope']){
+     const picker=$(id);
+     if(!picker || !Array.from(picker.options).some(option=>option.value===key))continue;
+     picker.value=key;
+     picker.onchange();
+   }
+   const peak=row.levels[0]?.[1][0];
+   if(peak){
+     $('monthSeriesHour').value=peak;
+     $('monthSeriesHour').onchange();
+   }
+   const heading=$(peak?'monthSeriesDetailTitle':'monthPricingBasis');
+   heading.tabIndex=-1;
+   heading.focus();
+   heading.scrollIntoView({block:'center'});
+ }
+}
+function selectedCpcs(){return Array.from($('monthCpcs').querySelectorAll(':checked'),b=>b.value)}
+function setMonthlyScope(){
+ const params=new URLSearchParams({usage:$('usageMonth').value});
+ const choices=selectedCpcs();
+ for(const cpc of choices)params.append('cpc',cpc);
+ if(!choices.length)params.set('empty','1');
+ if(monthlyLocale())params.set('locale',monthlyLocale());
+ location.hash='monthly?'+params;
+}
+function monthSelection(){
+ const month=monthlyReports.find(m=>m.usage===$('usageMonth').value);
+ const cpcs=selectedCpcs();
+ return {month,cpcs,rows:month.rows.filter(r=>cpcs.includes(r.cpc))};
+}
+function peakFields(r,present){
+ const number=present?monthNumber:x=>x;
+ return [r.cpc,r.product??'All LPARs',...peakPair(r.levels,0,present),...peakPair(r.levels,1,present),
+         number(r.observed)+' / '+number(r.expected),...(hasExclusions?[r.product==null?null:number(r.excluded)]:[])];
+}
+const peakHeaders=['CPC','Scope','Peak MSU','Peak hour(s)','Second distinct MSU','Second hour(s)',hasExclusions?'Rankable hours':'Resolved hours',...(hasExclusions?['Excluded hours']:[])];
+function monthTable(selection,present=false){
+ const {month,rows}=selection;
+ if(!month.currency)return {headers:peakHeaders,records:rows.map(row=>peakFields(row,present))};
+ const composite=rows.some(row=>row.tariff_basis);
+ const pricingFields=['Scenario charge ('+month.currency+')','Average cost/MSU','Incremental cost/MSU','Share of CPC cost (%)','Share of selected cost (%)'];
+ const componentFields=composite?['Applied base charge ('+month.currency+')','Tiered usage charge ('+month.currency+')','Tariff basis','Tariff status']:[];
+ const headers=[...peakHeaders,...pricingFields,...componentFields];
+ const emptyComponents=componentFields.map(()=>null);
+ const products=rows.filter(r=>r.product!=null);
+ const total=rs=>rs.length && rs.every(r=>r.charge!=null) ? sumValues(rs.map(r=>r.charge)) : null;
+ const percent=(charge,denom)=>charge!=null && Number(denom)>0 ? (100*Number(charge)/Number(denom)).toFixed(2) : null;
+ const overall=total(products);
+ const byCpc=new Map(selection.cpcs.map(c=>[c,total(products.filter(r=>r.cpc===c))]));
+ const totalScope=product=>['Selected CPCs',product,...Array(peakHeaders.length-2).fill(null)];
+ const money=value=>present?monthMoney(value,month.currency):value;
+ const share=(value,denom)=>present?monthNumber(percent(value,denom)):percent(value,denom);
+ const records=rows.map(r=>[...peakFields(r,present),money(r.charge),money(r.average),money(r.marginal),
+                            share(r.charge,byCpc.get(r.cpc)),null,
+                            ...(composite?[money(r.base_charge),money(r.usage_charge),r.tariff_basis,r.tariff_status]:[])]);
+ for(const product of new Set(products.map(r=>r.product))){
+   const charge=total(products.filter(r=>r.product===product));
+   records.push([...totalScope(product),money(charge),null,null,null,share(charge,overall),...emptyComponents]);
+ }
+ if(products.length)records.push([...totalScope('Total'),money(overall),null,null,null,null,...emptyComponents]);
+ return {headers,records};
+}
+const usagePeriodHeaders=['Usage period basis','Period start (inclusive)','Period end (exclusive)'];
+const usageBasis=month=>month.usage_period==='bmc'?'BMC/SCRT usage period (site local)':'Calendar month (site local)';
+const usagePeriodFields=month=>[usageBasis(month),month.period_start,month.period_end_exclusive];
+const usagePeriodText=month=>usageBasis(month)+' · '+monthStamp(month.period_start)+' inclusive to '+monthStamp(month.period_end_exclusive)+' exclusive';
+const gapHeaders=['Missing capacity hours','Unknown activity hours','Outside model hours'];
+const gapFields=row=>row?[row.missing_capacity,row.unknown_activity,row.outside_model]:[null,null,null];
+function gapNote(row){
+ if(!row)return null;
+ return gapFields(row).map((count,i)=>count?monthNumber(count)+' '+['missing capacity','unknown activity','outside model'][i]:null)
+   .filter(Boolean).join(' · ')||'None';
+}
+const reductionScope=row=>row.product==null?'CPC total':row.mvm_version?'MVM version (not family)':'Product';
+const reductionParts=row=>row.adjustment.components.join(', ')||'None eligible';
+function peakPair(levels,i=0,present=false){
+ if(!levels[i])return [null,null];
+ const [amount,times]=levels[i];
+ return [present?monthNumber(amount)+' ['+monthNumber(times.length)+']':amount+' ['+times.length+']',
+         times.map(time=>present?monthStamp(time):stamp(time)).join(present&&monthlyLocale()?'; ':', ')];
+}
+const reductionAtPeak=(row,present)=>row.adjustment.at_adjusted_peak.map(x=>(present?monthStamp(x.hour):stamp(x.hour))+' → '+
+                       (present?monthNumber(x.reduction_msu):x.reduction_msu)+' MSU').join(present&&monthlyLocale()?'; ':', ')||null;
+const adjustedGapLabels=['missing components','missing capacity','unknown activity','excluded','outside model'];
+const adjustedGapCounts=row=>[row.adjustment.missing_component,row.adjustment.missing_capacity,
+                               row.adjustment.unknown_activity,row.adjustment.excluded,row.outside_model];
+const adjustedGapNote=row=>adjustedGapCounts(row).map((n,i)=>n?monthNumber(n)+' '+adjustedGapLabels[i]:null).filter(Boolean).join(' · ')||'None';
+const adjustmentPeakHeaders=['Gross peak MSU','Gross peak hour(s)','Adjusted peak MSU','Adjusted peak hour(s)',
+                             'Second distinct adjusted MSU','Second adjusted hour(s)','Same-hour reductions at adjusted peak (MSU)'];
+const adjustmentPeakFields=(row,present=false)=>[...peakPair(row.levels,0,present),...peakPair(row.adjustment.levels,0,present),
+                                             ...peakPair(row.adjustment.levels,1,present),reductionAtPeak(row,present)];
+const adjustmentCsvHeaders=['Imported reduction basis','Reduction scope','Eligible reduction components',...adjustmentPeakHeaders,
+ 'Adjusted rankable hours','Adjusted expected hours','Adjusted missing component hours','Adjusted missing capacity hours',
+ 'Adjusted unknown activity hours','Adjusted excluded hours','Adjusted outside model hours'];
+function adjustmentCsvFields(row){
+ if(!row?.adjustment)return Array(adjustmentCsvHeaders.length).fill(null);
+ return [d.monthly_adjustment_basis,reductionScope(row),reductionParts(row),...adjustmentPeakFields(row),
+         row.adjustment.rankable,row.expected,...adjustedGapCounts(row)];
+}
+function drawMonthlyAdjustments(rows){
+ const panel=$('monthAdjustmentPanel');
+ panel.hidden=!hasAdjustments||!rows.length;
+ if(panel.hidden)return;
+ $('monthAdjustmentBasis').textContent=d.monthly_adjustment_basis;
+ $('monthAdjustmentMvmNote').hidden=!rows.some(row=>row.mvm_version);
+ const grid=element('table'),head=grid.createTHead().insertRow(),body=grid.createTBody();
+ for(const title of ['CPC','Scope','Reduction scope','Eligible components',...adjustmentPeakHeaders,'Adjusted rankable hours','Adjusted coverage gaps']){
+   const cell=element('th',title);cell.scope='col';head.append(cell);
+ }
+ for(const row of rows){
+   const record=[row.cpc,row.product??'All LPARs',reductionScope(row),reductionParts(row),...adjustmentPeakFields(row,true),
+                 monthNumber(row.adjustment.rankable)+' / '+monthNumber(row.expected),adjustedGapNote(row)];
+   const tr=body.insertRow();
+   for(const cell of record)tr.insertCell().textContent=fmt(cell);
+ }
+ $('monthAdjustmentTable').replaceChildren(grid);
+}
+function monthlyDecimal(value){
+ const [whole, exp='0']=String(value).toLowerCase().split('e');
+ const [i,f='']=whole.split('.');
+ return [BigInt(i+f), f.length-Number(exp)];
+}
+function monthlyDifference(after,before){
+ const [a,as]=monthlyDecimal(after),[b,bs]=monthlyDecimal(before);
+ const scale=Math.max(0,as,bs);
+ return [a*10n**BigInt(scale-as)-b*10n**BigInt(scale-bs),scale];
+}
+function monthlySigned(value,scale=0){
+ if(value===0n)return '0';
+ const digits=String(value<0n?-value:value).padStart(scale+1,'0');
+ const amount=scale?digits.slice(0,-scale)+'.'+digits.slice(-scale).replace(/0+$/,''):digits;
+ return (value<0n?'-':'+')+amount.replace(/\.$/,'');
+}
+function prepareMonthlyComparison(month){
+ const names=d.monthly_comparison?.tables??[];
+ const prices=d.monthly_comparison?.prices[month.usage];
+ const currency=month.currency;
+ const selectors=[$('monthPriceA'),$('monthPriceB')];
+ $('monthComparison').hidden=!names.length;
+ $('monthComparisonResult').replaceChildren();
+ const savings=$('monthSavingsResult'),scope=$('monthSavingsScope');
+ function reset(){savings.replaceChildren();scope.textContent=''}
+ reset();
+ selectors.forEach((select,index)=>{
+   const previous=select.value;
+   options(select.id,names.map(name=>[name,name]));
+   select.value=names.includes(previous)?previous:names[index]??'';
+   select.onchange=null;
+ });
+ return row=>{
+   if(!names.length)return;
+   let scenario=null;
+   function compare(){
+     reset();
+     const [a,b]=selectors.map(select=>select.value);
+     const output=$('monthComparisonResult');
+     if(a===b){output.textContent='Choose two different tables.';return}
+     const charges=prices?.[row.cpc]?.[row.product];
+     if(!charges||!Object.hasOwn(charges,a)||!Object.hasOwn(charges,b)){
+       output.textContent='Comparison unavailable · '+(row.mvm_version?'Modeled MVM':
+         gapNote(row)!=='None'?gapNote(row):'Fully excluded');
+       return;
+     }
+     const left=charges[a],right=charges[b];
+     const difference=left.charge!=null&&right.charge!=null?
+       monthlySigned(...monthlyDifference(right.charge,left.charge)):null;
+     const side=(name,price)=>[name,monthNumber(price.charge??null),price.status??''];
+     table(output.id,['Table','Charge ('+currency+')','Status'],
+       [side(a,left),side(b,right),['B minus A',monthNumber(difference),difference==null?'Unavailable':'']]);
+     if(!scenario)return;
+     const {lpar,limit,peak}=scenario;
+     if(peak==null){scope.textContent='Missing LPAR evidence';return}
+     scope.textContent=[month.usage,row.cpc,row.product,lpar+' ≤ '+monthNumber(limit)+' MSU',
+       monthNumber(row.levels[0][0])+' → '+monthNumber(peak)+' MSU',currency].join(' · ');
+     function savingsRow(name,price){
+       const before=price.charge??null;
+       const after=monthlyLimitedCharge({...price,levels:row.levels},peak,true);
+       const saved=after==null?null:monthlySigned(...monthlyDifference(before,after)).replace(/^\+/,'');
+       return [name,...[before,after,saved].map(monthNumber),price.status??(after==null?'Exact price unavailable':'')];
+     }
+     table(savings.id,['Table','Observed charge','Limited charge','Savings','Status'],
+       [savingsRow(a,left),savingsRow(b,right)]);
+   }
+   for(const select of selectors)select.onchange=compare;
+   compare();
+   return value=>{
+     scenario=value;
+     if(value)compare();else reset();
+   };
+ };
+}
+// Use a common decimal scale for MSU and rates. Their product has twice that scale.
+function monthlyTariff(row,additional){
+ const tiers=row.tier_details??[];
+ const peak=row.levels[0][0],fixed=tiers.length?row.base_charge??'0':row.charge;
+ const values=[peak,fixed,additional,...tiers.flatMap(t=>[t.lower,t.upper??peak,t.rate])];
+ let scale=0;
+ for(const value of values){
+   const [amount,places]=monthlyDecimal(value);
+   if(amount<0n)return null;
+   scale=Math.max(scale,places);
+ }
+ const unit=10n**BigInt(scale);
+ const scaled=value=>{
+   const [amount,places]=monthlyDecimal(value);
+   return amount*10n**BigInt(scale-places);
+ };
+ const base=scaled(fixed)*unit;
+ const bands=tiers.map(t=>({lower:scaled(t.lower),upper:t.upper==null?null:scaled(t.upper),rate:scaled(t.rate)}));
+ function charge(usage){
+   let total=base;
+   for(const {lower,upper,rate} of bands){
+     if(usage<=lower)break;
+     total+=((upper==null||usage<upper?usage:upper)-lower)*rate;
+   }
+   return total;
+ }
+ return {unit,scale,scaled,charge,base};
+}
+function monthlyTarget(row,ceiling,currency){
+ const tariff=monthlyTariff(row,ceiling);
+ if(!tariff)return 'Target unavailable for this tariff range.';
+ const {unit,scale,scaled,charge,base}=tariff;
+ const display=(amount,places)=>monthNumber(monthlySigned(amount,places).replace(/^\+/,''));
+ const budget=scaled(ceiling)*unit;
+ if(base>budget)return 'No feasible target. Even at 0 MSU the active product costs '+display(base,2*scale)+' '+currency+'.';
+ // Nonnegative rates make charge nondecreasing, including flat and zero-rate spans.
+ const observed=scaled(row.levels[0][0]);
+ let low=0n,high=observed/unit;
+ while(low<high){
+   const mid=(low+high+1n)/2n;
+   if(charge(mid*unit)<=budget)low=mid;
+   else high=mid-1n;
+ }
+ return 'Maximum whole peak '+monthNumber(String(low))+' MSU · Reduction from observed peak '+
+   display(observed-low*unit,scale)+' MSU · Scenario charge '+display(charge(low*unit),2*scale)+' '+currency;
+}
+function prepareMonthlyTarget(month,row){
+ const input=$('monthCeiling'),output=$('monthTargetResult');
+ $('monthTargetCurrency').textContent=month.currency;
+ input.disabled=!row.target_available;
+ input.oninput=()=>{
+   const value=input.value.trim();
+   output.textContent=input.disabled?'Target unavailable. Select an active product with complete measured usage and an exact effective price.':
+     !value?'':value.length>128||!/^\d+(?:\.\d+)?$/.test(value)?'Enter a nonnegative decimal using a point (up to 128 characters).':
+     monthlyTarget(row,value,month.currency);
+ };
+ input.oninput();
+}
+// Match analyze.py's ordered Decimal sums. The published product mean may
+// already be rounded, so subtracting a contribution can cross a tier boundary.
+function monthlyLimitedSum(h,members,lpar,limit){
+ const terms=[];
+ let scale=0;
+ for(const name of members){
+   const reading=name===lpar?limit:monthSeriesOwn(h.lpar_means,name);
+   if(reading==null)return null;
+   const term=monthlyDecimal(reading);
+   terms.push(term);
+   scale=Math.max(scale,term[1]);
+ }
+ let total=0n;
+ for(const [amount,places] of terms){
+   const sum=total+amount*10n**BigInt(scale-places);
+   const unit=10n**BigInt(Math.max(0,String(sum).length-28));
+   const remainder=sum%unit,lower=sum-remainder;
+   const up=2n*remainder>unit||(2n*remainder===unit&&lower/unit%2n===1n);
+   total=up?lower+unit:lower;
+ }
+ return monthlySigned(total,scale).replace(/^\+/,'');
+}
+function monthlyLimitedPeak(hours,product,lpar,limit){
+ let peak=null;
+ for(const h of hours){
+   const measured=monthSeriesOwn(h.product_means,product);
+   if(!h.complete||measured==null)continue;
+   const members=eligibleMembers(h,product);
+   if(!members)return null;
+   let value=measured;
+   if(members.includes(lpar)){
+     const contribution=monthSeriesOwn(h.lpar_means,lpar);
+     if(contribution==null)return null;
+     if(monthlyDifference(contribution,limit)[0]>0n){
+       value=monthlyLimitedSum(h,members,lpar,limit);
+       if(value==null)return null;
+     }
+   }
+   if(peak==null||monthlyDifference(value,peak)[0]>0n)peak=value;
+ }
+ return peak;
+}
+function monthlyLimitedCharge(row,peak,exact){
+ const before=row.charge??null;
+ let after=null;
+ if(peak!=null&&before!=null){
+   if(monthlyDifference(peak,row.levels[0][0])[0]===0n)after=before;
+   else if(exact){
+     const tariff=monthlyTariff(row,peak);
+     if(tariff)after=monthlySigned(tariff.charge(tariff.scaled(peak)),2*tariff.scale).replace(/^\+/,'');
+   }
+ }
+ return after;
+}
+function monthlyImpactRow(row,peak){
+ const before=row.charge??null,after=monthlyLimitedCharge(row,peak,row.target_available);
+ const change=after==null?null:monthlySigned(...monthlyDifference(after,before));
+ const status=row.mvm_version?'Modeled MVM':gapFields(row).some(Boolean)?
+   'Incomplete usage evidence':!row.levels.length?'Fully excluded':peak==null?'Missing LPAR evidence':
+   before==null?row.tariff_status??'No tariff in this table':after==null?'Exact price unavailable':'';
+ return [row.product,...[row.levels[0]?.[0],peak,before,after,change].map(monthNumber),status];
+}
+function prepareMonthlyImpact(month,products,selected,updateSavings){
+ const cpc=selected?.cpc;
+ const form=$('monthImpactForm'),lpar=$('monthImpactLpar'),input=$('monthImpactLimit');
+ const status=$('monthImpactStatus'),output=$('monthImpactResult'),run=$('monthImpactRun');
+ function clear(){status.textContent='';output.replaceChildren();updateSavings?.(null)}
+ clear();
+ if(!cpc){run.onclick=null;return}
+ const hours=monthSeriesHours(month,cpc);
+ const names=[...new Set(hours.flatMap(h=>Object.keys(h.lpar_means)))].sort();
+ const previous=lpar.value;
+ options(lpar.id,names.map(name=>[name,name]));
+ if(form.dataset.cpc!==cpc)input.value='';
+ else if(names.includes(previous))lpar.value=previous;
+ form.dataset.cpc=cpc;
+ form.oninput=clear;
+ form.onchange=clear;
+ input.onkeydown=event=>{if(event.key==='Enter')run.click()};
+ run.onclick=()=>{
+   clear();
+   const limit=input.value.trim();
+   if(!lpar.value){status.textContent='No LPAR observations for this CPC.';return}
+   if(limit.length>128||!/^\d+(?:\.\d+)?$/.test(limit)||limit.replace('.','').replace(/^0+|0+$/g,'').length>28){
+     status.textContent='Enter a nonnegative decimal using a point (up to 28 significant digits and 128 characters).';return;
+   }
+   status.textContent=[month.usage,cpc,lpar.value,monthNumber(limit)+' MSU',month.cost_table,month.currency].join(' · ');
+   table(output.id,['Product','Observed peak (MSU)','Limited peak (MSU)','Current charge','Limited charge','Change','Unavailable reason'],
+     products.filter(r=>r.cpc===cpc).map(r=>{
+       const peak=monthlyLimitedPeak(hours,r.product,lpar.value,limit);
+       if(r===selected)updateSavings?.({lpar:lpar.value,limit,peak});
+       return monthlyImpactRow(r,peak);
+     }));
+ };
+}
+function drawMonthlyPricing(month,rows){
+ const products=month.currency?rows.filter(r=>r.product!=null):[];
+ const picker=$('monthPricingScope'),previous=picker.value;
+ const key=r=>JSON.stringify([r.cpc,r.product]);
+ options('monthPricingScope',products.map(r=>[key(r),r.cpc+' / '+r.product]));
+ $('monthPricing').hidden=!products.length;
+ $('monthPricingTiers').replaceChildren();
+ $('monthPricingBasis').textContent=$('monthPricingTotal').textContent='';
+ const compare=prepareMonthlyComparison(month);
+ if(!products.length){picker.onchange=null;prepareMonthlyImpact(month,products,null);return}
+ if(products.some(r=>key(r)===previous))picker.value=previous;
+ function show(){
+   const row=products[picker.selectedIndex];
+   const updateSavings=compare(row);
+   prepareMonthlyTarget(month,row);
+   prepareMonthlyImpact(month,products,row,updateSavings);
+   const {cpc,product,levels,tier_details:tiers}=row;
+   const peak=levels.length?'Observed peak '+monthNumber(levels[0][0])+' MSU':'No observed peak';
+   $('monthPricingBasis').textContent=[month.usage,cpc,product,month.cost_table,peak,row.tariff_status].filter(Boolean).join(' · ');
+   const total=$('monthPricingTotal');
+   $('monthPricingTiers').replaceChildren();
+   if(row.charge==null){
+     const reason=row.tariff_status?'':row.mvm_version?'Modeled MVM':
+       gapNote(row)!=='None'?gapNote(row):!levels.length?'Fully excluded':'No tariff in this table';
+     total.textContent='Charge unavailable'+(reason?' · '+reason:'');
+     return;
+   }
+   const money=value=>monthlyLocale()?monthMoney(value,month.currency):value+' '+month.currency;
+   const parts=[];
+   if(tiers){
+     table('monthPricingTiers',['From MSU (exclusive)','To MSU (inclusive)','Charged MSU','Rate per MSU ('+month.currency+')','Amount ('+month.currency+')'],
+       tiers.map(t=>[monthNumber(t.lower),t.upper==null?'No limit':monthNumber(t.upper),monthNumber(t.quantity),monthNumber(t.rate),monthNumber(t.charge)]));
+     if(row.base_charge!=null)parts.push('Applied base '+money(row.base_charge));
+     parts.push('Tiered usage '+money(row.usage_charge??row.charge));
+   }else parts.push('Flat fee');
+   parts.push('Total '+money(row.charge));
+   total.textContent=parts.join(' · ');
+ }
+ picker.onchange=show;
+ show();
+}
+function drawMonth(){
+ const {month,cpcs,rows}=monthSelection();
+ monthChartOptions(rows);
+ drawMonthlyCpcSeries(month,rows);
+ drawMonthlySeries(month,rows);
+ if(typeof drawMonthlyContributors==="function")drawMonthlyContributors(month,rows);
+ drawMonthlyAdjustments(rows);
+ drawMonthlyPricing(month,rows);
+ $('monthTitle').textContent='Usage month '+month.usage;
+ $('monthPeriod').textContent=usagePeriodText(month);
+ const composite=Boolean(month.currency&&rows.some(row=>row.tariff_basis));
+ $('monthCompositeNote').hidden=!month.currency||!rows.some(row=>row.tariff_basis==='Fixed base plus tiered usage');
+ $('monthFormatNote').hidden=!monthlyLocale();
+ $('monthFormatNote').textContent='Reporting format '+monthlyLocale()+' · same site clock, currency and amounts · summary CSV stays canonical.';
+ if(typeof drawMvm==='function')drawMvm(month,cpcs,rows);
+ if(typeof drawPricingPlex==='function')drawPricingPlex(month,cpcs);
+ $('monthScope').textContent='Billing month '+(month.billing??'unspecified')+' · CPCs: '+(cpcs.join(', ')||'none')+(month.cost_table?' · Cost table: '+month.cost_table:'');
+ const root=$('monthReport');root.replaceChildren();
+ if(!rows.length){root.append(element('p','Select at least one CPC.'));return}
+ const grid=element('table'),head=grid.createTHead().insertRow(),body=grid.createTBody();
+ const {headers,records}=monthTable({month,cpcs,rows},true);
+ grid.classList.toggle('monthlyComposite',composite);
+ for(const title of [...headers,'Unresolved or outside model']){
+   const cell=element('th',title);cell.scope='col';
+   if(/^(Scenario charge|Average cost|Incremental cost|Applied base charge|Tiered usage charge)/.test(title))cell.className='printMonthMoney';
+   if(title===peakHeaders[3]||title===peakHeaders[5])cell.className='printMonthTime';
+   head.append(cell);
+ }
+ records.forEach((fields,index)=>{
+   const row=body.insertRow();
+   for(const cell of [...fields,gapNote(rows[index])])row.insertCell().textContent=fmt(cell);
+ });
+ root.append(grid);
+}
+$('usageMonth').onchange=setMonthlyScope;
+$('monthCpcs').onchange=setMonthlyScope;
+$('monthLocale').onchange=setMonthlyScope;
+function monthCsv(){
+ const selection=monthSelection();
+ const {month}=selection;
+ const {headers,records}=monthTable(selection);
+ const prefix=['Usage month','Billing month','Clock basis',...(hasExclusions?['Peak basis']:[])];
+ if(month.cost_table)prefix.push('Cost table');
+ const hasGrossPrices=Boolean(hasAdjustments&&month.currency);
+ const priceBasis='Gross before imported reductions; no adjusted pricing';
+ downloadCsv([...prefix,...headers,...usagePeriodHeaders,...gapHeaders,...(hasAdjustments?adjustmentCsvHeaders:[]),
+              ...(hasGrossPrices?['Scenario charge basis']:[])],
+   records.map((fields,index)=>[month.usage,month.billing,'Site local',
+      ...(hasExclusions?[fields[6]==null?null:(fields[7]==null?'Raw CPC mean LAC':'Product R4HA with modeled EXCLUDE89')]:[]),
+      ...(month.cost_table?[month.cost_table]:[]),...fields,...usagePeriodFields(month),...gapFields(selection.rows[index]),
+      ...(hasAdjustments?adjustmentCsvFields(selection.rows[index]):[]),...(hasGrossPrices?[priceBasis]:[])]),
+             'mlc-summary-'+month.usage+'.csv');
+}
+function monthChartOptions(rows){
+ const available=rows.filter(r=>r.product!=null && r.levels.length);
+ $('monthCsv').disabled=$('monthPdf').disabled=!rows.length;
+ $('monthChartPanel').hidden=!available.length;
+ if(!available.length)return;
+ const select=$('monthChartScope'), saved=select.value;
+ const key=r=>JSON.stringify([r.cpc,r.product]);
+ options('monthChartScope',available.map(r=>[key(r),r.cpc+' · '+r.product]));
+ if(available.some(r=>key(r)===saved))select.value=saved;
+ const paint=()=>{
+   const r=available.find(r=>key(r)===select.value);
+   const [total,times]=r.levels[0];
+   const h=d.hours.find(h=>h.cpc===r.cpc && h.hour===times[0]);
+   const members=eligibleMembers(h,r.product) ?? [];
+   const title=r.cpc+' · '+r.product+' · '+monthStamp(times[0])+' · '+monthNumber(total)+(hasExclusions?' eligible MSU':' MSU');
+   $('monthChartTitle').textContent=title;
+   const canvas=$('monthChart');canvas.height=96+32*members.length;
+   const ctx=canvas.getContext('2d');
+   ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.fillStyle='#122b3b';ctx.font='18px system-ui';ctx.fillText(title,16,30,928);
+   ctx.font='15px system-ui';
+   if(!members.length)ctx.fillText('No observed contributors',16,65);
+   members.forEach((lpar,i)=>{
+     const value=h.lpar_means[lpar],share=Number(total)>0 ? Number(value)/Number(total) : null;
+     const y=62+32*i;
+     ctx.fillStyle='#122b3b';ctx.fillText(lpar,16,y,160);
+     ctx.fillStyle='#00746c';ctx.fillRect(180,y-15,480*(share??0),17);
+     ctx.fillStyle='#122b3b';ctx.fillText(monthNumber(value)+' MSU · '+(share==null?'—':monthNumber((100*share).toFixed(2))+'%'),680,y,250);
+   });
+ };
+ $('monthChartScope').onchange=paint;paint();
+}
+$('monthCsv').onclick=monthCsv;
+$('monthPdf').onclick=()=>{document.body.classList.add('printMonthly');window.print()};
+window.addEventListener('afterprint',()=>document.body.classList.remove('printMonthly'));
+for(const [id,format] of [['monthPng','png'],['monthJpeg','jpeg']]){
+ $(id).onclick=()=>{
+   const link=element('a');
+   link.href=$('monthChart').toDataURL('image/'+format);
+   link.download='first-peak-'+$('usageMonth').value+'.'+format;
+   link.click();
+ };
+}
+// Monthly projection of the existing hourly evidence. Visibility does not form a new product scope.
+const monthSeriesChoices=new Map();
+const monthCpcSeriesChoices=new Map();
+const monthSeriesColors=['#00746c','#a63d00','#6046a1','#852e4f','#235baf','#675611'];
+const monthSeriesStatus={missing_capacity:'Missing capacity',fully_excluded:'Fully excluded',
+ unknown_activity:'Unknown activity',partially_excluded:'Partially excluded',known_inactive:'Known inactive',observed:'Observed',
+ inactive:'Inactive',active_eligible:'Active and eligible',excluded:'Active, excluded'};
+const monthSeriesKey=row=>JSON.stringify([row.cpc,row.product]);
+const monthSeriesOwn=(record,key)=>record && Object.hasOwn(record,key)?record[key]:null;
+const monthSeriesSvg=(tag,attrs={},value=null)=>{
+ const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [key,v] of Object.entries(attrs))node.setAttribute(key,v);
+ if(value!==null)node.textContent=value;
+ return node;
+};
+function monthSeriesPoint(h,product){
+ const decision=decisionFor(h,product);
+ const eligible=monthSeriesOwn(h.product_means,product);
+ const raw=decision?decision.raw_product_msu:eligible;
+ const active=monthSeriesOwn(h.active_product_lpars,product);
+ const members=eligibleMembers(h,product);
+ const status=!h.complete?'missing_capacity':decision?.status==='excluded'?'fully_excluded':
+   eligible==null?'unknown_activity':decision?.status==='partial'?'partially_excluded':
+   active?.length===0?'known_inactive':'observed';
+ return {h,raw,eligible,active,members,status};
+}
+const monthSeriesHours=(month,cpc)=>d.hours.filter(h=>h.cpc===cpc && h.hour>=month.period_start && h.hour<month.period_end_exclusive)
+ .sort((a,b)=>a.hour.localeCompare(b.hour));
+const monthSeriesRanks=row=>row.levels.map(([,hours])=>new Set(hours));
+function monthSeriesPeak(ranks,hour,first,second){
+ return ranks[0]?.has(hour)?first:ranks[1]?.has(hour)?second:null;
+}
+function monthSeriesHour(id,context,points,preferred,annotate){
+ const select=$(id), was=select.value;
+ const times=points.map(p=>p.h.hour);
+ options(id,times.map(t=>{const note=annotate(t);return [t,monthStamp(t)+(note?' · '+note:'')]}));
+ const state=JSON.stringify(context);
+ select.value=select.dataset.context===state && times.includes(was)?was:
+   (preferred ?? points.find(p=>p.raw!=null)?.h.hour ?? times[0] ?? '');
+ select.dataset.context=state;
+ return select;
+}
+function monthSeriesChecks(fieldset,legend,items,chosen,paint){
+ fieldset.replaceChildren(element('legend',legend));
+ for(const name of items){
+   const checkbox=element('input');checkbox.type='checkbox';checkbox.value=name;
+   checkbox.checked=chosen.has(name);
+   const label=element('label');label.append(checkbox,document.createTextNode(name));
+   checkbox.onchange=()=>{
+     if(checkbox.checked)chosen.add(name);else chosen.delete(name);
+     paint();
+   };
+   fieldset.append(label);
+ }
+}
+function monthSeriesDetailTotals(id,fields){
+ const totals=$(id);
+ totals.replaceChildren();
+ for(const [title,value] of fields)totals.append(element('dt',title),element('dd',fmt(value)));
+}
+function monthSeriesRange(id,observed,expected){
+ $(id).textContent=monthNumber(observed)+' of '+monthNumber(expected)+
+   ' site hours are inside the modeled window. Missing or ineligible points leave gaps. Exact amounts appear below.';
+}
+const monthSeriesAffected=p=>p.status==='partially_excluded'||p.status==='fully_excluded';
+function monthLparSeriesEvidence(point,lpar){
+ const active=point.active?.includes(lpar), eligible=point.members?.includes(lpar);
+ const raw=active?monthSeriesOwn(point.h.lpar_means,lpar):null;
+ return {raw,eligible:eligible?raw:null,
+   status:point.active==null?point.status:!active?'inactive':eligible?'active_eligible':'excluded'};
+}
+function drawMonthlyCpcSeries(month,rows){
+ const panel=$('monthCpcSeriesPanel');
+ const available=rows.filter(r=>r.product==null);
+ panel.hidden=!available.length;
+ if(panel.hidden)return;
+ const scope=$('monthCpcSeriesScope'), previous=scope.value;
+ options('monthCpcSeriesScope',available.map(row=>[row.cpc,row.cpc]));
+ if(available.some(row=>row.cpc===previous))scope.value=previous;
+ scope.onchange=()=>{
+   const row=available.find(r=>r.cpc===scope.value), cpc=row.cpc;
+   const products=rows.filter(r=>r.product!=null&&r.cpc===cpc);
+   const names=products.map(r=>r.product);
+   const points=monthSeriesHours(month,cpc).map(h=>({h,
+     raw:h.complete?sumValues(Object.values(h.lpar_means)):null,
+     products:new Map(names.map(name=>[name,monthSeriesPoint(h,name)]))}));
+   const chosen=monthCpcSeriesChoices.get(cpc) ?? new Set(names.slice(0,2));
+   monthCpcSeriesChoices.set(cpc,chosen);
+   const ranks=monthSeriesRanks(row), productRanks=products.map(monthSeriesRanks);
+   const hourSelect=monthSeriesHour('monthCpcSeriesHour',[month.usage,cpc],points,row.levels[0]?.[1][0],
+     t=>monthSeriesPeak(ranks,t,'First raw CPC peak','Second distinct raw CPC peak'));
+   monthSeriesRange('monthCpcSeriesRange',points.length,row.expected);
+   const series=[{key:'cpc_raw',kind:'cpc_raw',name:'Raw CPC total',color:'#153e5a',width:4,
+     value:p=>p.raw,status:p=>p.raw==null?'missing_capacity':'observed'}];
+   names.forEach((product,i)=>{
+     const color=monthSeriesColors[i%monthSeriesColors.length];
+     const rawDashes=['8 4','14 4 3 4','4 3'], eligibleDashes=['2 4','2 3 6 3','1 3'];
+     const pattern=Math.floor(i/monthSeriesColors.length)%rawDashes.length;
+     const add=(basis,dash)=>{
+       const kind='product_'+basis;
+       series.push({key:JSON.stringify([kind,product]),kind,product,name:product+' · '+basis,color,dash,width:2,
+         value:p=>p.products.get(product)[basis],status:p=>p.products.get(product).status});
+     };
+     add('raw',rawDashes[pattern]);
+     if(points.some(p=>monthSeriesAffected(p.products.get(product))))add('eligible',eligibleDashes[pattern]);
+   });
+   function paint(){
+     const index=hourSelect.selectedIndex;
+     const visible=series.filter(s=>s.product===undefined||chosen.has(s.product));
+     paintMonthSeriesChart({chart:$('monthCpcSeriesChart'),legend:$('monthCpcSeriesLegend'),points,series:visible,index,
+       pick:picked=>{hourSelect.selectedIndex=picked;paint()}});
+     bindMonthlyChartExport({csvButton:$('monthCpcSeriesCsv'),pngButton:$('monthCpcSeriesPng'),notice:$('monthCpcSeriesExportNotice'),
+       kind:'cpc-products',title:'Hourly CPC and selected products',chart:$('monthCpcSeriesChart'),month,cpc,points,series:visible});
+     const point=points[index];
+     $('monthCpcSeriesDetailTitle').textContent=point?cpc+' · '+hourSelect.options[index].textContent:'No modeled hours';
+     monthSeriesDetailTotals('monthCpcSeriesTotals',point?[
+       ['Raw CPC MSU',monthNumber(point.raw)],['CPC status',monthSeriesStatus[series[0].status(point)]]]:[]);
+     table('monthCpcSeriesDetail',['Product','Raw product MSU','Eligible product MSU','Status','Eligible peak','Series visible'],
+       !point?[]:names.map((name,i)=>{
+         const reading=point.products.get(name);
+         return [name,monthNumber(reading.raw),monthNumber(reading.eligible),monthSeriesStatus[reading.status],
+           monthSeriesPeak(productRanks[i],point.h.hour,'First','Second distinct'),chosen.has(name)?'Yes':'No'];
+       }), 'No product evidence in scope.');
+   }
+   const choices=$('monthCpcSeriesProducts');
+   monthSeriesChecks(choices,'Show product series',names,chosen,paint);
+   choices.hidden=!names.length;
+   hourSelect.onchange=paint;
+   paint();
+ };
+ scope.onchange();
+}
+function drawMonthlySeries(month,rows){
+ const panel=$('monthSeriesPanel');
+ const available=rows.filter(r=>r.product!=null);
+ panel.hidden=!available.length;
+ if(panel.hidden)return;
+ const scope=$('monthSeriesScope'), previous=scope.value;
+ options('monthSeriesScope',available.map(row=>[monthSeriesKey(row),row.cpc+' · '+row.product]));
+ if(available.some(row=>monthSeriesKey(row)===previous))scope.value=previous;
+ scope.onchange=()=>{
+   const row=available.find(r=>monthSeriesKey(r)===scope.value);
+   const {cpc,product}=row;
+   const hours=monthSeriesHours(month,cpc);
+   const points=hours.map(h=>monthSeriesPoint(h,product));
+   const roster=[...new Set(hours.flatMap(h=>Object.keys(h.lpar_means))
+     .concat(d.missing.filter(gap=>gap.cpc===cpc).map(gap=>gap.lpar)))].sort();
+   const chosen=monthSeriesChoices.get(scope.value) ?? new Set(roster.slice(0,2));
+   monthSeriesChoices.set(scope.value,chosen);
+   const ranks=monthSeriesRanks(row);
+   const hourSelect=monthSeriesHour('monthSeriesHour',[month.usage,cpc,product],points,row.levels[0]?.[1][0],
+     t=>monthSeriesPeak(ranks,t,'First eligible peak','Second distinct eligible peak'));
+   monthSeriesRange('monthSeriesRange',hours.length,row.expected);
+   $('monthSeriesCoverage').textContent=month.usage+' · '+row.observed+'/'+row.expected+
+     ' rankable hours · Gaps: '+gapNote(row)+(gapNote(row)==='None'?'':' · Incomplete evidence. The observed peak cannot verify a charge.');
+   const anyExcluded=points.some(monthSeriesAffected);
+   const series=[
+     {key:'product_raw',kind:'product_raw',product,name:'Raw product total',color:'#153e5a',width:3,value:p=>p.raw,status:p=>p.status},
+     ...(anyExcluded?[{key:'product_eligible',kind:'product_eligible',product,name:'Eligible product total',color:'#bb175c',
+       width:2.5,dash:'7 4',value:p=>p.eligible,status:p=>p.status}]:[]),
+     ...roster.map((name,i)=>({key:JSON.stringify(['lpar_eligible',name]),kind:'lpar_eligible',product,name,lpar:name,
+       color:monthSeriesColors[i%monthSeriesColors.length],
+       dash:['','5 3','2 3'][Math.floor(i/monthSeriesColors.length)%3],
+       width:2,value:p=>monthLparSeriesEvidence(p,name).eligible,status:p=>monthLparSeriesEvidence(p,name).status}))
+   ];
+   function paint(){
+     const index=hourSelect.selectedIndex;
+     const visible=series.filter(s=>s.lpar===undefined||chosen.has(s.lpar));
+     paintMonthSeriesChart({chart:$('monthSeriesChart'),legend:$('monthSeriesLegend'),points,series:visible,index,
+       pick:picked=>{hourSelect.selectedIndex=picked;paint()}});
+     bindMonthlyChartExport({csvButton:$('monthSeriesCsv'),pngButton:$('monthSeriesPng'),notice:$('monthSeriesExportNotice'),
+       kind:'product-lpar',title:'Hourly product and LPAR series',chart:$('monthSeriesChart'),month,cpc,product,points,series:visible});
+     const point=points[index];
+     $('monthSeriesDetailTitle').textContent=point?cpc+' · '+product+' · '+hourSelect.options[index].textContent:'No modeled hours';
+     monthSeriesDetailTotals('monthSeriesTotals',point?[
+       ['Raw product MSU',monthNumber(point.raw)],['Eligible product MSU',monthNumber(point.eligible)],
+       ['Product status',monthSeriesStatus[point.status]]]:[]);
+     table('monthSeriesDetail',['LPAR','Activity and eligibility','Raw active MSU','Eligible MSU','Series visible'],
+       !point?[]:roster.map(lpar=>{
+         const {raw,eligible,status}=monthLparSeriesEvidence(point,lpar);
+         return [lpar,monthSeriesStatus[status],monthNumber(raw),monthNumber(eligible),chosen.has(lpar)?'Yes':'No'];
+       }), 'No LPAR evidence in scope.');
+   }
+   monthSeriesChecks($('monthSeriesLpars'),'Show LPAR series',roster,chosen,paint);
+   hourSelect.onchange=paint;
+   paint();
+ };
+ scope.onchange();
+}
+function paintMonthSeriesChart({chart,legend,points,series,index,pick}){
+ chart.replaceChildren();
+ legend.replaceChildren();
+ for(const item of series){
+   const entry=element('li'), sample=monthSeriesSvg('svg',{viewBox:'0 0 25 12',width:25,height:12,'aria-hidden':'true'});
+   sample.append(monthSeriesSvg('line',{x1:0,y1:6,x2:25,y2:6,stroke:item.color,
+     'stroke-width':item.width,'stroke-dasharray':item.dash??''}));
+   entry.append(sample,document.createTextNode(item.name));
+   legend.append(entry);
+ }
+ if(!points.length){chart.onclick=null;return}
+ const hourMillis=p=>Date.parse(p.h.hour+'Z'); // Use site-clock labels as a linear axis, without browser zone conversion.
+ const left=64,right=930,top=29,bottom=199;
+ const start=hourMillis(points[0]), span=hourMillis(points.at(-1))-start;
+ const x=p=>span?left+(right-left)*(hourMillis(p)-start)/span:(left+right)/2;
+ const maximum=points.reduce((max,p)=>p.raw==null?max:Math.max(max,Number(p.raw)),1);
+ const y=value=>bottom-(bottom-top)*Number(value)/maximum;
+ function line(x1,y1,x2,y2,stroke,extra={}){
+   chart.append(monthSeriesSvg('line',{x1,y1,x2,y2,stroke,...extra}));
+ }
+ function label(x,y,value,align='start'){
+   chart.append(monthSeriesSvg('text',{x,y,fill:'#243846','font-size':13,'text-anchor':align},value));
+ }
+ label(left,19,'R4HA · MSU');
+ for(const value of [0,maximum/2,maximum]){
+   line(left,y(value),right,y(value),'#cbd5df');
+   label(left-6,y(value)+4,monthNumber(Number(value.toPrecision(3))),'end');
+ }
+ label(left,224,monthStamp(points[0].h.hour));
+ if(span)label(right,224,monthStamp(points.at(-1).h.hour),'end');
+ if(index>=0)line(x(points[index]),top,x(points[index]),bottom,'#71818d',{'stroke-dasharray':'3 3'});
+ let plotted=false;
+ for(const item of series){
+   let path='',lastHour=null;
+   const markers=[];
+   points.forEach((p,i)=>{
+     const value=item.value(p), clock=hourMillis(p);
+     if(value==null){lastHour=null;return}
+     plotted=true;
+     const continues=lastHour!==null && clock-lastHour===3_600_000;
+     path+=(continues?'L':'M')+x(p)+' '+y(value)+' ';
+     const next=points[i+1];
+     if(i===index || (!continues && (!next || hourMillis(next)-clock!==3_600_000 || item.value(next)==null)))
+       markers.push(monthSeriesSvg('circle',{cx:x(p),cy:y(value),r:i===index?4:2.5,fill:'#fff',
+         stroke:item.color,'stroke-width':item.width}));
+     lastHour=clock;
+   });
+   chart.append(monthSeriesSvg('path',{'data-series-key':item.key,d:path.trim(),fill:'none',stroke:item.color,'stroke-width':item.width,
+     'stroke-dasharray':item.dash??'', 'stroke-linejoin':'round'}),...markers);
+ }
+ if(!plotted)label((left+right)/2,(top+bottom)/2,'No resolved values in this scope','middle');
+ chart.onclick=event=>{
+   const ctm=chart.getScreenCTM();
+   if(!ctm)return;
+   const cursor=new DOMPoint(event.clientX,event.clientY).matrixTransform(ctm.inverse());
+   if(cursor.y<top||cursor.y>bottom||cursor.x<left-5||cursor.x>right+5)return;
+   const nearest=points.reduce((best,p,i)=>Math.abs(x(p)-cursor.x)<Math.abs(x(points[best])-cursor.x)?i:best,0);
+   pick(nearest);
+ };
+}
+// Both hourly charts export the exact points and ordered visible series passed to the plot.
+const monthlyChartCsvHeaders=[
+ 'usage_month','usage_period','period_start_local','period_end_local_exclusive','cpc','chart_product',
+ 'hour_local','series_order','series_kind','series_name','series_product','series_lpar','state','value_msu',
+ 'report_locale','hour_display','value_display'
+];
+function monthlyChartCsvRows({month,cpc,product,points,series,hour}){
+ const scope=[month.usage,month.usage_period,month.period_start,month.period_end_exclusive,cpc,product];
+ const locale=monthlyLocale()||'default';
+ return points.flatMap(p=>{
+   const clock=hour(p), shownClock=monthStamp(clock);
+   return series.map((s,i)=>{
+     const value=s.value(p);
+     return [...scope,clock,i+1,s.kind,s.name,s.product,s.lpar,s.status(p),value,locale,shownClock,monthNumber(value)];
+   });
+ });
+}
+
+// Wrap the full label rather than cropping or shrinking it when chart identifiers are long.
+function monthlyChartWrap(context,text,width){
+ const lines=[];
+ let line='';
+ for(const word of String(text).split(/\s+/u)){
+   if(line && context.measureText(line+' '+word).width<=width){line+=' '+word;continue}
+   if(line)lines.push(line);
+   line='';
+   if(context.measureText(word).width<=width){line=word;continue}
+   for(const ch of word){
+     if(line && context.measureText(line+ch).width>width){lines.push(line);line=''}
+     line+=ch;
+   }
+ }
+ return [...lines,line];
+}
+
+async function monthlyChartPng({chart,month,cpc,product,title,points,series,hour}){
+ const {width,height}=chart.viewBox.baseVal;
+ const image=new Image();
+ const svg=chart.cloneNode(true);
+ svg.setAttribute('width',width);
+ svg.setAttribute('height',height);
+ svg.setAttribute('font-family','system-ui, sans-serif');
+ const source='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+ const canvas=document.createElement('canvas'), measure=canvas.getContext('2d');
+ if(!measure||!width||!height)throw new Error('No chart area');
+ const margin=20, small='14px system-ui, sans-serif', heading='600 19px system-ui, sans-serif';
+ measure.font=heading;
+ const top=monthlyChartWrap(measure,'MLC Monthly Summary · '+title,width-2*margin);
+ measure.font=small;
+ const detail=[
+   'Usage month '+month.usage+' · '+cpc+(product!=null?' · '+product:''),
+   usageBasis(month)+' · '+monthStamp(month.period_start)+' inclusive to '+monthStamp(month.period_end_exclusive)+' exclusive',
+   'Modeled site hours · '+monthStamp(hour(points[0]))+' to '+monthStamp(hour(points.at(-1)))
+ ].flatMap(text=>monthlyChartWrap(measure,text,width-2*margin));
+ const cols=width>=600?2:1, colWidth=(width-2*margin)/cols;
+ const legend=series.map(s=>({s,lines:monthlyChartWrap(measure,s.name,colWidth-48)}));
+ const legendRows=[];
+ for(let i=0;i<legend.length;i+=cols)legendRows.push(legend.slice(i,i+cols));
+ const rowHeights=legendRows.map(row=>Math.max(...row.map(item=>item.lines.length))*19+6);
+ const chartY=margin+top.length*25+detail.length*19+8;
+ const legendY=chartY+height+15;
+ const canvasHeight=legendY+rowHeights.reduce((total,value)=>total+value,0)+margin;
+ const scale=Math.min(2,Math.floor(8192/Math.max(width,canvasHeight)));
+ if(scale<1)throw new Error('Too many labels for one image. Hide some series and try again.');
+ canvas.width=width*scale;canvas.height=canvasHeight*scale;
+ const context=canvas.getContext('2d');
+ context.scale(scale,scale);
+ context.fillStyle='#fff';
+ context.fillRect(0,0,width,canvasHeight);
+ context.fillStyle='#243846';
+ context.textBaseline='top';
+ context.font=heading;
+ top.forEach((line,i)=>context.fillText(line,margin,margin+i*25));
+ context.font=small;
+ detail.forEach((line,i)=>context.fillText(line,margin,margin+top.length*25+i*19));
+
+ const loaded=new Promise((resolve,reject)=>{
+   image.onload=resolve;
+   image.onerror=()=>reject(new Error('The chart image could not be rendered.'));
+ });
+ // data: works with the hosted report sandbox's img-src and makes the raster self-contained.
+ image.src=source;
+ await loaded;
+ context.drawImage(image,0,chartY,width,height);
+ let y=legendY;
+ legendRows.forEach((row,i)=>{
+   row.forEach(({s,lines},j)=>{
+     const x=margin+j*colWidth;
+     context.beginPath();context.strokeStyle=s.color;context.lineWidth=s.width;
+     context.setLineDash(s.dash?s.dash.trim().split(/\s+/).map(Number):[]);
+     context.moveTo(x,y+7);context.lineTo(x+30,y+7);context.stroke();
+     lines.forEach((line,k)=>context.fillText(line,x+38,y+k*19));
+   });
+   y+=rowHeights[i];
+ });
+ return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob&&blob.type==='image/png'?resolve(blob):
+   reject(new Error('The browser could not create a PNG.')),'image/png'));
+}
+
+function bindMonthlyChartExport({csvButton,pngButton,notice,kind,hour=p=>p.h.hour,...scope}){
+ const {cpc,month,points,series}=scope;
+ const ready=points.length>0&&series.length>0;
+ csvButton.disabled=pngButton.disabled=!ready;
+ notice.textContent='';
+ const cpcPart=cpc.replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,60)||'cpc';
+ const file='mlc-'+kind+'-'+month.usage+'-'+cpcPart;
+ csvButton.onclick=ready?()=>{
+   downloadCsv(monthlyChartCsvHeaders,monthlyChartCsvRows({...scope,hour}),file+'.csv');
+ }:null;
+ async function saveImage(){
+   pngButton.disabled=true;
+   notice.textContent='Preparing chart PNG…';
+   try{
+     const blob=await monthlyChartPng({...scope,hour});
+     const url=URL.createObjectURL(blob), link=element('a');
+     link.download=file+'.png';link.href=url;
+     document.body.append(link);link.click();link.remove();
+     setTimeout(()=>URL.revokeObjectURL(url),1000);
+     if(pngButton.onclick===saveImage)notice.textContent='';
+   }catch(error){
+     if(pngButton.onclick===saveImage)notice.textContent='PNG export did not finish. '+error.message;
+   }finally{
+     if(pngButton.onclick===saveImage)pngButton.disabled=false;
+   }
+ }
+ pngButton.onclick=ready?saveImage:null;
+}
+
+
+
+
+$('cpc').onchange=selectCpc;$('lpar').onchange=series;$('hour').onchange=detail;window.addEventListener('resize',paint);selectCpc();evidence();navigate(location.hash.slice(1));
+</script></body></html>

@@ -67,6 +67,8 @@ If pip reports no matching distribution, check the platform, Python version and 
 
 Run `python start.py --check-site` from the activated environment. Expect exit 0 and **Site check passed · 48 intervals, 12 registrations in Store and Studio**. This checks a synthetic example. It cannot establish production throughput, complete monthly coverage or billing accuracy.
 
+After the site check, run `python verify_reports.py` from the source root. Require exit code 0 and both generated cases (14 and 32 files). [Reference results](REFERENCE-RESULTS/README.md) explains the expected numbers and how to diagnose a mismatch. Continue with the manual test below.
+
 For a manual test, launch `python start.py --store ../demo-history` with a fresh private demo directory. In **History**, choose `examples/synthetic70.rdw` and `examples/evidence89.rdw`, supply `examples/synthetic70-map.csv` and `examples/mvm-model.json`, agree to local storage and choose **Import and analyze**. Wait for **Complete**, then **Open in Studio**. Expect CPC peaks of 155 and 107 MSU. Restart with the same store to reopen the result, or choose **Use saved records only** and supply the model to query again.
 
 ## Keep history private and recover safely
@@ -82,3 +84,6 @@ For a manual test, launch `python start.py --store ../demo-history` with a fresh
 > Read SITE-INSTALL.md at APPROVED_SHA. I use Windows PowerShell and an offline wheelhouse. Give one step at a time with its expected outcome. Use only the listed files. Do not invent missing source or claim commands ran.
 
 > Trace --check-site at APPROVED_SHA using only the synthetic example. Explain the first failed stage and one local check. Ask only for a public stage name. Do not request logs, paths, secrets or site data.
+
+
+> Read AGENTS.md at APPROVED_SHA. Help me reproduce local Studio with History from that revision. Verify the source, site check and both reference reports. Stop at the first mismatch and identify its producer from ARCHITECTURE.md. Use only synthetic data.

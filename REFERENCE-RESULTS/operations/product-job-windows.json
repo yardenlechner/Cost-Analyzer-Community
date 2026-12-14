@@ -1,0 +1,50 @@
+[
+  {
+    "cpc": "3931-02-0000000000000001",
+    "product": "DEMO-REGISTERED",
+    "status": "available",
+    "peak_hour": "2025-01-10T11:00:00",
+    "raw_peak_msu": "68.75",
+    "tied_peak_hours": [
+      "2025-01-10T11:00:00"
+    ],
+    "active_lpars": [
+      "DEMOA1"
+    ],
+    "selected_hour": "2025-01-10T11:00:00",
+    "selected_hour_msu": "68.75",
+    "html": "product-jobs-1.html",
+    "json": "product-jobs-1.json",
+    "interval_windows": [
+      {
+        "hour": "2025-01-10T11:00:00",
+        "html": "product-jobs-1.html",
+        "json": "product-jobs-1.json"
+      }
+    ]
+  },
+  {
+    "cpc": "3931-02-0000000000000001",
+    "product": "DEMO-DECLARED",
+    "status": "available",
+    "peak_hour": "2025-01-10T12:00:00",
+    "raw_peak_msu": "75",
+    "tied_peak_hours": [
+      "2025-01-10T12:00:00"
+    ],
+    "active_lpars": [
+      "DEMOA1"
+    ],
+    "selected_hour": "2025-01-10T12:00:00",
+    "selected_hour_msu": "75",
+    "html": "product-jobs-2.html",
+    "json": "product-jobs-2.json",
+    "interval_windows": [
+      {
+        "hour": "2025-01-10T12:00:00",
+        "html": "product-jobs-2.html",
+        "json": "product-jobs-2.json"
+      }
+    ]
+  }
+]

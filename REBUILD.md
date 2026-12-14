@@ -2,7 +2,7 @@
 
 ## Local Python Studio with History
 
-Follow [SITE-INSTALL.md](SITE-INSTALL.md) for the source launcher, including the text-only route. It needs CPython 3.11+ and a DuckDB wheel for History. A full checkout with an approved pip index needs just `pip install -r requirements.txt` and `python start.py`. For a synthetic check without a browser, run `python start.py --check-site`.
+Follow [SITE-INSTALL.md](SITE-INSTALL.md) for the source launcher, including the text-only route. It needs CPython 3.11+ and a DuckDB wheel for History. A full checkout with an approved pip index needs just `pip install -r requirements.txt` and `python start.py`. For a synthetic check without a browser, run `python start.py --check-site`. Then run `python verify_reports.py` and compare the [two reference reports](REFERENCE-RESULTS/README.md). The minimal text transfer includes the expected hashes. The output directories are optional.
 
 ## Prepare the terminal
 

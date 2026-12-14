@@ -1,0 +1,607 @@
+{
+  "cpc": "3931-02-0000000000000001",
+  "product": "DEMO-REGISTERED",
+  "status": "available",
+  "peak_hour": "2025-01-10T11:00:00",
+  "raw_peak_msu": "68.75",
+  "tied_peak_hours": [
+    "2025-01-10T11:00:00"
+  ],
+  "active_lpars": [
+    "DEMOA1"
+  ],
+  "selected_hour": "2025-01-10T11:00:00",
+  "selected_hour_msu": "68.75",
+  "accounting": {
+    "cpc": "3931-02-0000000000000001",
+    "lpars": [
+      "DEMOA1"
+    ],
+    "peak_hour": "2025-01-10T11:00:00",
+    "window_start": "2025-01-10T08:00:00",
+    "window_end_exclusive": "2025-01-10T12:00:00",
+    "hours": [
+      "2025-01-10T08:00:00",
+      "2025-01-10T09:00:00",
+      "2025-01-10T10:00:00",
+      "2025-01-10T11:00:00"
+    ],
+    "rank_by": "cpt",
+    "jobs": [
+      {
+        "peak_contribution_rank": 1,
+        "observed_peak_contribution_msu": "40",
+        "conversion_issues": [],
+        "lpar": "DEMOA1",
+        "sid": "DM01",
+        "job": "BATCH001",
+        "jes_id": "JOB00001",
+        "reader_start_local": "2025-01-10T08:00:00",
+        "rank": 1,
+        "intervals": 16,
+        "invalid_timers": {},
+        "by_hour": [
+          {
+            "cpt_seconds": "0",
+            "srb_seconds": "0",
+            "observed_cpt_plus_cps_seconds": "0",
+            "observed_gp_msu": "0",
+            "observed_peak_contribution_msu": "0",
+            "rates_million_su_per_second": [
+              "0.1"
+            ],
+            "conversion_issues": []
+          },
+          {
+            "cpt_seconds": "0",
+            "srb_seconds": "0",
+            "observed_cpt_plus_cps_seconds": "0",
+            "observed_gp_msu": "0",
+            "observed_peak_contribution_msu": "0",
+            "rates_million_su_per_second": [
+              "0.1"
+            ],
+            "conversion_issues": []
+          },
+          {
+            "cpt_seconds": "800",
+            "srb_seconds": "0",
+            "observed_cpt_plus_cps_seconds": "800",
+            "observed_gp_msu": "80",
+            "observed_peak_contribution_msu": "20",
+            "rates_million_su_per_second": [
+              "0.1"
+            ],
+            "conversion_issues": []
+          },
+          {
+            "cpt_seconds": "800",
+            "srb_seconds": "0",
+            "observed_cpt_plus_cps_seconds": "800",
+            "observed_gp_msu": "80",
+            "observed_peak_contribution_msu": "20",
+            "rates_million_su_per_second": [
+              "0.1"
+            ],
+            "conversion_issues": []
+          }
+        ],
+        "cpt_seconds": "1600",
+        "srb_seconds": "0"
+      },
+      {
+        "peak_contribution_rank": 1,
+        "observed_peak_contribution_msu": "40",
+        "conversion_issues": [],
+        "lpar": "DEMOA1",
+        "sid": "DM01",
+        "job": "ONLINE01",
+        "jes_id": "JOB00002",
+        "reader_start_local": "2025-01-10T08:00:00",
+        "rank": 1,
+        "intervals": 16,
+        "invalid_timers": {},
+        "by_hour": [
+          {
+            "cpt_seconds": "400",
+            "srb_seconds": "0",
+            "observed_cpt_plus_cps_seconds": "400",
+            "observed_gp_msu": "40",
+            "observed_peak_contribution_msu": "10",
+            "rates_million_su_per_second": [
+              "0.1"
+            ],
+            "conversion_issues": []
+          },
+          {
+            "cpt_seconds": "400",
+            "srb_seconds": "0",
+            "observed_cpt_plus_cps_seconds": "400",
+            "observed_gp_msu": "40",
+            "observed_peak_contribution_msu": "10",
+            "rates_million_su_per_second": [
+              "0.1"
+            ],
+            "conversion_issues": []
+          },
+          {
+            "cpt_seconds": "400",
+            "srb_seconds": "0",
+            "observed_cpt_plus_cps_seconds": "400",
+            "observed_gp_msu": "40",
+            "observed_peak_contribution_msu": "10",
+            "rates_million_su_per_second": [
+              "0.1"
+            ],
+            "conversion_issues": []
+          },
+          {
+            "cpt_seconds": "400",
+            "srb_seconds": "0",
+            "observed_cpt_plus_cps_seconds": "400",
+            "observed_gp_msu": "40",
+            "observed_peak_contribution_msu": "10",
+            "rates_million_su_per_second": [
+              "0.1"
+            ],
+            "conversion_issues": []
+          }
+        ],
+        "cpt_seconds": "1600",
+        "srb_seconds": "0"
+      }
+    ],
+    "identified_run_sum_msu": "80",
+    "mapped_captured_by_hour": [
+      {
+        "cpt_seconds": "400",
+        "srb_seconds": "0",
+        "observed_cpt_plus_cps_seconds": "400",
+        "observed_gp_msu": "40",
+        "observed_peak_contribution_msu": "10",
+        "rates_million_su_per_second": [
+          "0.1"
+        ],
+        "conversion_issues": []
+      },
+      {
+        "cpt_seconds": "400",
+        "srb_seconds": "0",
+        "observed_cpt_plus_cps_seconds": "400",
+        "observed_gp_msu": "40",
+        "observed_peak_contribution_msu": "10",
+        "rates_million_su_per_second": [
+          "0.1"
+        ],
+        "conversion_issues": []
+      },
+      {
+        "cpt_seconds": "1200",
+        "srb_seconds": "0",
+        "observed_cpt_plus_cps_seconds": "1200",
+        "observed_gp_msu": "120",
+        "observed_peak_contribution_msu": "30",
+        "rates_million_su_per_second": [
+          "0.1"
+        ],
+        "conversion_issues": []
+      },
+      {
+        "cpt_seconds": "1200",
+        "srb_seconds": "0",
+        "observed_cpt_plus_cps_seconds": "1200",
+        "observed_gp_msu": "120",
+        "observed_peak_contribution_msu": "30",
+        "rates_million_su_per_second": [
+          "0.1"
+        ],
+        "conversion_issues": []
+      }
+    ],
+    "quality": {
+      "input_rows": 64,
+      "rows_overlapping_window_before_deduplication": 32,
+      "mapped_interval_rows": 32,
+      "zero_duration_rows": 0,
+      "other_cpc_or_lpar_rows": 0,
+      "exact_duplicate_rows": 0,
+      "prorated_rows": 0,
+      "invalid_mapped_timers": {},
+      "lpars_with_records": [
+        "DEMOA1"
+      ],
+      "lpars_without_records": [],
+      "complete_job_capture": null,
+      "unassigned": {}
+    }
+  },
+  "gp_coverage": {
+    "hours_local": [
+      "2025-01-10T08:00:00",
+      "2025-01-10T09:00:00",
+      "2025-01-10T10:00:00",
+      "2025-01-10T11:00:00"
+    ],
+    "lpars": [
+      "DEMOA1"
+    ],
+    "rows": [
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T06:00:00+00:00",
+        "hour_local": "2025-01-10T08:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "400",
+        "dispatch_gp_seconds": "500",
+        "difference_seconds": "100",
+        "capture_percent": "80",
+        "captured_million_su": "40",
+        "dispatch_million_su": "50",
+        "difference_million_su": "10",
+        "total_dispatch_gp_seconds": "508",
+        "ibm_capture_percent": "78.74015748",
+        "total_difference_seconds": "108",
+        "total_dispatch_million_su": "50.8",
+        "total_difference_million_su": "10.8",
+        "status": "compared",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748"
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748",
+              "workloads": [
+                "ONLINE"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0",
+              "workloads": [
+                "BATCH"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T07:00:00+00:00",
+        "hour_local": "2025-01-10T09:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "400",
+        "dispatch_gp_seconds": "500",
+        "difference_seconds": "100",
+        "capture_percent": "80",
+        "captured_million_su": "40",
+        "dispatch_million_su": "50",
+        "difference_million_su": "10",
+        "total_dispatch_gp_seconds": "508",
+        "ibm_capture_percent": "78.74015748",
+        "total_difference_seconds": "108",
+        "total_dispatch_million_su": "50.8",
+        "total_difference_million_su": "10.8",
+        "status": "compared",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748"
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748",
+              "workloads": [
+                "ONLINE"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0",
+              "workloads": [
+                "BATCH"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T08:00:00+00:00",
+        "hour_local": "2025-01-10T10:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "1200",
+        "dispatch_gp_seconds": "1000",
+        "difference_seconds": "-200",
+        "capture_percent": "120",
+        "captured_million_su": "120",
+        "dispatch_million_su": "100",
+        "difference_million_su": "-20",
+        "total_dispatch_gp_seconds": "1008",
+        "ibm_capture_percent": "119.047619048",
+        "total_difference_seconds": "-192",
+        "total_dispatch_million_su": "100.8",
+        "total_difference_million_su": "-19.2",
+        "status": "captured_exceeds_dispatch",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "captured_percent": "66.666666667",
+              "total_dispatch_percent": "79.365079365"
+            },
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "33.333333333",
+              "total_dispatch_percent": "39.682539683"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "captured_percent": "66.666666667",
+              "total_dispatch_percent": "79.365079365",
+              "workloads": [
+                "BATCH"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "33.333333333",
+              "total_dispatch_percent": "39.682539683",
+              "workloads": [
+                "ONLINE"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "1200",
+              "million_su": "120",
+              "captured_percent": "100",
+              "total_dispatch_percent": "119.047619048"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T09:00:00+00:00",
+        "hour_local": "2025-01-10T11:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "1200",
+        "dispatch_gp_seconds": "1200",
+        "difference_seconds": "0",
+        "capture_percent": "100",
+        "captured_million_su": "120",
+        "dispatch_million_su": "120",
+        "difference_million_su": "0",
+        "total_dispatch_gp_seconds": "1208",
+        "ibm_capture_percent": "99.337748344",
+        "total_difference_seconds": "8",
+        "total_dispatch_million_su": "120.8",
+        "total_difference_million_su": "0.8",
+        "status": "compared",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "captured_percent": "66.666666667",
+              "total_dispatch_percent": "66.225165563"
+            },
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "33.333333333",
+              "total_dispatch_percent": "33.112582781"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "captured_percent": "66.666666667",
+              "total_dispatch_percent": "66.225165563",
+              "workloads": [
+                "BATCH"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "33.333333333",
+              "total_dispatch_percent": "33.112582781",
+              "workloads": [
+                "ONLINE"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "1200",
+              "million_su": "120",
+              "captured_percent": "100",
+              "total_dispatch_percent": "99.337748344"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      }
+    ]
+  }
+}

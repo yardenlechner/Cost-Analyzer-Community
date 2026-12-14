@@ -1,0 +1,13 @@
+﻿billing_month,currency,budget,actual_charge,projected_charge,charge,charge_status,variance_to_budget,cumulative_budget,cumulative_charge,cumulative_variance,cumulative_charge_status,cumulative_missing_billing_months
+2025-01,DEMO,75,75,,75,actual,0,75,75,0,actual,
+2025-02,DEMO,75,75,,75,actual,0,150,150,0,actual,
+2025-03,DEMO,75,75,,75,actual,0,225,225,0,actual,
+2025-04,DEMO,75,,80,80,projected,5,300,305,5,projected,
+2025-05,DEMO,75,,80,80,projected,5,375,385,10,projected,
+2025-06,DEMO,75,,80,80,projected,5,450,465,15,projected,
+2025-07,DEMO,75,,80,80,projected,5,525,545,20,projected,
+2025-08,DEMO,75,,80,80,projected,5,600,625,25,projected,
+2025-09,DEMO,75,,80,80,projected,5,675,705,30,projected,
+2025-10,DEMO,75,,80,80,projected,5,750,785,35,projected,
+2025-11,DEMO,75,,80,80,projected,5,825,865,40,projected,
+2025-12,DEMO,75,,80,80,projected,5,900,945,45,projected,

@@ -1,0 +1,156 @@
+{
+  "cpc": "3931-02-0000000000000001",
+  "effective_utc": "2025-01-10T09:00:00+00:00",
+  "warmup_hours_used": 3,
+  "scope": "Hourly modeled execution of supplied GP workloads; pre-plan history is fixed. No WLM scheduling or invoice prediction.",
+  "tie_break": "Ascending (LPAR, workload) within equal priority; queued and arriving work of a class share a pool.",
+  "priority_semantics": "system is first eligible for dispatch; no hard workload protection",
+  "executed_scope": "After-profile includes pre-plan input history and only the modeled CPC.",
+  "quality": "Uncaptured GP activity, service goals, job dependencies, actual CPU headroom and delays are unknown unless represented in the input and configured limits.",
+  "queue_cleared_at_end": true,
+  "backlog_end_million_su": "0",
+  "max_queue_million_su": "60",
+  "queued_at_end": [],
+  "all_complete_input_windows_before_peak_msu": "80",
+  "all_complete_input_windows_after_peak_msu": "65",
+  "before_peak_msu": "80",
+  "after_peak_msu": "65",
+  "comparable_within_window_peak_reduction_msu": "15",
+  "hours": [
+    {
+      "hour_utc": "2025-01-10T09:00:00+00:00",
+      "baseline_cpc_r4_msu": "80",
+      "modeled_cpc_r4_msu": "65",
+      "lpar_r4_msu": {
+        "DEMOA1": "65"
+      },
+      "group_r4_msu": {},
+      "legacy_window_exceeds_new_limit": [],
+      "queue_million_su": "60",
+      "workloads": [
+        {
+          "lpar": "DEMOA1",
+          "workload": "ONLINE",
+          "arrived_million_su": "40",
+          "executed_million_su": "40",
+          "queued_end_million_su": "0"
+        },
+        {
+          "lpar": "DEMOA1",
+          "workload": "BATCH",
+          "arrived_million_su": "80",
+          "executed_million_su": "20",
+          "queued_end_million_su": "60"
+        }
+      ]
+    },
+    {
+      "hour_utc": "2025-01-10T10:00:00+00:00",
+      "baseline_cpc_r4_msu": "72.5",
+      "modeled_cpc_r4_msu": "65",
+      "lpar_r4_msu": {
+        "DEMOA1": "65"
+      },
+      "group_r4_msu": {},
+      "legacy_window_exceeds_new_limit": [],
+      "queue_million_su": "30",
+      "workloads": [
+        {
+          "lpar": "DEMOA1",
+          "workload": "ONLINE",
+          "arrived_million_su": "10",
+          "executed_million_su": "10",
+          "queued_end_million_su": "0"
+        },
+        {
+          "lpar": "DEMOA1",
+          "workload": "BATCH",
+          "arrived_million_su": "0",
+          "executed_million_su": "30",
+          "queued_end_million_su": "30"
+        }
+      ]
+    },
+    {
+      "hour_utc": "2025-01-10T11:00:00+00:00",
+      "baseline_cpc_r4_msu": "65",
+      "modeled_cpc_r4_msu": "65",
+      "lpar_r4_msu": {
+        "DEMOA1": "65"
+      },
+      "group_r4_msu": {},
+      "legacy_window_exceeds_new_limit": [],
+      "queue_million_su": "0",
+      "workloads": [
+        {
+          "lpar": "DEMOA1",
+          "workload": "ONLINE",
+          "arrived_million_su": "10",
+          "executed_million_su": "10",
+          "queued_end_million_su": "0"
+        },
+        {
+          "lpar": "DEMOA1",
+          "workload": "BATCH",
+          "arrived_million_su": "0",
+          "executed_million_su": "30",
+          "queued_end_million_su": "0"
+        }
+      ]
+    },
+    {
+      "hour_utc": "2025-01-10T12:00:00+00:00",
+      "baseline_cpc_r4_msu": "37.5",
+      "modeled_cpc_r4_msu": "37.5",
+      "lpar_r4_msu": {
+        "DEMOA1": "37.5"
+      },
+      "group_r4_msu": {},
+      "legacy_window_exceeds_new_limit": [],
+      "queue_million_su": "0",
+      "workloads": [
+        {
+          "lpar": "DEMOA1",
+          "workload": "ONLINE",
+          "arrived_million_su": "10",
+          "executed_million_su": "10",
+          "queued_end_million_su": "0"
+        },
+        {
+          "lpar": "DEMOA1",
+          "workload": "BATCH",
+          "arrived_million_su": "0",
+          "executed_million_su": "0",
+          "queued_end_million_su": "0"
+        }
+      ]
+    },
+    {
+      "hour_utc": "2025-01-10T13:00:00+00:00",
+      "baseline_cpc_r4_msu": "10",
+      "modeled_cpc_r4_msu": "25",
+      "lpar_r4_msu": {
+        "DEMOA1": "25"
+      },
+      "group_r4_msu": {},
+      "legacy_window_exceeds_new_limit": [],
+      "queue_million_su": "0",
+      "workloads": [
+        {
+          "lpar": "DEMOA1",
+          "workload": "ONLINE",
+          "arrived_million_su": "10",
+          "executed_million_su": "10",
+          "queued_end_million_su": "0"
+        },
+        {
+          "lpar": "DEMOA1",
+          "workload": "BATCH",
+          "arrived_million_su": "0",
+          "executed_million_su": "0",
+          "queued_end_million_su": "0"
+        }
+      ]
+    }
+  ]
+}

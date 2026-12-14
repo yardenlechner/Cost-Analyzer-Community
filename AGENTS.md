@@ -16,6 +16,9 @@ Use one trusted commit of `yardenlechner/Cost-Analyzer-Community` throughout. Re
 3. For text-only copies run `python native_setup.py`. It creates the four missing synthetic RDW files. A text-only copy supports native Studio. The browser-only distribution and full regression suite need additional files from the complete checkout.
 4. Install the pinned DuckDB wheel as described in [Install and launch](SITE-INSTALL.md#install-and-launch). Use the approved package index or offline wheelhouse. Studio needs no npm, PyArrow or Pyodide in this mode.
 5. Run `python start.py --check-site`. Expect exit code 0 with 48 intervals and 12 registrations in Store and Studio. Stop on failure and explain the first failed stage.
+6. Run `python verify_reports.py`. Expect `OK generated capacity (14 files)` and `OK generated operations (32 files)` with exit code 0. Report the first differing file on failure. Leave the expected hashes unchanged. The two saved output directories are optional for a text-only transfer.
+
+Use [architecture](ARCHITECTURE.md) to locate the producer, [the dictionary](DATA-DICTIONARY.md) for calculation rules, [the catalog](REPORT-CATALOG.md) to check flags and [the examples](REFERENCE-RESULTS/README.md) to trace a mismatch. Copy the original implementation from the trusted revision. Never infer missing source from a screenshot or tune a calculation to match one sample.
 
 ## 3. Prove the workflow
 

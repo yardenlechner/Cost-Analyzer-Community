@@ -22,6 +22,10 @@ In **History**, import `examples/synthetic70.rdw` and `examples/evidence89.rdw` 
 
 ## Choose a workflow
 
+**Reproduce a known result.** After setup, run `python verify_reports.py` from the source root. It regenerates two synthetic reports and checks all 46 files against the saved expectations. For a text-only copy, start with [the transfer checklist](AGENTS.md).
+
+[Architecture](ARCHITECTURE.md) · [SMF fields and calculations](DATA-DICTIONARY.md) · [Report catalog](REPORT-CATALOG.md) · [Reference results](REFERENCE-RESULTS/README.md)
+
 | Goal | Guide |
 | --- | --- |
 | Install offline or from source text | [Windows and Linux setup](SITE-INSTALL.md) · [Rebuild and verify](REBUILD.md) |

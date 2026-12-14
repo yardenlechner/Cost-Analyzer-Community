@@ -1,0 +1,11 @@
+{
+  "records_read": 60,
+  "intervals": 48,
+  "registrations": 12,
+  "licensing_evidence": {
+    "active": 12,
+    "inactive": 12,
+    "unknown": 0,
+    "unmapped_evidence_rows": 0
+  }
+}

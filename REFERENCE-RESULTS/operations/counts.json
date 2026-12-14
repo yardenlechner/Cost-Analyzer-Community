@@ -1,0 +1,13 @@
+{
+  "records_read": 200,
+  "intervals": 32,
+  "workloads": 96,
+  "registrations": 8,
+  "jobs": 64,
+  "licensing_evidence": {
+    "active": 10,
+    "inactive": 6,
+    "unknown": 0,
+    "unmapped_evidence_rows": 0
+  }
+}
