@@ -1,0 +1,210 @@
+{
+  "basis": "Raw hourly mean LAC, fixed roster and intervals. Scenario prices on observed period peaks only. No IBM billing adjustments.",
+  "duplicates": 0,
+  "missing": [],
+  "unknown_product_hours": [],
+  "hours": [
+    {
+      "cpc": "3931-02-0000000000000001",
+      "hour": "2025-01-10T08:00:00",
+      "lpar_means": {
+        "DEMOA1": "6.25"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "0",
+        "DEMO-DECLARED": "6.25"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "3931-02-0000000000000001",
+      "hour": "2025-01-10T09:00:00",
+      "lpar_means": {
+        "DEMOA1": "16.25"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "0",
+        "DEMO-DECLARED": "16.25"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "3931-02-0000000000000001",
+      "hour": "2025-01-10T10:00:00",
+      "lpar_means": {
+        "DEMOA1": "38.75"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "38.75",
+        "DEMO-DECLARED": "38.75"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [
+          "DEMOA1"
+        ],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "3931-02-0000000000000001",
+      "hour": "2025-01-10T11:00:00",
+      "lpar_means": {
+        "DEMOA1": "68.75"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "68.75",
+        "DEMO-DECLARED": "68.75"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [
+          "DEMOA1"
+        ],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "3931-02-0000000000000001",
+      "hour": "2025-01-10T12:00:00",
+      "lpar_means": {
+        "DEMOA1": "75"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "0",
+        "DEMO-DECLARED": "75"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "3931-02-0000000000000001",
+      "hour": "2025-01-10T13:00:00",
+      "lpar_means": {
+        "DEMOA1": "68"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "0",
+        "DEMO-DECLARED": "68"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "3931-02-0000000000000001",
+      "hour": "2025-01-10T14:00:00",
+      "lpar_means": {
+        "DEMOA1": "47.75"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "0",
+        "DEMO-DECLARED": "47.75"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "3931-02-0000000000000001",
+      "hour": "2025-01-10T15:00:00",
+      "lpar_means": {
+        "DEMOA1": "20.5"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "0",
+        "DEMO-DECLARED": "20.5"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    }
+  ],
+  "peaks": [
+    {
+      "cpc": "3931-02-0000000000000001",
+      "product": null,
+      "peak_msu": "75",
+      "hours": [
+        "2025-01-10T12:00:00"
+      ],
+      "coverage_complete": true,
+      "second_distinct_peak_msu": "68.75",
+      "second_distinct_hours": [
+        "2025-01-10T11:00:00"
+      ],
+      "job_window_page": "jobs-peak-1"
+    },
+    {
+      "cpc": "3931-02-0000000000000001",
+      "product": "DEMO-REGISTERED",
+      "peak_msu": "68.75",
+      "hours": [
+        "2025-01-10T11:00:00"
+      ],
+      "coverage_complete": true,
+      "active_lpars_at_first_peak": [
+        "DEMOA1"
+      ],
+      "second_distinct_peak_msu": "38.75",
+      "second_distinct_hours": [
+        "2025-01-10T10:00:00"
+      ],
+      "estimated_period_peak_charge": "68.75",
+      "currency": "DEMO",
+      "job_window_page": "product-jobs-1"
+    },
+    {
+      "cpc": "3931-02-0000000000000001",
+      "product": "DEMO-DECLARED",
+      "peak_msu": "75",
+      "hours": [
+        "2025-01-10T12:00:00"
+      ],
+      "coverage_complete": true,
+      "active_lpars_at_first_peak": [
+        "DEMOA1"
+      ],
+      "second_distinct_peak_msu": "68.75",
+      "second_distinct_hours": [
+        "2025-01-10T11:00:00"
+      ],
+      "job_window_page": "product-jobs-2"
+    }
+  ],
+  "subsecond_duration_adjustments": 0,
+  "group_peaks": []
+}

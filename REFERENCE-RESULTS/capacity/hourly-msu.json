@@ -1,0 +1,219 @@
+{
+  "unit": "MSU/h",
+  "hour_basis": "Fixed-grid site-local hour start, with equivalent UTC start when aligned.",
+  "dispatch_basis": "RMF 70-1 writer shared GP CP effective dispatch (SMF70EDT), converted by interval physical CPU service rates and normalized to one hour.",
+  "r4ha_basis": "Unadjusted hourly mean of the writer's already-rolling SMF70LAC samples.",
+  "product_basis": "LPAR activity filter only. Not product usage or billing.",
+  "products": [
+    "DEMO-REGISTERED",
+    "DEMO-DECLARED"
+  ],
+  "series": [
+    {
+      "cpc": "CPC-A",
+      "lpar": "DEMOA1",
+      "hours": [
+        {
+          "hour_local": "2025-01-10T08:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [
+            "DEMO-REGISTERED",
+            "DEMO-DECLARED"
+          ],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        },
+        {
+          "hour_local": "2025-01-10T09:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [
+            "DEMO-REGISTERED",
+            "DEMO-DECLARED"
+          ],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        },
+        {
+          "hour_local": "2025-01-10T10:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [
+            "DEMO-REGISTERED",
+            "DEMO-DECLARED"
+          ],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        },
+        {
+          "hour_local": "2025-01-10T11:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [
+            "DEMO-REGISTERED",
+            "DEMO-DECLARED"
+          ],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        }
+      ]
+    },
+    {
+      "cpc": "CPC-A",
+      "lpar": "DEMOA2",
+      "hours": [
+        {
+          "hour_local": "2025-01-10T08:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        },
+        {
+          "hour_local": "2025-01-10T09:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        },
+        {
+          "hour_local": "2025-01-10T10:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [
+            "DEMO-REGISTERED"
+          ],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        },
+        {
+          "hour_local": "2025-01-10T11:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [
+            "DEMO-REGISTERED"
+          ],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        }
+      ]
+    },
+    {
+      "cpc": "CPC-B",
+      "lpar": "DEMOB1",
+      "hours": [
+        {
+          "hour_local": "2025-01-10T08:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [
+            "DEMO-REGISTERED"
+          ],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        },
+        {
+          "hour_local": "2025-01-10T09:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [
+            "DEMO-REGISTERED"
+          ],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        },
+        {
+          "hour_local": "2025-01-10T10:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        },
+        {
+          "hour_local": "2025-01-10T11:00:00",
+          "hour_utc": null,
+          "dispatch_msu_per_hour": null,
+          "raw_mean_lac_msu_per_hour": null,
+          "active_products": [],
+          "unknown_products": [],
+          "issues": [
+            "Incomplete writer clock evidence",
+            "Skipped samples or writer clock/identity unavailable",
+            "Stable physical CPU adjustment factor unavailable",
+            "Writer not in prsm mode"
+          ]
+        }
+      ]
+    }
+  ]
+}

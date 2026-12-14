@@ -1,0 +1,223 @@
+{
+  "basis": "Modeled MVM, MSU only. Each version uses its eligible LPARs and the hourly family uses their simultaneous union. Family and version rows overlap and are not additive. No MVM charges, entitlement or contract validation.",
+  "clock_basis": "Site-local calendar month, first day inclusive to first day of next month exclusive.",
+  "configuration": {
+    "usage_period": "calendar",
+    "families": {
+      "DEMO FAMILY": [
+        "DEMO-REGISTERED",
+        "DEMO-DECLARED"
+      ]
+    },
+    "cpc_months": {
+      "CPC-A": [
+        "2025-01"
+      ]
+    }
+  },
+  "months": [
+    {
+      "usage": "2025-01",
+      "billing": null,
+      "rows": [
+        {
+          "cpc": "CPC-A",
+          "family": "DEMO FAMILY",
+          "version": null,
+          "levels": [
+            [
+              "155",
+              [
+                "2025-01-10T10:00:00"
+              ]
+            ],
+            [
+              "145",
+              [
+                "2025-01-10T11:00:00"
+              ]
+            ]
+          ],
+          "expected": 744,
+          "rankable": 4,
+          "outside_model": 740,
+          "counts": {
+            "active": 4,
+            "inactive": 0,
+            "excluded": 0,
+            "unknown_activity": 0,
+            "missing_capacity": 0
+          },
+          "hours": [
+            {
+              "hour": "2025-01-10T08:00:00",
+              "status": "active",
+              "msu": "70",
+              "lpars": {
+                "DEMOA1": "70"
+              }
+            },
+            {
+              "hour": "2025-01-10T09:00:00",
+              "status": "active",
+              "msu": "85",
+              "lpars": {
+                "DEMOA1": "85"
+              }
+            },
+            {
+              "hour": "2025-01-10T10:00:00",
+              "status": "active",
+              "msu": "155",
+              "lpars": {
+                "DEMOA1": "100",
+                "DEMOA2": "55"
+              }
+            },
+            {
+              "hour": "2025-01-10T11:00:00",
+              "status": "active",
+              "msu": "145",
+              "lpars": {
+                "DEMOA1": "80",
+                "DEMOA2": "65"
+              }
+            }
+          ]
+        },
+        {
+          "cpc": "CPC-A",
+          "family": "DEMO FAMILY",
+          "version": "DEMO-REGISTERED",
+          "levels": [
+            [
+              "155",
+              [
+                "2025-01-10T10:00:00"
+              ]
+            ],
+            [
+              "145",
+              [
+                "2025-01-10T11:00:00"
+              ]
+            ]
+          ],
+          "expected": 744,
+          "rankable": 4,
+          "outside_model": 740,
+          "counts": {
+            "active": 4,
+            "inactive": 0,
+            "excluded": 0,
+            "unknown_activity": 0,
+            "missing_capacity": 0
+          },
+          "hours": [
+            {
+              "hour": "2025-01-10T08:00:00",
+              "status": "active",
+              "msu": "70",
+              "lpars": {
+                "DEMOA1": "70"
+              }
+            },
+            {
+              "hour": "2025-01-10T09:00:00",
+              "status": "active",
+              "msu": "85",
+              "lpars": {
+                "DEMOA1": "85"
+              }
+            },
+            {
+              "hour": "2025-01-10T10:00:00",
+              "status": "active",
+              "msu": "155",
+              "lpars": {
+                "DEMOA1": "100",
+                "DEMOA2": "55"
+              }
+            },
+            {
+              "hour": "2025-01-10T11:00:00",
+              "status": "active",
+              "msu": "145",
+              "lpars": {
+                "DEMOA1": "80",
+                "DEMOA2": "65"
+              }
+            }
+          ]
+        },
+        {
+          "cpc": "CPC-A",
+          "family": "DEMO FAMILY",
+          "version": "DEMO-DECLARED",
+          "levels": [
+            [
+              "100",
+              [
+                "2025-01-10T10:00:00"
+              ]
+            ],
+            [
+              "85",
+              [
+                "2025-01-10T09:00:00"
+              ]
+            ]
+          ],
+          "expected": 744,
+          "rankable": 4,
+          "outside_model": 740,
+          "counts": {
+            "active": 4,
+            "inactive": 0,
+            "excluded": 0,
+            "unknown_activity": 0,
+            "missing_capacity": 0
+          },
+          "hours": [
+            {
+              "hour": "2025-01-10T08:00:00",
+              "status": "active",
+              "msu": "70",
+              "lpars": {
+                "DEMOA1": "70"
+              }
+            },
+            {
+              "hour": "2025-01-10T09:00:00",
+              "status": "active",
+              "msu": "85",
+              "lpars": {
+                "DEMOA1": "85"
+              }
+            },
+            {
+              "hour": "2025-01-10T10:00:00",
+              "status": "active",
+              "msu": "100",
+              "lpars": {
+                "DEMOA1": "100"
+              }
+            },
+            {
+              "hour": "2025-01-10T11:00:00",
+              "status": "active",
+              "msu": "80",
+              "lpars": {
+                "DEMOA1": "80"
+              }
+            }
+          ]
+        }
+      ],
+      "usage_period": "calendar",
+      "period_start": "2025-01-01T00:00:00",
+      "period_end_exclusive": "2025-02-01T00:00:00",
+      "expected_hours": 744
+    }
+  ]
+}

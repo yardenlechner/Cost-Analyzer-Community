@@ -1,0 +1,208 @@
+{
+  "cpc": "3931-02-0000000000000001",
+  "lpars": [
+    "DEMOA1"
+  ],
+  "peak_hour": "2025-01-10T12:00:00",
+  "window_start": "2025-01-10T09:00:00",
+  "window_end_exclusive": "2025-01-10T13:00:00",
+  "hours": [
+    "2025-01-10T09:00:00",
+    "2025-01-10T10:00:00",
+    "2025-01-10T11:00:00",
+    "2025-01-10T12:00:00"
+  ],
+  "rank_by": "cpt",
+  "jobs": [
+    {
+      "peak_contribution_rank": 1,
+      "observed_peak_contribution_msu": "40",
+      "conversion_issues": [],
+      "lpar": "DEMOA1",
+      "sid": "DM01",
+      "job": "BATCH001",
+      "jes_id": "JOB00001",
+      "reader_start_local": "2025-01-10T08:00:00",
+      "rank": 1,
+      "intervals": 16,
+      "invalid_timers": {},
+      "by_hour": [
+        {
+          "cpt_seconds": "0",
+          "srb_seconds": "0",
+          "observed_cpt_plus_cps_seconds": "0",
+          "observed_gp_msu": "0",
+          "observed_peak_contribution_msu": "0",
+          "rates_million_su_per_second": [
+            "0.1"
+          ],
+          "conversion_issues": []
+        },
+        {
+          "cpt_seconds": "800",
+          "srb_seconds": "0",
+          "observed_cpt_plus_cps_seconds": "800",
+          "observed_gp_msu": "80",
+          "observed_peak_contribution_msu": "20",
+          "rates_million_su_per_second": [
+            "0.1"
+          ],
+          "conversion_issues": []
+        },
+        {
+          "cpt_seconds": "800",
+          "srb_seconds": "0",
+          "observed_cpt_plus_cps_seconds": "800",
+          "observed_gp_msu": "80",
+          "observed_peak_contribution_msu": "20",
+          "rates_million_su_per_second": [
+            "0.1"
+          ],
+          "conversion_issues": []
+        },
+        {
+          "cpt_seconds": "0",
+          "srb_seconds": "0",
+          "observed_cpt_plus_cps_seconds": "0",
+          "observed_gp_msu": "0",
+          "observed_peak_contribution_msu": "0",
+          "rates_million_su_per_second": [
+            "0.1"
+          ],
+          "conversion_issues": []
+        }
+      ],
+      "cpt_seconds": "1600",
+      "srb_seconds": "0"
+    },
+    {
+      "peak_contribution_rank": 2,
+      "observed_peak_contribution_msu": "32.5",
+      "conversion_issues": [],
+      "lpar": "DEMOA1",
+      "sid": "DM01",
+      "job": "ONLINE01",
+      "jes_id": "JOB00002",
+      "reader_start_local": "2025-01-10T08:00:00",
+      "rank": 2,
+      "intervals": 16,
+      "invalid_timers": {},
+      "by_hour": [
+        {
+          "cpt_seconds": "400",
+          "srb_seconds": "0",
+          "observed_cpt_plus_cps_seconds": "400",
+          "observed_gp_msu": "40",
+          "observed_peak_contribution_msu": "10",
+          "rates_million_su_per_second": [
+            "0.1"
+          ],
+          "conversion_issues": []
+        },
+        {
+          "cpt_seconds": "400",
+          "srb_seconds": "0",
+          "observed_cpt_plus_cps_seconds": "400",
+          "observed_gp_msu": "40",
+          "observed_peak_contribution_msu": "10",
+          "rates_million_su_per_second": [
+            "0.1"
+          ],
+          "conversion_issues": []
+        },
+        {
+          "cpt_seconds": "400",
+          "srb_seconds": "0",
+          "observed_cpt_plus_cps_seconds": "400",
+          "observed_gp_msu": "40",
+          "observed_peak_contribution_msu": "10",
+          "rates_million_su_per_second": [
+            "0.1"
+          ],
+          "conversion_issues": []
+        },
+        {
+          "cpt_seconds": "100",
+          "srb_seconds": "0",
+          "observed_cpt_plus_cps_seconds": "100",
+          "observed_gp_msu": "10",
+          "observed_peak_contribution_msu": "2.5",
+          "rates_million_su_per_second": [
+            "0.1"
+          ],
+          "conversion_issues": []
+        }
+      ],
+      "cpt_seconds": "1300",
+      "srb_seconds": "0"
+    }
+  ],
+  "identified_run_sum_msu": "72.5",
+  "mapped_captured_by_hour": [
+    {
+      "cpt_seconds": "400",
+      "srb_seconds": "0",
+      "observed_cpt_plus_cps_seconds": "400",
+      "observed_gp_msu": "40",
+      "observed_peak_contribution_msu": "10",
+      "rates_million_su_per_second": [
+        "0.1"
+      ],
+      "conversion_issues": []
+    },
+    {
+      "cpt_seconds": "1200",
+      "srb_seconds": "0",
+      "observed_cpt_plus_cps_seconds": "1200",
+      "observed_gp_msu": "120",
+      "observed_peak_contribution_msu": "30",
+      "rates_million_su_per_second": [
+        "0.1"
+      ],
+      "conversion_issues": []
+    },
+    {
+      "cpt_seconds": "1200",
+      "srb_seconds": "0",
+      "observed_cpt_plus_cps_seconds": "1200",
+      "observed_gp_msu": "120",
+      "observed_peak_contribution_msu": "30",
+      "rates_million_su_per_second": [
+        "0.1"
+      ],
+      "conversion_issues": []
+    },
+    {
+      "cpt_seconds": "100",
+      "srb_seconds": "0",
+      "observed_cpt_plus_cps_seconds": "100",
+      "observed_gp_msu": "10",
+      "observed_peak_contribution_msu": "2.5",
+      "rates_million_su_per_second": [
+        "0.1"
+      ],
+      "conversion_issues": []
+    }
+  ],
+  "quality": {
+    "input_rows": 64,
+    "rows_overlapping_window_before_deduplication": 32,
+    "mapped_interval_rows": 32,
+    "zero_duration_rows": 0,
+    "other_cpc_or_lpar_rows": 0,
+    "exact_duplicate_rows": 0,
+    "prorated_rows": 0,
+    "invalid_mapped_timers": {},
+    "lpars_with_records": [
+      "DEMOA1"
+    ],
+    "lpars_without_records": [],
+    "complete_job_capture": null,
+    "unassigned": {}
+  },
+  "cpc_peak_context": {
+    "raw_lac_peak_msu": "75",
+    "identified_run_sum_msu": "72.5",
+    "unconvertible_runs": 0
+  }
+}

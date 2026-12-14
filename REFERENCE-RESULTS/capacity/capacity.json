@@ -1,0 +1,262 @@
+{
+  "basis": "Raw hourly mean LAC, fixed roster and intervals. Scenario prices on observed period peaks only. No IBM billing adjustments.",
+  "duplicates": 0,
+  "missing": [],
+  "unknown_product_hours": [],
+  "hours": [
+    {
+      "cpc": "CPC-A",
+      "hour": "2025-01-10T08:00:00",
+      "lpar_means": {
+        "DEMOA1": "70",
+        "DEMOA2": "65"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "70",
+        "DEMO-DECLARED": "70"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [
+          "DEMOA1"
+        ],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "CPC-B",
+      "hour": "2025-01-10T08:00:00",
+      "lpar_means": {
+        "DEMOB1": "85"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "85",
+        "DEMO-DECLARED": "0"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [
+          "DEMOB1"
+        ],
+        "DEMO-DECLARED": []
+      }
+    },
+    {
+      "cpc": "CPC-A",
+      "hour": "2025-01-10T09:00:00",
+      "lpar_means": {
+        "DEMOA1": "85",
+        "DEMOA2": "60"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "85",
+        "DEMO-DECLARED": "85"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [
+          "DEMOA1"
+        ],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "CPC-B",
+      "hour": "2025-01-10T09:00:00",
+      "lpar_means": {
+        "DEMOB1": "76"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "76",
+        "DEMO-DECLARED": "0"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [
+          "DEMOB1"
+        ],
+        "DEMO-DECLARED": []
+      }
+    },
+    {
+      "cpc": "CPC-A",
+      "hour": "2025-01-10T10:00:00",
+      "lpar_means": {
+        "DEMOA1": "100",
+        "DEMOA2": "55"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "155",
+        "DEMO-DECLARED": "100"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [
+          "DEMOA1",
+          "DEMOA2"
+        ],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "CPC-B",
+      "hour": "2025-01-10T10:00:00",
+      "lpar_means": {
+        "DEMOB1": "93"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "0",
+        "DEMO-DECLARED": "0"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [],
+        "DEMO-DECLARED": []
+      }
+    },
+    {
+      "cpc": "CPC-A",
+      "hour": "2025-01-10T11:00:00",
+      "lpar_means": {
+        "DEMOA1": "80",
+        "DEMOA2": "65"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "145",
+        "DEMO-DECLARED": "80"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [
+          "DEMOA1",
+          "DEMOA2"
+        ],
+        "DEMO-DECLARED": [
+          "DEMOA1"
+        ]
+      }
+    },
+    {
+      "cpc": "CPC-B",
+      "hour": "2025-01-10T11:00:00",
+      "lpar_means": {
+        "DEMOB1": "107"
+      },
+      "product_means": {
+        "DEMO-REGISTERED": "0",
+        "DEMO-DECLARED": "0"
+      },
+      "complete": true,
+      "active_product_lpars": {
+        "DEMO-REGISTERED": [],
+        "DEMO-DECLARED": []
+      }
+    }
+  ],
+  "peaks": [
+    {
+      "cpc": "CPC-A",
+      "product": null,
+      "peak_msu": "155",
+      "hours": [
+        "2025-01-10T10:00:00"
+      ],
+      "coverage_complete": true,
+      "second_distinct_peak_msu": "145",
+      "second_distinct_hours": [
+        "2025-01-10T09:00:00",
+        "2025-01-10T11:00:00"
+      ]
+    },
+    {
+      "cpc": "CPC-A",
+      "product": "DEMO-REGISTERED",
+      "peak_msu": "155",
+      "hours": [
+        "2025-01-10T10:00:00"
+      ],
+      "coverage_complete": true,
+      "active_lpars_at_first_peak": [
+        "DEMOA1",
+        "DEMOA2"
+      ],
+      "second_distinct_peak_msu": "145",
+      "second_distinct_hours": [
+        "2025-01-10T11:00:00"
+      ],
+      "estimated_period_peak_charge": null,
+      "currency": "DEMO",
+      "mvm_price_withheld": true
+    },
+    {
+      "cpc": "CPC-A",
+      "product": "DEMO-DECLARED",
+      "peak_msu": "100",
+      "hours": [
+        "2025-01-10T10:00:00"
+      ],
+      "coverage_complete": true,
+      "active_lpars_at_first_peak": [
+        "DEMOA1"
+      ],
+      "second_distinct_peak_msu": "85",
+      "second_distinct_hours": [
+        "2025-01-10T09:00:00"
+      ]
+    },
+    {
+      "cpc": "CPC-B",
+      "product": null,
+      "peak_msu": "107",
+      "hours": [
+        "2025-01-10T11:00:00"
+      ],
+      "coverage_complete": true,
+      "second_distinct_peak_msu": "93",
+      "second_distinct_hours": [
+        "2025-01-10T10:00:00"
+      ]
+    },
+    {
+      "cpc": "CPC-B",
+      "product": "DEMO-REGISTERED",
+      "peak_msu": "85",
+      "hours": [
+        "2025-01-10T08:00:00"
+      ],
+      "coverage_complete": true,
+      "active_lpars_at_first_peak": [
+        "DEMOB1"
+      ],
+      "second_distinct_peak_msu": "76",
+      "second_distinct_hours": [
+        "2025-01-10T09:00:00"
+      ],
+      "estimated_period_peak_charge": "85",
+      "currency": "DEMO"
+    },
+    {
+      "cpc": "CPC-B",
+      "product": "DEMO-DECLARED",
+      "peak_msu": "0",
+      "hours": [
+        "2025-01-10T08:00:00",
+        "2025-01-10T09:00:00",
+        "2025-01-10T10:00:00",
+        "2025-01-10T11:00:00"
+      ],
+      "coverage_complete": true,
+      "active_lpars_at_first_peak": [],
+      "second_distinct_peak_msu": null,
+      "second_distinct_hours": []
+    }
+  ],
+  "subsecond_duration_adjustments": 0,
+  "group_peaks": []
+}

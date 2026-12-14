@@ -1,0 +1,784 @@
+{
+  "rows": 16,
+  "matched_writer_intervals": 32,
+  "basis": "Captured general-purpose application seconds from RMF 72-3 service classes times matching 70-1 software rate",
+  "unattributed_msu": null,
+  "residual_status": "see hourly GP control for the measured dispatch difference",
+  "gp_control": {
+    "hours": [
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T06:00:00+00:00",
+        "hour_local": "2025-01-10T08:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "400",
+        "dispatch_gp_seconds": "500",
+        "difference_seconds": "100",
+        "capture_percent": "80",
+        "captured_million_su": "40",
+        "dispatch_million_su": "50",
+        "difference_million_su": "10",
+        "total_dispatch_gp_seconds": "508",
+        "ibm_capture_percent": "78.74015748",
+        "total_difference_seconds": "108",
+        "total_dispatch_million_su": "50.8",
+        "total_difference_million_su": "10.8",
+        "status": "compared",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748"
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748",
+              "workloads": [
+                "ONLINE"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0",
+              "workloads": [
+                "BATCH"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T07:00:00+00:00",
+        "hour_local": "2025-01-10T09:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "400",
+        "dispatch_gp_seconds": "500",
+        "difference_seconds": "100",
+        "capture_percent": "80",
+        "captured_million_su": "40",
+        "dispatch_million_su": "50",
+        "difference_million_su": "10",
+        "total_dispatch_gp_seconds": "508",
+        "ibm_capture_percent": "78.74015748",
+        "total_difference_seconds": "108",
+        "total_dispatch_million_su": "50.8",
+        "total_difference_million_su": "10.8",
+        "status": "compared",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748"
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748",
+              "workloads": [
+                "ONLINE"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0",
+              "workloads": [
+                "BATCH"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "100",
+              "total_dispatch_percent": "78.74015748"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T08:00:00+00:00",
+        "hour_local": "2025-01-10T10:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "1200",
+        "dispatch_gp_seconds": "1000",
+        "difference_seconds": "-200",
+        "capture_percent": "120",
+        "captured_million_su": "120",
+        "dispatch_million_su": "100",
+        "difference_million_su": "-20",
+        "total_dispatch_gp_seconds": "1008",
+        "ibm_capture_percent": "119.047619048",
+        "total_difference_seconds": "-192",
+        "total_dispatch_million_su": "100.8",
+        "total_difference_million_su": "-19.2",
+        "status": "captured_exceeds_dispatch",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "captured_percent": "66.666666667",
+              "total_dispatch_percent": "79.365079365"
+            },
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "33.333333333",
+              "total_dispatch_percent": "39.682539683"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "captured_percent": "66.666666667",
+              "total_dispatch_percent": "79.365079365",
+              "workloads": [
+                "BATCH"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "33.333333333",
+              "total_dispatch_percent": "39.682539683",
+              "workloads": [
+                "ONLINE"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "1200",
+              "million_su": "120",
+              "captured_percent": "100",
+              "total_dispatch_percent": "119.047619048"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T09:00:00+00:00",
+        "hour_local": "2025-01-10T11:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "1200",
+        "dispatch_gp_seconds": "1200",
+        "difference_seconds": "0",
+        "capture_percent": "100",
+        "captured_million_su": "120",
+        "dispatch_million_su": "120",
+        "difference_million_su": "0",
+        "total_dispatch_gp_seconds": "1208",
+        "ibm_capture_percent": "99.337748344",
+        "total_difference_seconds": "8",
+        "total_dispatch_million_su": "120.8",
+        "total_difference_million_su": "0.8",
+        "status": "compared",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "captured_percent": "66.666666667",
+              "total_dispatch_percent": "66.225165563"
+            },
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "33.333333333",
+              "total_dispatch_percent": "33.112582781"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "captured_percent": "66.666666667",
+              "total_dispatch_percent": "66.225165563",
+              "workloads": [
+                "BATCH"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "400",
+              "million_su": "40",
+              "captured_percent": "33.333333333",
+              "total_dispatch_percent": "33.112582781",
+              "workloads": [
+                "ONLINE"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "1200",
+              "million_su": "120",
+              "captured_percent": "100",
+              "total_dispatch_percent": "99.337748344"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T10:00:00+00:00",
+        "hour_local": "2025-01-10T12:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "100",
+        "dispatch_gp_seconds": "100",
+        "difference_seconds": "0",
+        "capture_percent": "100",
+        "captured_million_su": "10",
+        "dispatch_million_su": "10",
+        "difference_million_su": "0",
+        "total_dispatch_gp_seconds": "108",
+        "ibm_capture_percent": "92.592592593",
+        "total_difference_seconds": "8",
+        "total_dispatch_million_su": "10.8",
+        "total_difference_million_su": "0.8",
+        "status": "compared",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": "92.592592593"
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": "92.592592593",
+              "workloads": [
+                "ONLINE"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0",
+              "workloads": [
+                "BATCH"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": "92.592592593"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T11:00:00+00:00",
+        "hour_local": "2025-01-10T13:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "100",
+        "dispatch_gp_seconds": "200",
+        "difference_seconds": "100",
+        "capture_percent": "50",
+        "captured_million_su": "10",
+        "dispatch_million_su": "20",
+        "difference_million_su": "10",
+        "total_dispatch_gp_seconds": "208",
+        "ibm_capture_percent": "48.076923077",
+        "total_difference_seconds": "108",
+        "total_dispatch_million_su": "20.8",
+        "total_difference_million_su": "10.8",
+        "status": "compared",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": "48.076923077"
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": "48.076923077",
+              "workloads": [
+                "ONLINE"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0",
+              "workloads": [
+                "BATCH"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": "48.076923077"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T12:00:00+00:00",
+        "hour_local": "2025-01-10T14:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "100",
+        "dispatch_gp_seconds": "400",
+        "difference_seconds": "300",
+        "capture_percent": "25",
+        "captured_million_su": "10",
+        "dispatch_million_su": "40",
+        "difference_million_su": "30",
+        "total_dispatch_gp_seconds": "408",
+        "ibm_capture_percent": "24.509803922",
+        "total_difference_seconds": "308",
+        "total_dispatch_million_su": "40.8",
+        "total_difference_million_su": "30.8",
+        "status": "compared",
+        "issues": [],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": "24.509803922"
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0"
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": "24.509803922",
+              "workloads": [
+                "ONLINE"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": "0",
+              "workloads": [
+                "BATCH"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": "24.509803922"
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      },
+      {
+        "cpc": "3931-02-0000000000000001",
+        "lpar": "DEMOA1",
+        "hour_utc": "2025-01-10T13:00:00+00:00",
+        "hour_local": "2025-01-10T15:00:00",
+        "local_hour_candidates": [],
+        "intervals": 4,
+        "captured_gp_seconds": "100",
+        "dispatch_gp_seconds": null,
+        "difference_seconds": null,
+        "capture_percent": null,
+        "captured_million_su": "10",
+        "dispatch_million_su": null,
+        "difference_million_su": null,
+        "total_dispatch_gp_seconds": null,
+        "ibm_capture_percent": null,
+        "total_difference_seconds": null,
+        "total_dispatch_million_su": null,
+        "total_difference_million_su": null,
+        "status": "unresolved",
+        "issues": [
+          "nonshared_or_unknown_cp_weight"
+        ],
+        "breakdowns": {
+          "workload_name": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": null
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": null
+            }
+          ],
+          "service_class": [
+            {
+              "policy": "POLICY",
+              "name": "ONLINE",
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": null,
+              "workloads": [
+                "ONLINE"
+              ]
+            },
+            {
+              "policy": "POLICY",
+              "name": "BATCH",
+              "gp_seconds": "0",
+              "million_su": "0",
+              "captured_percent": "0",
+              "total_dispatch_percent": null,
+              "workloads": [
+                "BATCH"
+              ]
+            }
+          ],
+          "importance": [
+            {
+              "policy": "POLICY",
+              "importance": null,
+              "evidence_status": "unknown",
+              "raw_importance_values": [
+                0
+              ],
+              "issues": [
+                "missing_goal_metadata"
+              ],
+              "period_observations": 8,
+              "gp_seconds": "100",
+              "million_su": "10",
+              "captured_percent": "100",
+              "total_dispatch_percent": null
+            }
+          ],
+          "report_class": [
+            {
+              "policy": "POLICY",
+              "name": "OVERLAP",
+              "gp_seconds": "800",
+              "million_su": "80",
+              "observed_intervals": 4
+            }
+          ],
+          "report_class_issues": []
+        }
+      }
+    ],
+    "scope": "Recorded RMF 72-3 service-class GP time against the same writer's shared-CP dispatch in RMF 70-1. The GP capture ratio uses total dispatch (PDT); the separate effective comparison uses EDT. Both differences subtract captured time. These hourly measurements are not product allocations or billed MSU.",
+    "breakdown_scope": {
+      "basis": "CPC, LPAR and UTC hour from matched RMF 70-1 and 72-3 writer intervals",
+      "additive_within_view": [
+        "workload_name",
+        "service_class",
+        "importance"
+      ],
+      "overlapping_view": "report_class",
+      "unsupported": [
+        "suite",
+        "subsystem_address_space",
+        "tenant_report_class"
+      ],
+      "importance_scope": "Recorded service-class-period R723CIMP values with a compatible R723CRGF goal. Raw 0 is not ranked and does not identify the goal type. Unknown contains measured captured work with unconfirmed importance, not dispatch outside the capture.",
+      "normalization": "zIIP and zAAP removed. Captures with zCBP execution are outside the supported basis. The reader does not detect zCBP or automatically withhold affected figures.",
+      "period_availability": "Service views retain the existing profile checks. Ordinary report classes also require the resource consumption available flag (R723CADF) on every recorded period."
+    }
+  },
+  "scope": "Captured workloads only; measured R4HA, billable utilization and workload-model peaks are distinct"
+}
