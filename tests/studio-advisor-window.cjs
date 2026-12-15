@@ -55,7 +55,7 @@ assert.equal(evaluate(precise, '0', {...plan, id:'absent'}).changed, 0);
     for (const width of [1360, 390]) {
       const page = await browser.newPage({viewport:{width, height:850}, timezoneId:'America/Los_Angeles'});
       page.on('pageerror', e => errors.push(e.message));
-      const studio = selector => page.locator('#studio').locator(selector);
+      const studio = selector => page.locator('#studio-ui').locator(selector);
       const select = (key, value) => studio('#window-' + key).selectOption(value);
       const result = () => studio('#window-result').innerText();
       await page.goto(`http://127.0.0.1:${port}/`);

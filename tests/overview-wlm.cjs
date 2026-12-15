@@ -1,4 +1,5 @@
 /* Browser acceptance through the hosted build's standard Overview and upload form. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, rmSync, readFileSync, copyFileSync} = require('node:fs');
@@ -39,7 +40,7 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     const open = at('#open-wlm');
     const batch = () => at('#wlm-table tbody tr').filter({hasText: 'BATCH'}).locator('td').allTextContents();
     const analyze = async name => {
-      await at('[data-view="analyze"]').click();
+      await openTool(page, 'analyze');
       await at('#smf-files').setInputFiles(file(name));
       await at('[name="model"]').setInputFiles(file('config.json'));
       await at('[name="mapping"]').setInputFiles(file('map.csv'));
@@ -113,7 +114,7 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     };
     const coverage = hour => at('#jobs-coverage tbody tr').filter({hasText: hour}).locator('td').allTextContents();
     const runs = at('#jobs-runs');
-    await at('[data-view=analyze]').click();
+    await openTool(page, 'analyze');
     await map.setInputFiles(file('workload-job-map.csv'));
     await at('#run-analysis').click();
     await wait(page, '#announcement', 'requires a SID map');
@@ -165,13 +166,13 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     assert.match(await runs.innerText(), /OTHERJOB/);
     await at('#back-jobs').click();
     assert.equal(await at('#lpar').inputValue(), 'DEMOA2');
-    await at('[data-view="reports"]').click();
+    await openTool(page, 'reports');
     for (const [selector, name] of [['#zip-download', 'full.zip'], ['#usage-download', 'usage.json']]) {
       const [download] = await Promise.all([page.waitForEvent('download'), at(selector).click()]);
       await download.saveAs(file(name));
     }
     assert.doesNotMatch(readFileSync(file('usage.json'), 'utf8'), /BATCH|gp_seconds|workload-rollup|CROSSJOB|workload_jobs/);
-    await at('[data-view="overview"]').click();
+    await openTool(page, 'overview');
     for (const name of ['full.zip', 'usage.json']) {
       await at('#saved-report').setInputFiles(file(name));
       await wait(page, '#source-name', name);
@@ -183,7 +184,7 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
       assert.equal(await runs.textContent(), '');
       assert.equal(await at('#report-frame').getAttribute('srcdoc'), null);
     }
-    await at('[data-view=analyze]').click();
+    await openTool(page, 'analyze');
     await jobWindows.check();
     await at('[name=job_hours]').fill(local(14));
     await runAgain('unmapped.rdw');
@@ -195,7 +196,7 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     await open.click();
     await inspect('BATCH', 'DEMOA2');
     assert.match(await at('#jobs-scope').innerText(), /DEMOA2.*14:00.*11:00.*15:00/);
-    await at('[data-view=analyze]').click();
+    await openTool(page, 'analyze');
     await at('#clear-session').click();
     assert.equal(await at('#jobs-coverage').textContent(), '');
     assert.equal(await at('[name=job_hours]').inputValue(), '');
@@ -207,7 +208,7 @@ with open(sys.argv[1], 'rb') as src, open(sys.argv[2], 'wb') as dest:
     await analyze('no72.rdw');
     assert.match(await at('#wlm-note').innerText(), /DEMOA1.*No matching RMF 72-3.*Check SMF/);
     assert.ok(await open.isHidden());
-    await at('[data-view="analyze"]').click();
+    await openTool(page, 'analyze');
     await at('#clear-session').click();
     assert.equal(await at('#wlm-note').textContent(), '');
     assert.ok(!await at('[name="workload_rollup"]').isChecked());

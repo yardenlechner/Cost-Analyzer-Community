@@ -1,0 +1,404 @@
+"""Stream verified SMF framing. Consume to EOF before committing any results."""
+import argparse
+import calendar
+import gzip
+import hashlib
+import tempfile
+from contextlib import closing, nullcontext
+from copy import copy
+from pathlib import Path
+import json
+import os
+import re
+import struct
+import zipfile
+import zlib
+from datetime import date, timedelta
+from functools import lru_cache
+
+MAX_EXPANDED = 128 * 1024**3
+MAX_DIRECTORY = 1024**2
+MAX_ENTRIES = 256
+MAX_KEYS = 4096
+PROBE = 1024**2
+TYPES = (30, 70, 72, 89)
+WORD = struct.Struct(">H").unpack_from
+HEADER = struct.Struct(">BBI4s").unpack_from
+HINT = ("Check for missing RDW headers or text conversion. Transfer again in Binary mode. "
+        "For z/OS FTP, verify SITE RDW succeeded on the same connection as RETR.")
+
+
+class IntakeError(ValueError):
+    """Safe diagnostic for display without path or record contents."""
+
+
+@lru_cache(maxsize=1024)
+def _date(packed):
+    digits = packed.hex()
+    if digits[0] == '0' and digits[-1] == 'f' and digits[1:-1].isdigit():
+        year = 1900 + int(digits[1:4])
+        day = int(digits[4:7])
+        if 1 <= day <= 365 + calendar.isleap(year):
+            return (date(year, 1, 1) + timedelta(days=day-1)).isoformat()
+    return None
+
+
+def _header(data, pos=4):
+    if len(data) < pos + 14:
+        raise IntakeError("Short SMF header.")
+    flags, kind, ticks, packed = HEADER(data, pos)
+    subtype = None
+    if flags & 64 or kind in TYPES:
+        if len(data) < pos + 20:
+            raise IntakeError("Short SMF subtype header.")
+        subtype = WORD(data, pos+18)[0]
+    if ticks == 0 and packed == b'\0'*4 and kind in TYPES:
+        return kind, subtype, None
+    day = _date(packed)
+    if not day or ticks >= 8640000:
+        raise IntakeError("Invalid SMF date or time.")
+    return kind, subtype, (day, ticks)
+
+
+def _stamp(pair):
+    if pair:
+        day, ticks = pair
+        seconds, fraction = divmod(ticks, 100)
+        hours, remainder = divmod(seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        return f"{day}T{hours:02}:{minutes:02}:{seconds:02}.{fraction:02}"
+
+
+# Standard timestamp ending in packed F (or a synthetic blank), then EBCDIC SID.
+_SID = re.compile(rb'(?=(?:[\x0f\x1f\x2f\x3f\x4f\x5f\x6f\x7f\x8f\x9f]|\x00)'
+                  rb'[\xc1-\xc9\xd1-\xd9\xe2-\xe9\xf0-\xf9\x5b\x7b\x7c]'
+                  rb'[\x40\xc1-\xc9\xd1-\xd9\xe2-\xe9\xf0-\xf9\x5b\x7b\x7c]{3})')
+
+
+def candidate_offsets(sample):
+    """Hypotheses only. Never synthesize records, boundaries or descriptor bytes."""
+    sample = sample[:PROBE]
+    offsets = []
+    minimum = 0
+    for match in _SID.finditer(sample):
+        pos = match.start()-9
+        if pos < minimum:
+            continue
+        if pos - (offsets[-1] if offsets else 0) > 65531 or (not offsets and pos):
+            break
+        try:
+            _, subtype, _ = _header(sample, pos)
+        except IntakeError:
+            continue
+        offsets.append(pos)
+        minimum = pos + (20 if subtype is not None else 14)
+        if len(offsets) == MAX_KEYS:
+            break
+    return offsets
+
+
+class _ZipSource:
+    """Bound directory reads before ZipFile allocates its in-memory index."""
+    def __init__(self, raw):
+        self.raw = raw
+        self.seek = raw.seek
+        self.tell = raw.tell
+        self.seekable = raw.seekable
+        self.size = os.fstat(raw.fileno()).st_size
+
+    def read(self, n=-1):
+        if (self.size-self.tell() if n < 0 else n) > MAX_DIRECTORY:
+            raise IntakeError("ZIP directory exceeds 1 MiB. Split the archive.")
+        return self.raw.read(n)
+
+
+def _members(raw, stats):
+    magic = raw.peek(4)[:4]
+    if magic[:3] == b'\x1f\x8b\x08':
+        stats['compression'] = 'gzip'
+        with gzip.GzipFile(fileobj=raw, mode='rb') as source:
+            yield source
+    elif magic in (b'PK\x03\x04', b'PK\x05\x06', b'PK\x07\x08'):
+        stats['compression'] = 'zip'
+        with zipfile.ZipFile(_ZipSource(raw)) as archive:
+            entries = archive.infolist()
+            if len(entries) > MAX_ENTRIES:
+                raise IntakeError("More than 256 ZIP entries. Split the archive.")
+            if sum(e.file_size for e in entries) > MAX_EXPANDED:
+                raise IntakeError("Expanded ZIP exceeds 128 GiB. Split the archive.")
+            if any(e.is_dir() and e.file_size for e in entries):
+                raise IntakeError("ZIP directory contains unexpected data.")
+            if len({e.header_offset for e in entries}) != len(entries):
+                raise IntakeError("Overlapping ZIP member offsets.")
+            files = sorted((e for e in entries if not e.is_dir()), key=lambda e: e.header_offset)
+            if not files:
+                raise IntakeError("Empty ZIP. Supply an archive containing SMF files.")
+            for i, entry in enumerate(files, 1):
+                stats.update(member=i, offset=0)
+                if entry.flag_bits & 1 or entry.compress_type not in (0, 8):
+                    raise IntakeError("Use unencrypted stored or deflated ZIP entries.")
+                # ZipExtFile otherwise silently truncates to the declared size.
+                # Permit a sentinel byte and verify the actual size as well as CRC.
+                checked = copy(entry)
+                checked.file_size += 1
+                with archive.open(checked) as source:
+                    yield source
+                    if source.tell() != entry.file_size:
+                        raise IntakeError("ZIP member length mismatch.")
+    else:
+        yield raw
+
+
+def _nested(frame):
+    if len(frame) > 32767 or frame[2]:
+        return False
+    pos = 4
+    while pos < len(frame):
+        if pos+4 > len(frame) or frame[pos+2] > 3 or frame[pos+3]:
+            return False
+        size = WORD(frame, pos)[0]
+        if size < 5:
+            return False
+        pos += size
+    return pos == len(frame)
+
+
+def _segments(source, raw, mode, stats):
+    blocked = None if mode == 'auto' else mode == 'bdw'
+    offset = 0
+    while True:
+        stats['offset'] = offset
+        desc = source.read(4)
+        if not desc:
+            if offset == 0:
+                raise IntakeError("Empty SMF input.")
+            return
+        if len(desc) != 4:
+            raise IntakeError("Truncated descriptor.")
+        size = WORD(desc)[0]
+        if size < 5 or desc[2] > 3 or desc[3]:
+            raise IntakeError("Invalid descriptor length or flags.")
+        stats['expanded'] += size
+        if stats['expanded'] > MAX_EXPANDED:
+            raise IntakeError("Expanded data exceeds 128 GiB. Split the capture.")
+        frame = desc + source.read(size-4)
+        if len(frame) != size:
+            raise IntakeError("Truncated record or block.")
+        stats['input_bytes'] = raw.tell()
+        if mode == 'auto' and not blocked:
+            nested = _nested(frame)
+            if nested:
+                if blocked is False:
+                    raise IntakeError("Mixed or ambiguous RDW/BDW framing. Split the input.")
+                try:
+                    _header(frame)
+                except IntakeError:
+                    pass
+                else:
+                    raise IntakeError("Ambiguous RDW/BDW. Specify the confirmed source framing.")
+            blocked = nested
+        if blocked:
+            if size > 32767 or desc[2]:
+                raise IntakeError("Invalid or extended BDW. Use conventional blocks.")
+            pos = 4
+            while pos < size:
+                stats['offset'] = offset + pos
+                if pos + 4 > size or frame[pos+2] > 3 or frame[pos+3]:
+                    raise IntakeError("Invalid segment descriptor inside BDW.")
+                length = WORD(frame, pos)[0]
+                if length < 5 or pos + length > size:
+                    raise IntakeError("Invalid segment length at block boundary.")
+                yield frame[pos:pos+length], True
+                pos += length
+        else:
+            if mode == 'rdw' and desc[2]:
+                raise IntakeError("Segment flag in RDW. Check for SDW framing.")
+            yield frame, False
+        offset += size
+
+
+def _records(source, raw, mode, stats):
+    pending = None
+    for segment, blocked in _segments(source, raw, mode, stats):
+        flag = segment[2]
+        if flag < 2 and pending is not None:
+            raise IntakeError("New record before the last segment.")
+        if flag == 0:
+            yield segment, blocked, False
+        elif flag == 1:
+            origin = stats['offset']
+            pending = bytearray(segment)
+        else:
+            if pending is None:
+                raise IntakeError("Continuation without a first segment.")
+            if len(pending)+len(segment)-4 > 65535:
+                raise IntakeError("Logical record exceeds 65,535 bytes.")
+            pending.extend(segment[4:])
+            if flag == 2:
+                stats['offset'] = origin
+                pending[:4] = struct.pack('>Hxx', len(pending))
+                yield bytes(pending), blocked, True
+                pending = None
+    if pending is not None:
+        stats['offset'] = origin
+        raise IntakeError("Incomplete final spanned record.")
+
+
+def stream(path, *, framing='auto', stats=None):
+    """Yield complete RDWs. A later error invalidates the whole import, including prior members."""
+    if framing not in ('auto', 'bdw', 'rdw', 'sdw'):
+        raise IntakeError("Choose auto, rdw, sdw or bdw framing.")
+    if stats is None:
+        stats = {}
+    counts = {}
+    stats.update(format=None, compression='none', records=0, spanned=0, types=counts,
+                 bytes=0, start=None, end=None, expanded=0, input_bytes=0, offset=0, member=1)
+    first = last = None
+    formats = set()
+    try:
+        with open(path, 'rb', buffering=256*1024) as raw, closing(_members(raw, stats)) as members:
+            for source in members:
+                spanned = False
+                for row, blocked, span in _records(source, raw, framing, stats):
+                    kind, subtype, stamp = _header(row)
+                    key = str(kind) if subtype is None else f'{kind}-{subtype}'
+                    if len(counts) >= MAX_KEYS and key not in counts:
+                        raise IntakeError("Over 4,096 SMF type combinations. Split the capture.")
+                    counts[key] = counts.get(key, 0) + 1
+                    if stamp:
+                        if first is None or stamp < first:
+                            first = stamp
+                        if last is None or stamp > last:
+                            last = stamp
+                    stats['records'] += 1
+                    stats['spanned'] += span
+                    stats['bytes'] += len(row)
+                    spanned |= span
+                    fmt = 'BDW' if blocked else 'SDW' if spanned else 'RDW'
+                    stats['format'] = 'Mixed' if len(formats) > 1 or (formats and fmt not in formats) else fmt
+                    yield row
+                formats.add(fmt)
+            stats['input_bytes'] = os.fstat(raw.fileno()).st_size
+    except (ValueError, OSError, EOFError, RuntimeError, zipfile.BadZipFile, zlib.error,
+            struct.error, OverflowError) as error:
+        reason = str(error) if isinstance(error, IntakeError) else (
+            "Read or archive integrity failure. Check compression, CRC and truncation.")
+        evidence = ''
+        if stats['compression'] == 'none' and not stats['records']:
+            try:
+                with open(path, 'rb') as probe:
+                    candidates = candidate_offsets(probe.read(PROBE))
+                if candidates:
+                    evidence = (f" Possible stripped RDWs. Found {len(candidates)} plausible SMF "
+                                "header(s) in the first MiB. Boundaries uncertain, no recovery applied.")
+            except OSError:
+                pass
+        member = f"ZIP member {stats['member']}, " if stats['compression']=='zip' else ''
+        raise IntakeError(f"{member}byte offset {stats['offset']}, {stats['records']} verified "
+                          f"records before failure. {reason}{evidence} {HINT}") from None
+    finally:
+        stats.update(start=_stamp(first), end=_stamp(last))
+
+
+def _inferred_payload(source, prefix):
+    kind, subtype, _ = _header(prefix, 0)
+    if len(prefix) < 24 or subtype != 1 or kind not in (70, 89):
+        raise IntakeError("Only 70-1 and 89-1 support inferred lengths. Supply --lengths.")
+    if kind == 70:
+        count = WORD(prefix, 20)[0]
+        header_end = 28 + count * 8
+    else:
+        # Only product, system and usage triplets are understood here.
+        count = 3
+        header_end = max(52, 24 + int.from_bytes(prefix[20:24], 'big'))
+    if count < 2 or header_end > 65535:
+        raise IntakeError("Invalid self-defining section length.")
+    table = source.read(header_end-28)
+    if len(table) != header_end-28:
+        raise IntakeError("Truncated triplet table.")
+    spans = []
+    for pos in range(0, count*8, 8):
+        offset, size, number = struct.unpack_from('>IHH', table, pos)
+        end = offset + size*number
+        if number:
+            if not size or offset < header_end or end > 65535:
+                raise IntakeError("Invalid section dimensions.")
+            spans.append((offset, end))
+    spans.sort()
+    if not spans or any(a[1] > b[0] for a, b in zip(spans, spans[1:])):
+        raise IntakeError("Missing or overlapping sections.")
+    tail_size = spans[-1][1] - header_end
+    tail = source.read(tail_size)
+    if len(tail) != tail_size:
+        raise IntakeError("Truncated section.")
+    return prefix + table + tail
+
+
+def restore(path, output, sha256, lengths=None):
+    """Publish only when a trusted original digest verifies every reconstructed byte."""
+    if not re.fullmatch("[a-fA-F0-9]{64}", sha256):
+        raise IntakeError("Supply the original unblocked RDW SHA-256 (64 hex digits).")
+    digest = hashlib.sha256()
+    count = 0
+    with tempfile.TemporaryDirectory(dir=Path(output).parent) as directory:
+        staged = Path(directory) / 'staged'
+        with open(path, 'rb') as source, staged.open('wb') as target, (
+                open(lengths, 'rb') if lengths else nullcontext()) as sizes:
+            while True:
+                if sizes is None:
+                    prefix = source.read(24)
+                    if not prefix:
+                        break
+                    payload = _inferred_payload(source, prefix)
+                else:
+                    line = sizes.readline(16)
+                    if not line:
+                        if source.read(1):
+                            raise IntakeError("Lengths do not cover the full input.")
+                        break
+                    if not re.fullmatch(rb'[0-9]{1,5}\r?\n?', line) or not 18 <= int(line) <= 65535:
+                        raise IntakeError("Supply one full RDW length (18 to 65535) per line.")
+                    payload = source.read(int(line)-4)
+                    if len(payload) != int(line)-4:
+                        raise IntakeError("Lengths exceed the input.")
+                    _header(payload, 0)
+                row = struct.pack('>Hxx', len(payload)+4) + payload
+                target.write(row)
+                digest.update(row)
+                count += 1
+        if not count or digest.hexdigest() != sha256.lower():
+            raise IntakeError("Original SHA-256 mismatch or empty capture. No output published.")
+        # Same filesystem, atomic and no replacement even if another process publishes first.
+        os.link(staged, output)
+    return count
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Inspect or verify stripped binary SMF.")
+    parser.add_argument('path')
+    operation = parser.add_mutually_exclusive_group(required=True)
+    operation.add_argument('--candidate-offsets', action='store_true')
+    operation.add_argument('--restore', metavar='NEW_FILE')
+    parser.add_argument('--sha256', help='Trusted SHA-256 of the original unblocked RDW file')
+    parser.add_argument('--lengths', help='One original length including RDW per line. '
+                        'Without this file, try 70-1 and 89-1 section ends only.')
+    args = parser.parse_args()
+    try:
+        if args.restore:
+            count = restore(args.path, args.restore, args.sha256 or '', args.lengths)
+            print(f"Verified {count} records against original SHA-256.")
+        else:
+            if args.sha256 or args.lengths:
+                parser.error("--sha256 and --lengths require --restore.")
+            with open(args.path, 'rb') as source:
+                data = source.read(PROBE)
+            print(json.dumps(dict(warning="Unverified candidate headers only. Record boundaries unknown.",
+                                  inspected_bytes=len(data), candidate_offsets=candidate_offsets(data))))
+    except IntakeError as error:
+        parser.error(str(error))
+    except OSError:
+        parser.error("Check input, permissions and space. Output must be new and support hard links.")
+
+
+if __name__ == '__main__':
+    main()

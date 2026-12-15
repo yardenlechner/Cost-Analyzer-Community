@@ -11,35 +11,49 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
       <p>Build a local library from SMF captures. Reopen a result or apply a new model to all saved records.</p>
     </div></div>
     <div class="grid equal">
-      <section class="panel pad stack">
-        <div class="head"><h2>Saved results</h2>
-          <button class="btn compact" id="history-refresh">${ic("refresh-cw")}Refresh</button></div>
-        <p class="small">Opening a result replaces the current files and analysis in this tab. Use the same store after a restart to find these results again.</p>
-        <p role="status" id="history-load"></p>
-        <p role="alert" id="history-error"></p>
-        <div id="history-jobs" class="stack"></div>
-      </section>
       <form class="panel pad stack">
-        <div class="head"><h2>New analysis</h2>${badge("On this device", "neutral", "lock-keyhole")}</div>
+        <div class="head"><h2>SMF import &amp; analysis</h2>${badge("On this device", "neutral", "lock-keyhole")}</div>
         <fieldset class="stack">
           <label class="history-check"><input type="checkbox" id="history-reuse">Use saved records only</label>
           <div class="stack" id="history-import">
-            <div><h3>Raw SMF · unblocked RDW only</h3>
-              <p class="small">Choose files or a folder. Folders include only .rdw files, including subfolders. Extract archives first.</p></div>
-            <div class="cluster">
-              <button type="button" class="btn" id="history-pick">${ic("files")}Choose files</button>
-              <button type="button" class="btn" id="history-browse">${ic("folder-open")}Choose folder</button>
-              <button type="button" class="link" id="history-clear">Clear RDW selection</button>
+            <div class="history-picker stack">
+              <div><h3>SMF captures · up to 64 GiB per request</h3>
+                <p class="small">Auto-detect RDW, BDW and SDW, including gzip and ZIP. Folder search includes .smf, .rdw, .bdw, .sdw, .gz and .zip in subfolders.</p></div>
+              <div class="cluster">
+                <button type="button" class="btn" id="history-pick">${ic("files")}Choose files</button>
+                <button type="button" class="btn" id="history-browse">${ic("folder-open")}Choose folder</button>
+                <button type="button" class="link" id="history-clear">Clear selection</button>
+              </div>
+              <input id="history-files" type="file" multiple hidden>
+              <input id="history-folder" type="file" webkitdirectory multiple hidden>
+              <p id="history-count" role="status" class="small"></p>
             </div>
-            <input id="history-files" type="file" multiple hidden>
-            <input id="history-folder" type="file" webkitdirectory multiple hidden>
-            <p id="history-count" role="status" class="small"></p>
+            <details>
+              <summary>Advanced settings &amp; transfer tips <span id="history-settings"></span></summary>
+              <div class="cluster">
+                <label>Record framing<select id="history-framing">
+                  <option value="auto">Auto per file</option><option value="rdw">RDW</option>
+                  <option value="bdw">BDW</option><option value="sdw">SDW</option>
+                </select></label>
+                <label>EBCDIC code page<select id="history-encoding">
+                  <option value="auto">Auto (CP037)</option>
+                  ${["037", "500", "1047", "424", "1140"].map(code => `<option value="cp${code}">CP${code}</option>`).join("")}
+                </select></label>
+              </div>
+              <p class="small">Transfer in binary mode with record descriptors intact. Avoid text conversion and padding. Overrides apply to all selected files. Keep one code page per store.</p>
+            </details>
+            <div class="cluster">
+              <button type="button" class="btn" id="history-inspect">${ic("search")}Inspect files</button>
+              <p class="small grow">Optional scan · no model needed. Nothing saved. Import reads files again.</p>
+            </div>
+            <div id="history-scan" role="status"></div>
+            <div id="history-report" class="stack" hidden></div>
             <label>SID to CPC / LPAR map (CSV, optional)
               <input id="history-mapping" type="file" accept=".csv">
-              <small>Keep the same map across imports. For a different writer roster, restart with a separate <code>--store</code>.</small></label>
+              <small>Use the same map for every import in this store.</small></label>
           </div>
-          <label>Site model (JSON, required)<input id="history-model" type="file" accept=".json" required></label>
-          <label>Hourly product activity (CSV, optional)<input id="history-activity" type="file" accept=".csv"></label>
+          <label><span id="history-label"></span><input id="history-model" type="file" accept=".json"></label>
+          <label>Hourly product activity (CSV, if required by model)<input id="history-activity" type="file" accept=".csv"></label>
           <div class="history-notice stack">
             <p class="small">DuckDB and Parquet keep decoded records, identifiers and results on this computer, even after you clear the tab. Use a private store. Raw uploads and site input files are temporary.</p>
             <label class="history-check"><input id="history-consent" type="checkbox" required>I agree to save data and results locally.</label>
@@ -49,48 +63,81 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
         <progress id="history-upload" aria-label="Uploading to local Python" hidden></progress>
         <p role="status" id="history-message"></p>
       </form>
+      <section class="panel pad stack">
+        <div class="head"><h2>Saved results</h2>
+          <button class="btn compact" id="history-refresh">${ic("refresh-cw")}Refresh</button></div>
+        <p class="small">Opening a result replaces the current files and analysis in this tab. Use the same store after a restart to find these results again.</p>
+        <p role="status" id="history-load"></p>
+        <p role="alert" id="history-error"></p>
+        <div id="history-jobs" class="stack"></div>
+      </section>
     </div>`;
   const field = id => page.querySelector("#history-" + id);
   const form = page.querySelector("form"), inputs = form.querySelector("fieldset");
   const message = field("message"), jobs = field("jobs"), load = field("load");
   const reuse = field("reuse"), upload = field("upload");
-  let captures = [], timer, listing, opening;
-  const size = n => n < 1024 ? fmt(n) + " B" : n < 1048576 ? fmt(n / 1024) + " KiB" : fmt(n / 1048576) + " MiB";
+  let captures = [], timer, listing, opening, inspecting;
+  const report = field("report"), scan = field("scan");
+  const size = n => n < 1024 ? fmt(n) + " B" : n < 1048576 ? fmt(n / 1024) + " KiB" : n < 1024 ** 3 ? fmt(n / 1048576) + " MiB" : fmt(n / 1024 ** 3) + " GiB";
   const date = job => job.created ? new Date(job.created).toLocaleString() : "Unknown date";
+
+  function analysis() {
+    const model = field("model");
+    model.required = reuse.checked || !!field("activity").files.length;
+    field("label").textContent = model.required ? "Site model (JSON, required)" : "Site model (JSON, optional) · add to analyze now";
+    field("submit").textContent = reuse.checked ? "Analyze saved records" :
+      model.files.length || model.required ? "Import and analyze" : "Import records";
+  }
 
   function selection() {
     const folder = Array.from(field("folder").files);
-    const raw = folder.filter(f => /\.rdw$/i.test(f.name));
+    const raw = folder.filter(f => /\.(rdw|smf|bdw|sdw|gz|zip)$/i.test(f.name));
     captures = [...field("files").files, ...raw];
-    field("count").textContent = fmt(captures.length) + " files selected · " +
+    field("count").textContent = fmt(captures.length) + (captures.length === 1 ? " file selected · " : " files selected · ") +
       size(captures.reduce((total, f) => total + f.size, 0)) +
+      (captures.length ? " · " + captures.slice(0, 3).map(file => file.name).join(", ") + (captures.length > 3 ? "…" : "") : "") +
       (folder.length ? " · " + fmt(folder.length - raw.length) + " excluded from folder" : "");
     field("clear").hidden = !captures.length && !folder.length;
     field("import").hidden = reuse.checked;
-    field("submit").textContent = reuse.checked ? "Analyze saved records" : "Import and analyze";
+    field("inspect").disabled = !captures.length;
+    const encoding = field("encoding").value, framing = field("framing").value;
+    field("settings").textContent = " · " + (framing === "auto" ? "Auto" : framing.toUpperCase()) +
+      " / " + (encoding === "auto" ? "CP037" : encoding.toUpperCase());
+    analysis();
+  }
+  function invalidate() {
+    scan.textContent = message.textContent = "";
+    report.replaceChildren();
+    report.hidden = true;
+    field("consent").checked = false;
+    selection();
   }
   field("pick").onclick = () => field("files").click();
   field("browse").onclick = () => field("folder").click();
   field("clear").onclick = () => {
     field("files").value = field("folder").value = "";
-    field("consent").checked = false;
-    selection();
+    invalidate();
   };
-  field("files").onchange = field("folder").onchange = reuse.onchange = selection;
+  field("files").onchange = field("folder").onchange = reuse.onchange =
+    field("framing").onchange = field("encoding").onchange = invalidate;
+  field("model").onchange = field("activity").onchange = analysis;
 
   function entry(job) {
     const running = job.status === "running", complete = job.status === "complete";
-    const status = running ? badge("Running", "", "clock") : complete ?
+    const stored = complete && job.phase === "Imported";
+    const status = stored ? badge("Imported", "up", "database") : running ? badge("Running", "", "clock") : complete ?
       badge("Complete", "up", "circle-check") : badge("Failed", "down", "circle-alert");
     const counts = job.files ? `${fmt(Number(job.files))} ${job.files === 1 ? "file" : "files"} · ${size(Number(job.bytes))} of ${size(Number(job.totalBytes))} · ${fmt(Number(job.records))} records` : "Saved records";
     const action = (target, title, icon) =>
       `<button class="btn compact" data-open="${target}" data-id="${esc(job.id)}">${ic(icon)}${title}</button>`;
     return `<article class="stack" data-status="${esc(job.status)}">
       <div class="head"><h3>${esc(date(job))}</h3>${status}</div>
-      <div><b>${job.files ? "Import" : "New query"}${running ? " · " + esc(job.phase) : ""}</b>
+      <div><b>${job.files ? (job.status === "failed" && !job.imported ? "Import failed" : "Import") : "New query"}${running ? " · " + esc(job.phase) : ""}</b>
         <p class="small">${counts}${job.duplicates ? " · " + fmt(Number(job.duplicates)) + " duplicate files" : ""}</p></div>
+      ${job.intake?.encoding ? `<p class="small">EBCDIC · ${esc(job.intake.warning || String(job.intake.encoding).toUpperCase())}</p>` : ""}
       ${running ? '<progress aria-label="Processing" ' + (job.totalBytes && job.bytes < job.totalBytes ?
         `value="${Number(job.bytes)}" max="${Number(job.totalBytes)}"` : "") + '></progress>' :
+        stored ? '<p>Choose “Use saved records only” and add a site model to analyze the library.</p>' :
         complete ? `<div class="cluster">${action("overview", "Open in Studio", "layout-dashboard")}${action("trends", "Open in Trends", "trending-up")}</div>` :
           `<p>${esc(job.error || "Analysis failed.")} ${job.imported ? "Use saved records only to retry the analysis." : "Check the inputs and submit again."}</p>`}
     </article>`;
@@ -110,7 +157,7 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
       // A background import should not replace a focused Open button.
       const focus = jobs.querySelector("button:focus");
       jobs.innerHTML = list.map(entry).join("") ||
-        '<p id="history-empty">No saved results yet. Import RDW files with a site model to get started.</p>';
+        '<p id="history-empty">No saved results yet. Import SMF files to start your library.</p>';
       if (focus) {
         Array.from(jobs.querySelectorAll("button")).find(button =>
           button.dataset.id === focus.dataset.id && button.dataset.open === focus.dataset.open
@@ -144,11 +191,53 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
     }
   };
 
+  function showScan({files, encoding, warning}) {
+    const has = type => files.some(file => file.types[type] > 0);
+    // Keep site wall time intact, even across local daylight-saving transitions.
+    const local = value => esc(value.replace("T", " ").replace(/\.0+$/, ""));
+    const features = [
+      ["Capacity", has("70-1")], ["Jobs", has("30-2") || has("30-3")],
+      ["Workloads", has("72-3")], ["Products", has("89-1")]
+    ];
+    report.innerHTML = `
+      <h3>Record types found</h3>
+      <div class="cluster">${features.map(([title, found]) =>
+        badge(title + (found ? " · present" : " · absent"), found ? "up" : "neutral", found ? "circle-check" : "circle-alert")
+      ).join("")}</div>
+      <p>${warning ? "Auto uses " : "Manual selection · "}<b>${esc(encoding.toUpperCase())}</b>.
+        Sampled names can be ambiguous. Confirm the source code page before switching in Advanced settings.</p>
+      <div class="history-files stack">${files.map((file, index) => `
+        <article>
+          <b>${esc(captures[index].name)}</b> · ${esc(file.format)} · ${file.compression === "none" ? "uncompressed" : esc(file.compression)}
+          <p>${fmt(file.records)} records · ${fmt(file.supported)} supported candidates · ${fmt(file.spanned)} spanned</p>
+          <p>${file.start ? local(file.start) + " – " + local(file.end || file.start) + " · site local" : "Dates unavailable"}</p>
+          <div class="cluster">${Object.entries(file.types).map(([type, count]) =>
+            `<span>SMF ${esc(type)} · <b>${fmt(count)}</b></span>`).join("")}</div>
+          ${file.suggested ? `<p>Suggested code page · ${esc(file.suggested.toUpperCase())}.
+            ${esc((file.message || "").split(". ")[0])}.</p>` : ""}
+        </article>`).join("")}</div>
+      <p>Inspection checks headers. Import verifies record contents.
+        ${!files.some(file => file.supported) ? "Choose captures with SMF 70-1, 30-2, 30-3, 72-3 or 89-1 to import." :
+          has("70-1") ? "Add a site model for capacity analysis now or import records for later." :
+          "Include SMF 70-1 in the library for capacity analysis."}</p>`;
+    report.hidden = false;
+  }
+
+  field("inspect").onclick = () => send(true);
   form.onsubmit = event => {
     event.preventDefault();
-    if (inputs.disabled || !field("consent").checked) return;
+    if (field("consent").checked) send(false);
+  };
+  function send(inspect) {
+    if (inputs.disabled) return;
+    if (inspect) {
+      report.hidden = true;
+      report.replaceChildren();
+      message.textContent = "";
+    }
+    const status = inspect ? scan : message;
     if (!reuse.checked && !captures.length) {
-      message.textContent = "Choose at least one RDW file or use saved records only.";
+      status.textContent = "Choose at least one SMF file or use saved records only.";
       return;
     }
     // Keep original File parts intact. Only the anonymous descriptor is encoded here.
@@ -160,55 +249,86 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
     }
     if (!reuse.checked) {
       for (const file of captures) add("smf", file);
-      add("mapping", field("mapping").files[0]);
     }
-    add("model", field("model").files[0]);
-    add("activity", field("activity").files[0]);
+    if (!inspect) {
+      if (!reuse.checked) add("mapping", field("mapping").files[0]);
+      add("model", field("model").files[0]);
+      add("activity", field("activity").files[0]);
+    }
     if (files.length > 4096 || files.some(file => file.key !== "smf" && file.size > 16 * 1024 ** 2)) {
-      message.textContent = "Choose up to 4,096 files in total. Each model or CSV must fit within 16 MiB.";
+      status.textContent = "Choose up to 4,096 files in total. Each model or CSV must fit within 16 MiB.";
       return;
     }
-    const header = new TextEncoder().encode(JSON.stringify({files}));
+    const intake = reuse.checked ? undefined : {
+      framing: field("framing").value, encoding: field("encoding").value
+    };
+    const header = new TextEncoder().encode(JSON.stringify({files, intake}));
     const prefix = new DataView(new ArrayBuffer(4));
     prefix.setUint32(0, header.length);
     const body = new Blob([prefix, header, ...parts], {type: "application/octet-stream"});
-    if (body.size > 8 * 1024 ** 3) {
-      message.textContent = "This request exceeds 8 GiB. Import the captures in smaller batches.";
+    if (body.size > 64 * 1024 ** 3) {
+      status.textContent = "This request exceeds 64 GiB. Import the captures in smaller batches.";
       return;
     }
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", endpoint + (reuse.checked ? "/query" : ""));
+    if (inspect) {
+      inspecting = xhr;
+      scan.before(upload);
+    } else form.insertBefore(upload, message);
+    xhr.open("POST", endpoint + (inspect ? "/inspect" : reuse.checked ? "/query" : ""));
     inputs.disabled = true;
     upload.hidden = false;
     upload.max = body.size;
     upload.value = 0;
-    message.textContent = "Uploading to local Python…";
+    status.textContent = "Uploading to local Python…";
     xhr.upload.onprogress = e => {
       upload.value = e.loaded;
-      message.textContent = "Uploading · " + size(e.loaded) + " of " + size(body.size);
+      status.textContent = "Uploading · " + size(e.loaded) + " of " + size(body.size);
+    };
+    xhr.upload.onload = () => {
+      upload.removeAttribute("value");
+      status.textContent = inspect ? "Inspecting record headers…" : "Submitting…";
     };
     xhr.onloadend = () => {
       upload.hidden = true;
       inputs.disabled = false;
+      if (xhr.status) upload.value = upload.max;
+      const error = xhr.getResponseHeader("Content-Type")?.startsWith("text/plain") && xhr.responseText;
+      if (inspect) {
+        inspecting = null;
+        if (xhr.status === 200) {
+          try {
+            showScan(JSON.parse(xhr.responseText));
+            scan.textContent = "Inspection complete · nothing saved";
+          } catch {
+            scan.textContent = "Cannot read inspection results. Check the local session and retry.";
+          }
+        } else {
+          scan.textContent = (error || "Inspection interrupted. Check the local session and retry.") +
+            (xhr.status === 422 ? " Check framing and use a binary transfer with record descriptors intact." : "");
+        }
+        return;
+      }
       if (xhr.status === 202) {
         form.reset();
-        selection();
+        invalidate();
         message.textContent = "Submitted. Check Saved results for progress.";
         if (page.isConnected) field("refresh").focus();
       } else {
-        message.textContent = xhr.getResponseHeader("Content-Type")?.startsWith("text/plain") && xhr.responseText ||
+        message.textContent = error ||
           "Upload interrupted. Check Saved results before retrying.";
       }
       if (page.isConnected) refresh();
     };
     xhr.send(body);
-  };
+  }
   function hide() {
     clearTimeout(timer);
     listing?.abort();
     opening?.abort();
+    inspecting?.abort();
     form.reset();
-    selection();
+    invalidate();
     jobs.replaceChildren();
     field("error").textContent = "";
     if (!inputs.disabled) message.textContent = "";

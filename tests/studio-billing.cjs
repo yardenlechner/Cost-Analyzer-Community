@@ -40,7 +40,7 @@ const file = name => join(root, name);
       errors.push(request.method() + ' ' + request.url());
       return route.abort();
     });
-    const at = selector => page.locator('#studio').locator(selector);
+    const at = selector => page.locator('#studio-ui').locator(selector);
     const click = action => at('[data-act="' + action + '"]:visible').first().click();
     const text = () => at('main').innerText();
     const fits = async () => {

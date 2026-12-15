@@ -41,7 +41,7 @@ const file = name => join(root, name);
       errors.push(request.method() + ' ' + request.url());
       return route.abort();
     });
-    const at = selector => page.locator('#studio').locator(selector);
+    const at = selector => page.locator('#studio-ui').locator(selector);
     const click = action => at('[data-act="' + action + '"]:visible').first().click();
     const fits = async () => {
       await page.evaluate(() => document.fonts.ready);
@@ -66,7 +66,7 @@ const file = name => join(root, name);
         await page.locator('input[name=' + field + ']').setInputFiles(file('contributors-' + suffix));
       await page.locator('#run-analysis').click();
       await page.locator('#source-name').filter({hasText: 'contributors-capture.rdw'}).waitFor({timeout: 90000});
-      await page.locator('#open-studio').click();
+      await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
       await trends();
       await at('#scope').selectOption({label: 'DEMO-PRODUCT'});
       await click('machines');

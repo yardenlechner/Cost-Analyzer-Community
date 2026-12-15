@@ -8,6 +8,7 @@ from native_history import History
 from webapp import serve
 
 MAX_BODY = 8 * 1024**3
+MAX_HISTORY_BODY = 64 * 1024**3
 MAX_METADATA = 16 * 1024**2
 MAX_FILES = 4096
 BINARY = "application/octet-stream"
@@ -65,7 +66,7 @@ class NativeHandler(serve.Handler):
     do_HEAD = do_GET
 
     def post_same_origin(self):
-        if self.route() not in ("/api/run", "/api/history", "/api/history/query"):
+        if self.route() not in ("/api/run", "/api/history", "/api/history/query", "/api/history/inspect"):
             return super().post_same_origin()
         if not self.session():
             return self.respond(401, b"Sign in to use Workbench.")
@@ -77,7 +78,10 @@ class NativeHandler(serve.Handler):
                 or len(lengths[0]) > 15 or int(lengths[0]) < 4):
             return self.respond(400, b"Invalid upload length.")
         length = int(lengths[0])
-        if length > MAX_BODY:
+        if self.route() in ("/api/history", "/api/history/inspect"):
+            if length > MAX_HISTORY_BODY:
+                return self.respond(413, b"Upload exceeds the 64 GiB request limit.")
+        elif length > MAX_BODY:
             return self.respond(413, b"Upload exceeds the 8 GiB request limit.")
         if self.route() != "/api/run":
             return self.server.history.post(self, length, stage)

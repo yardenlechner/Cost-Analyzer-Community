@@ -5,6 +5,7 @@ import csv
 import os
 import struct
 import tempfile
+import smf_encoding
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -19,7 +20,7 @@ def number(data):
 
 
 def text(data):
-    return data.decode("cp037").rstrip(" \x00")
+    return smf_encoding.decode(data).rstrip(" \x00")
 
 
 def section(record, pos, minimum):

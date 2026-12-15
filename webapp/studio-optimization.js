@@ -204,9 +204,9 @@ globalThis.StudioOptimization = (() => {
         table(["LPAR", "SID", "Job/STC", "High windows"], counts.map(([id, count]) => [...JSON.parse(id), count]))
       : '<p class="small">No measured job contributions at prepared daily highs in this scope.</p>';
     find("#opt-shift").innerHTML = card("Shift measured Job/STC runs", details +
-      (groups.length ? `<p class="small">Choose a site-local endpoint and partition. Review mapped runs and enter whole UTC hours in Workbench. The planner shifts all eligible intervals of selected runs within the planning horizon, including intervals outside the displayed window. It recalculates four-hour GP peaks and can rank and export alternatives. Product membership is initially held fixed. No charges estimated.</p>
+      (groups.length ? `<p class="small">Choose a site-local endpoint and partition. Review mapped runs and enter whole UTC hours in Analysis results. The planner shifts all eligible intervals of selected runs within the planning horizon, including intervals outside the displayed window. It recalculates four-hour GP peaks and can rank and export alternatives. Product membership is initially held fixed. No charges estimated.</p>
       <div class="cluster">${sel("opt-window", groups.map((g, i) => [i, time(g.hour) + " · " + g.lpar + " · " + g.candidates.length + " runs"]), Math.max(0, preferred), "Shift window and partition")}
-      <button class="btn" type="button" id="opt-plan">Review shift in Workbench</button></div>`
+      <button class="btn" type="button" id="opt-plan">Review shift in Analysis results</button></div>`
         : '<p class="small">Select a product with mapped runs. Analyze files with a site model, SID map, WLM workloads, Job/STC peak windows and a run-to-workload map. Usage copies contain no runs.</p>' + btn("raw", "Analyze files", "", "btn compact")));
     if (groups.length) find("#opt-plan").onclick = () => openShift(model, month.usage, product, groups[find("#opt-window").value]);
   }

@@ -1,4 +1,5 @@
 /* Hosted Studio reduction sensitivity and live shift handoff to the existing GP planner. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, rmSync, readFileSync} = require('node:fs');
@@ -75,7 +76,7 @@ assert.deepEqual([...jobCounts([{jobs:[job('J', 4), job('J', 2)]}, {jobs:[job('J
       return (await pending).path();
     };
     await page.goto(`http://127.0.0.1:${port}/`);
-    const studio = selector => at('#studio').locator(selector);
+    const studio = selector => at('#studio-ui').locator(selector);
     const optimize = () => studio('#rail [data-act="nav:scenarios"]').click();
     await optimize();
     await studio('#scope').selectOption({label:'z/OS'});
@@ -128,7 +129,7 @@ assert.deepEqual([...jobCounts([{jobs:[job('J', 4), job('J', 2)]}, {jobs:[job('J
     await at('[name=workload_job_map]').setInputFiles(fixture('workload-map.csv'));
     await at('#run-analysis').click();
     await wait(page, '#source-name', 'job-group-capture.rdw');
-    await at('#open-studio').click();
+    await at('#rail .navbtn[data-act="nav:overview"]').click();
     await optimize();
     await studio('#scope').selectOption({label:'DEMO <REGISTERED>'});
     assert.equal(await rate.count(), 0);
@@ -161,12 +162,12 @@ assert.deepEqual([...jobCounts([{jobs:[job('J', 4), job('J', 2)]}, {jobs:[job('J
       [['1','+2','180'],['1','+3','180'],['1','+4','180'],['4','+1','181.5']]);
     assert.match(ranked[4].at(-1), /outside horizon: 6 million SU/);
     assert.match(ranked[5].at(-1), /outside horizon: 34 million SU/);
-    await at('[data-view="reports"]').click();
+    await openTool(page, 'reports');
     const usage = await download('#usage-download');
-    await at('[data-view="overview"]').click();
+    await openTool(page, 'overview');
     await at('#saved-report').setInputFiles(usage);
     await wait(page, '#source-detail', 'Usage only');
-    await at('#open-studio').click();
+    await at('#rail .navbtn[data-act="nav:overview"]').click();
     await optimize();
     await studio('#scope').selectOption({label:'DEMO <REGISTERED>'});
     assert.equal(await studio('#opt-plan').count(), 0);

@@ -1,4 +1,5 @@
 /* Exercise local Studio ZIP projections independently of Workbench reporting. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, readFileSync, rmSync} = require('node:fs');
@@ -40,7 +41,7 @@ const file = name => join(root, name);
       errors.push(request.method() + ' ' + request.url());
       return route.abort();
     });
-    const at = selector => page.locator('#studio').locator(selector);
+    const at = selector => page.locator('#studio-ui').locator(selector);
     const click = action => at('[data-act="' + action + '"]:visible').first().click();
     const text = () => at('main').innerText();
     const fits = async () => {
@@ -97,10 +98,10 @@ rewrite("billing.zip","inert.zip",{"contract.json":lambda b:b.replace(b"Producti
     };
     const select = (id, label) => at('#' + id).selectOption({label});
     const checkRetained = async () => {
-      await click('workbench');
+      await click('nav:results');
       await page.locator('#source-detail').waitFor();
       for (const id of ['#source-detail', '#overview-pricing-note'])
-        assert.match(await page.locator(id).textContent(), /Workbench shows usage only.*Studio retains any optional evidence/);
+        assert.match(await page.locator(id).textContent(), /Analysis results show usage only.*Studio retains any optional evidence/);
     };
     await click('nav:workloads');
     assert.match(await text(), /Illustrative workload mix/);
@@ -108,10 +109,10 @@ rewrite("billing.zip","inert.zip",{"contract.json":lambda b:b.replace(b"Producti
     assert.match(await text(), /Job\/STC windows · Not loaded.*Contract · Not loaded/);
     await click('nav:costs');
     assert.doesNotMatch(await text(), /75 DEMO|Production/);
-    await click('workbench');
+    await click('nav:results');
     await page.locator('#source-detail').waitFor();
     assert.equal(await page.locator('#source-detail').innerText(), 'Saved report · Usage only · No SMF reprocessing');
-    await page.locator('#open-studio').click();
+    await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
     await open('gp.zip', true);
     assert.match(await text(), /Hourly WLM · Missing.*WLM inventory · Available.*Contract · Not loaded/);
     await click('nav:workloads');
@@ -153,7 +154,7 @@ rewrite("billing.zip","inert.zip",{"contract.json":lambda b:b.replace(b"Producti
     }
     await click('nav:capacity');
     await checkRetained();
-    await page.locator('#open-studio').click();
+    await click('nav:capacity');
     await at('#hour').selectOption('2025-01-10T14:00:00');
     await click('nav:jobs');
     assert.match(await text(), /No window for this selection/);
@@ -182,11 +183,11 @@ rewrite("billing.zip","inert.zip",{"contract.json":lambda b:b.replace(b"Producti
     await at('#evidenceBilling').selectOption('2025-06');
     assert.match(await text(), /over itemized.*-1 DEMO/s);
     await checkRetained();
-    await page.locator('[data-view=reports]').click();
+    await openTool(page, 'reports');
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#usage-download').click()]);
     await download.saveAs(file('usage.json'));
     assert.doesNotMatch(readFileSync(file('usage.json'),'utf8'), /contract|DEMO-DB|Production|price|charge|jobs|workload/i);
-    await page.locator('#open-studio').click();
+    await click('nav:costs');
     await at('main #evidenceBilling').waitFor({state: 'visible'});
     assert.match(await text(), /Production.*DEMO-DB/s);
     await open('baditems.zip', false, true);

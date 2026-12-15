@@ -1,4 +1,5 @@
 /* Browser acceptance through the hosted build's standard Overview and upload form. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, rmSync, readFileSync, copyFileSync} = require('node:fs');
@@ -52,7 +53,7 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     async function analyze(script, capture, includeJobs) {
       const folder = file(script);
       run('examples/' + script + '.py', folder);
-      await at('[data-view="analyze"]').click();
+      await openTool(page, 'analyze');
       await at('#smf-files').setInputFiles(join(folder, capture));
       for (const [name, suffix] of Object.entries({model:'model.json', mapping:'map.csv', activity:'activity.csv'})) {
         await at(`input[name=${name}]`).setInputFiles(join(folder, 'contributors-' + suffix));
@@ -91,9 +92,9 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     assert.ok(await jobs.isDisabled());
     assert.match(await at('#pair-note').innerText(), /Include Job\/STC/);
     // Pending edits in Analyze files cannot change the capture behind this result.
-    await at('[data-view=analyze]').click();
+    await openTool(page, 'analyze');
     await at('[name=mapping]').setInputFiles([]);
-    await at('[data-view=overview]').click();
+    await openTool(page, 'overview');
     await wlm.press('Enter');
     const batch = view.locator('#wlm-grid tbody tr').filter({hasText:'BATCH'});
     await batch.waitFor({timeout:90000});
@@ -208,13 +209,13 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     await at('#hour').selectOption('2024-02-01T20:00:00');
     assert.ok(await at('#tied-lpars').isHidden());
     assert.ok(await at('#peak-pair').isHidden());
-    await at('[data-view="reports"]').click();
+    await openTool(page, 'reports');
     for (const [selector, name] of [['#zip-download', 'full.zip'], ['#usage-download', 'usage.json']]) {
       const [download] = await Promise.all([page.waitForEvent('download'), at(selector).click()]);
       await download.saveAs(file(name));
     }
     assert.doesNotMatch(readFileSync(file('usage.json'), 'utf8'), /BATCH|gp_seconds|SAMENAME|JOB00001|monthly-job-peak|Daily batch|batch-56|job-stc-suites/);
-    await at('[data-view=overview]').click();
+    await openTool(page, 'overview');
     const compare = at('#sensitivity-months');
     const months = at('#sensitivity-comparison > div > .tablescroll > table > tbody > tr');
     const monthRows = () => months.evaluateAll(rows => rows.map(row =>
@@ -431,10 +432,10 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
         }));
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         if (name === 'bench.zip') {
-          await at('[data-view=reports]').click();
+          await openTool(page, 'reports');
           const [copy] = await Promise.all([page.waitForEvent('download'), at('#usage-download').click()]);
           await copy.saveAs(file('bench.json'));
-          await at('[data-view=overview]').click();
+          await openTool(page, 'overview');
         }
       }
     }

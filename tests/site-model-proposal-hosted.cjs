@@ -1,4 +1,5 @@
 /* Download a capture-derived model from the private app and replay it in both ordinary entry points. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, readFileSync, rmSync, writeFileSync} = require('node:fs');
@@ -39,7 +40,7 @@ const expectedPeak = (report, cpc, product) => Number(report.peaks.find(row => r
     const analyze = () => page.getByRole('button', {name: 'Analyze in browser'}).click();
     const mapping = page.locator('input[name="mapping"]'), model = page.locator('input[name="model"]');
     const proposal = page.locator('#site-model-proposal');
-    const openAnalyze = () => page.getByRole('button', {name: 'Analyze files', exact: true}).click();
+    const openAnalyze = () => openTool(page, 'analyze');
     async function choose(files, map = []) {
       await openAnalyze();
       await page.locator('#smf-files').setInputFiles(files);
@@ -60,7 +61,7 @@ const expectedPeak = (report, cpc, product) => Number(report.peaks.find(row => r
       await model.setInputFiles(path);
       await analyze();
       await page.locator('#modeled').waitFor({state: 'visible', timeout: 65000});
-      await page.getByRole('button', {name: 'Reports & export', exact: true}).click();
+      await openTool(page, 'reports');
       return fromZip(await (await grab(page.locator('#zip-download'))).path());
     }
     const selectProduct = id => proposal.getByRole('checkbox', {name: new RegExp('Include .*' + id)});

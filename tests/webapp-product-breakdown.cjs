@@ -1,4 +1,5 @@
 /* Browser acceptance through the hosted build's standard Overview and upload form. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, rmSync} = require('node:fs');
@@ -100,7 +101,7 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     assert.ok(page.url().endsWith('/#products'));
 
     const chooseFiles = async files => {
-      await page.getByRole('button', {name: 'Analyze files', exact: true}).click();
+      await openTool(page, 'analyze');
       await page.locator('#smf-files').setInputFiles(files);
     };
     const submit = () => page.getByRole('button', {name: 'Analyze in browser'}).click();
@@ -118,7 +119,11 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     assert.match(await page.locator('#registration-note').innerText(), /not measured MSU/);
     assert.equal(await page.locator('#product-breakdown').textContent(), '');
     await page.getByRole('button', {name: 'Add a site model'}).click();
+    assert.ok(await page.locator('#configuration-title').isVisible());
     assert.equal(await focused('input[name="model"]'), true);
+    assert.ok(await page.locator('#inspect-rmf').isHidden());
+    await openTool(page, 'analyze');
+    assert.ok(await page.locator('#analyze-title').isVisible());
     assert.match(await page.locator('#file-list').innerText(), /synthetic70\.rdw.*evidence89\.rdw/s);
 
     // Counting or clearing preflight evidence must preserve the open quick report.
@@ -172,7 +177,8 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     run('examples/make_monthly_locale_demo.py', root);
     await chooseFiles([join(root, 'monthly-locale.rdw'), join(root, 'monthly-locale89.rdw')]);
     await setModel(join(root, 'monthly-locale-model.json'));
-    await page.getByText('Optional cost inputs and analysis settings').click();
+    if (!await page.locator('#pricing-details').evaluate(el => el.open))
+      await page.getByText('Optional cost inputs and analysis settings').click();
     await page.getByLabel('Include cost amounts in the analysis').check();
     await submit();
     await wait(page, '#product-breakdown', 'FIXED');

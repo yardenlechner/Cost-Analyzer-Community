@@ -1,4 +1,5 @@
 /* Exercise coverage from the default Studio URL with fresh, saved and ZIP reports. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, rmSync, writeFileSync} = require('node:fs');
@@ -40,7 +41,7 @@ const file = name => join(root, name);
       errors.push(request.method() + ' ' + request.url());
       return route.abort();
     });
-    const at = selector => page.locator('#studio').locator(selector);
+    const at = selector => page.locator('#studio-ui').locator(selector);
     const click = action => at('[data-act="' + action + '"]:visible').first().click();
     const fits = async () => {
       await page.evaluate(() => document.fonts.ready);
@@ -82,11 +83,11 @@ const file = name => join(root, name);
       await page.locator('#run-analysis').click();
       await page.locator('#source-name').filter({hasText: files.join(' + ')}).waitFor({timeout: 180000});
       if (!restored) {
-        await page.locator('[data-view=reports]').click();
+        await openTool(page, 'reports');
         const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#usage-download').click()]);
         await download.saveAs(file('coverage.json'));
       }
-      await page.locator('#open-studio').click();
+      await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
       await click('coverageToggle');
     }
     const whole = 'CPC-A · Whole CPC', demo = 'CPC-A · DEMO-PRODUCT', registered = 'CPC-A · DEMO-REGISTERED';

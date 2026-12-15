@@ -1,4 +1,4 @@
-/* Presentation adapter for the original Workbench report, not a pricing engine. */
+/* Presentation adapter for the original analysis report, not a pricing engine. */
 "use strict";
 globalThis.WorkbenchView = (() => {
   const present = value => value !== null && value !== undefined;
@@ -7,7 +7,7 @@ globalThis.WorkbenchView = (() => {
 
   function reportEvidence(html) {
     const data = html.match(/<script id="report" type="application\/json">([^<]*)<\/script>/);
-    if (!data) throw new Error("Could not read the original Workbench capacity evidence.");
+    if (!data) throw new Error("Could not read the original analysis capacity evidence.");
     return JSON.parse(data[1]);
   }
 
@@ -16,23 +16,23 @@ globalThis.WorkbenchView = (() => {
     const buffer = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
     const u16 = i => buffer.getUint16(i, true), u32 = i => buffer.getUint32(i, true);
     const end = archive.length - 22;
-    if (end < 0 || u32(end) !== 0x06054b50) throw new Error("Invalid Workbench report ZIP.");
+    if (end < 0 || u32(end) !== 0x06054b50) throw new Error("Invalid analysis report ZIP.");
     const count = u16(end + 10), decoder = new TextDecoder();
     let offset = u32(end + 16);
     const result = {};
     for (let i = 0; i < count; i++) {
-      if (offset + 46 > end || u32(offset) !== 0x02014b50) throw new Error("Invalid Workbench report index.");
+      if (offset + 46 > end || u32(offset) !== 0x02014b50) throw new Error("Invalid analysis report index.");
       const nameSize = u16(offset + 28), name = decoder.decode(archive.subarray(offset + 46, offset + 46 + nameSize));
       if (members.includes(name)) {
         const local = u32(offset + 42), size = u32(offset + 20), method = u16(offset + 10);
-        if (u32(local) !== 0x04034b50) throw new Error("Missing Workbench report header.");
+        if (u32(local) !== 0x04034b50) throw new Error("Missing analysis report header.");
         const start = local + 30 + u16(local + 26) + u16(local + 28);
         const bytes = archive.subarray(start, start + size);
         if (method === 0) result[name] = JSON.parse(decoder.decode(bytes));
         else if (method === 8) {
           const content = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
           result[name] = JSON.parse(await new Response(content).text());
-        } else throw new Error("Unknown Workbench report compression.");
+        } else throw new Error("Unknown analysis report compression.");
       }
       offset += 46 + nameSize + u16(offset + 30) + u16(offset + 32);
     }

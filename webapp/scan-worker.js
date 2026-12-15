@@ -17,7 +17,7 @@ function countRecord(record, counts, writers) {
   const row = counts.get(key);
   row.records++;
   row.bytes += record.length;
-  if (type === 70 && subtype === 1) {
+  if (writers && type === 70 && subtype === 1) {
     const sid = SMF.writerSid(record);
     if (!writers.has(sid) && writers.size >= MAX_KEYS) throw new Error("More than 4,096 writer IDs. Split the capture.");
     writers.set(sid, (writers.get(sid) || 0) + 1);
@@ -260,8 +260,12 @@ function measurementCheck() {
   return {observe, finish, observe89: registrations.observe};
 }
 
-self.onmessage = async ({data: {files, subset, inspect, model, mapping}}) => {
+self.onmessage = async ({data: {files, subset, inspect, model, mapping, diagnosis}}) => {
   try {
+    if (diagnosis) {
+      importScripts("./diagnose.js");
+      return await diagnose(files[0], diagnosis);
+    }
     // One exact-sized output buffer. Never retain views into input chunks.
     let output, written = 0;
     if (subset) {

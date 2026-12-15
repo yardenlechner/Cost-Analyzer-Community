@@ -1,4 +1,5 @@
 /* Hosted Studio acceptance through the default URL and the real browser analyzer. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, readFileSync, rmSync} = require('node:fs');
@@ -40,7 +41,7 @@ const file = name => join(root, name);
       errors.push(request.method() + ' ' + request.url());
       return route.abort();
     });
-    const at = selector => page.locator('#studio').locator(selector);
+    const at = selector => page.locator('#studio-ui').locator(selector);
     const click = action => at('[data-act="' + action + '"]:visible').first().click();
     const fits = async () => {
       await page.evaluate(() => document.fonts.ready);
@@ -212,7 +213,7 @@ source.unlink()
 
     await loc('#run-analysis').click();
     await loc('#source-name').filter({hasText: 'private-'}).waitFor({timeout: 180000});
-    await loc('[data-view=reports]').click();
+    await openTool(page, 'reports');
     const [zip] = await Promise.all([page.waitForEvent('download'), loc('#zip-download').click()]);
     await zip.saveAs(file('repaired.zip'));
     async function peaks() {
@@ -229,7 +230,7 @@ source.unlink()
         assert.match(await at('#peak-guide').innerText(), /12,920 MSU/);
       }
     }
-    await loc('#open-studio').click();
+    await loc('#rail .navbtn[data-act="nav:overview"]').click();
     await peaks();
     await page.reload();
     await click('import');
