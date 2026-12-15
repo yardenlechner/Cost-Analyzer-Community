@@ -1,4 +1,5 @@
 /* End-to-end acceptance of the portable browser app and real Workbench output. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {spawn, execFileSync} = require('node:child_process');
 const {copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync} = require('node:fs');
@@ -63,7 +64,8 @@ function expectedUsage({hours, missing, monthly}) {
     assert.equal((await page.request.get(url + '/runtime-assets/pyodide.asm.wasm')).status(), 401);
     await page.getByLabel('Access code').fill(code);
     await page.getByRole('button', {name: 'Sign in'}).click();
-    await page.locator('#studio [data-act="workbench"]').click();
+    await page.locator('#rail [data-act="nav:results"]').click();
+    await page.locator('#load-demo').click();
     await wait(page, '#contributors', '155 = 100 + 55 MSU');
     const change = page.locator('#change-summary');
     const dayChange = page.locator('#day-change-summary');
@@ -190,7 +192,7 @@ function expectedUsage({hours, missing, monthly}) {
     assert.equal(await page.locator('#scope option:checked').textContent(), 'DEMO-REGISTERED');
     if (process.env.COST_ANALYZER_DESKTOP_SCREENSHOT) await page.screenshot({path: process.env.COST_ANALYZER_DESKTOP_SCREENSHOT});
     await page.setViewportSize({width: 390, height: 844});
-    const reportsBox = await page.getByRole('button', {name: 'Reports & export'}).boundingBox();
+    const reportsBox = await page.locator('.bottombar [data-act="nav:reports"]').boundingBox();
     assert.ok(reportsBox.x + reportsBox.width <= 390, 'All mobile navigation must fit on screen');
     if (process.env.COST_ANALYZER_MOBILE_SCREENSHOT) await page.screenshot({path: process.env.COST_ANALYZER_MOBILE_SCREENSHOT});
     const bottomRow = await productRow('DEMO-DECLARED').boundingBox();
@@ -227,7 +229,7 @@ function expectedUsage({hours, missing, monthly}) {
     assert.match(await page.locator('#contract-table').innerText(), /75 DEMO.*Actual/s);
     await page.locator('#cost-chart [data-month="2025-04"]').click();
     assert.match(await page.locator('#contract-table').innerText(), /80 DEMO.*Supplied projection/s);
-    await page.getByRole('button', {name: 'Reports & export'}).click();
+    await openTool(page, 'reports');
     const frame = page.frameLocator('#report-frame');
     await frame.getByRole('heading', {name: 'Capacity overview'}).waitFor();
     await frame.getByRole('link', {name: /Contract and consumption/}).click();
@@ -248,7 +250,7 @@ function expectedUsage({hours, missing, monthly}) {
 
     const summary = zip => JSON.parse(member(zip, 'summary.html').toString().match(/<script id="report" type="application\/json">([^<]*)/)[1]);
     const exportCopy = async (name, source) => {
-      await page.getByRole('button', {name: 'Reports & export'}).click();
+      await openTool(page, 'reports');
       const button = page.getByRole('button', {name: 'Download usage-only JSON'});
       assert.match(await page.locator('#usage-warning').innerText(), /all months.*CPC.*LPAR.*product.*pricing.*contracts.*No anonymization or access control/);
       const box = await button.boundingBox();
@@ -265,7 +267,7 @@ function expectedUsage({hours, missing, monthly}) {
     };
     const aliasButton = page.getByRole('button', {name: 'Download product JSON with aliases'});
     const exportAliases = async name => {
-      await page.getByRole('button', {name: 'Reports & export'}).click();
+      await openTool(page, 'reports');
       assert.match(await page.locator('#alias-warning').innerText(), /dates and times.*LPAR readings.*structure and activity may still identify the site/);
       const [file] = await Promise.all([page.waitForEvent('download'), aliasButton.press('Enter')]);
       assert.equal(file.suggestedFilename(), 'workbench-product-aliases.json');
@@ -280,7 +282,7 @@ function expectedUsage({hours, missing, monthly}) {
         .replaceAll('DEMOA1', 'Partition-1').replaceAll('DEMOA2', 'Partition-2'));
       return JSON.parse(raw);
     };
-    await page.getByRole('button', {name: 'Overview'}).click();
+    await openTool(page, 'overview');
     await page.locator('#cpc').selectOption('CPC-A');
     await page.locator('#scope').selectOption({label: 'DEMO-REGISTERED'});
     await exportAliases('demo-aliases.json');
@@ -297,7 +299,7 @@ function expectedUsage({hours, missing, monthly}) {
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', {name: 'Open saved report'}).click()]);
       await chooser.setFiles(file);
     };
-    await page.getByRole('button', {name: 'Overview'}).click();
+    await openTool(page, 'overview');
     const before = requests.length;
     await chooseReport(cli);
     await wait(page, '#source-name', 'cli.zip');
@@ -309,15 +311,15 @@ function expectedUsage({hours, missing, monthly}) {
     assert.match(await page.locator('#stats').innerText(), /4 \/ 744/);
     await page.locator('#cpc').selectOption('CPC-B');
     assert.match(await productRow('DEMO-DECLARED').innerText(), /Known inactive/);
-    await page.getByRole('button', {name: 'Cost inputs', exact: true}).click();
+    await openTool(page, 'costs');
     assert.doesNotMatch(await page.locator('[data-panel="costs"]').innerText(), /DEMO-DB|75 DEMO|50 DEMO/);
-    await page.getByRole('button', {name: 'Reports & export'}).click();
+    await openTool(page, 'reports');
     assert.equal(await page.locator('#report-card').isVisible(), false);
     assert.equal(await page.locator('#zip-download').isVisible(), false);
-    await page.getByRole('button', {name: 'Overview'}).click();
+    await openTool(page, 'overview');
 
     const reopen = async name => {
-      await page.getByRole('button', {name: 'Overview'}).click();
+      await openTool(page, 'overview');
       await chooseReport(join(trial, name));
       await wait(page, '#source-name', name);
     };
@@ -409,11 +411,15 @@ function expectedUsage({hours, missing, monthly}) {
     assert.match(await page.locator('#peak-count').innerText(), /744/);
     await page.setViewportSize({width: 360, height: 844});
     for (const view of ['analyze', 'costs', 'reports', 'overview']) {
-      await page.locator(`[data-view="${view}"]`).click();
-      for (const [role, name] of [['button', 'Sign out'], ['link', 'Studio']]) {
-        const box = await page.getByRole(role, {name, exact: true}).boundingBox();
+      await openTool(page, view);
+      await page.locator('.bottombar [aria-label="More"]').click();
+      for (const [name, selector] of [['Sign out', 'form button'], ['Studio home', '.brand']]) {
+        const control = page.locator('#rail ' + selector);
+        await control.scrollIntoViewIfNeeded();
+        const box = await control.boundingBox();
         assert.ok(box && box.x >= 0 && box.x + box.width <= 360, `${name} must fit on ${view}`);
       }
+      await page.keyboard.press('Escape');
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const peakBox = await picker.boundingBox();
@@ -652,14 +658,14 @@ function expectedUsage({hours, missing, monthly}) {
         tierReport('partial.zip', '--gap');
         await reopen('partial.zip');
         await page.locator('#scope').selectOption({label: 'EXCLUDED'});
-        await page.getByRole('button', {name: 'Reports & export'}).click();
+        await openTool(page, 'reports');
         const [january] = await Promise.all([page.waitForEvent('download'), productButton.click()]);
         const januaryCopy = JSON.parse(readFileSync(await january.path(), 'utf8'));
         assert.deepEqual(januaryCopy.missing, [], 'February gaps stay out of January');
         assert.equal(januaryCopy.hours.length, 744);
         assert.equal(januaryCopy.hours.at(-1).product_exclusions.EXCLUDED.status, 'excluded');
-        await page.getByRole('button', {name: 'Overview'}).click();
-      } else await page.getByRole('button', {name: 'Overview'}).click();
+        await openTool(page, 'overview');
+      } else await openTool(page, 'overview');
       await page.locator('#month').selectOption('2024-02');
       await page.locator('#cpc').selectOption('CPC-A');
       await page.locator('#scope').selectOption({label: 'EXCLUDED'});
@@ -694,7 +700,7 @@ function expectedUsage({hours, missing, monthly}) {
         await page.locator('#scope').selectOption({label: 'AT-TIER'});
       }
       await page.locator('#lpar').selectOption('DEMOA1');
-      await page.getByRole('button', {name: 'Reports & export'}).click();
+      await openTool(page, 'reports');
       assert.match(await page.locator('#usage-selection').innerText(), /2024-02.*CPC-A.*AT-TIER/);
       assert.match(await page.locator('#product-warning').innerText(), /Whole CPC usage and all LPAR identifiers and readings remain visible/);
       const [file] = await Promise.all([page.waitForEvent('download'), productButton.click()]);
@@ -871,7 +877,7 @@ function expectedUsage({hours, missing, monthly}) {
     await reopen('extras.json');
     assert.doesNotMatch(await page.locator('#stats').innerText(), /secret|Estimate/);
     await exportCopy('clean.json', tie);
-    await page.getByRole('button', {name: 'Overview'}).click();
+    await openTool(page, 'overview');
     writeFileSync(join(trial, 'version.json'), JSON.stringify({...tied, format: 'workbench-usage-v2'}));
     peak.levels[0][1].pop();
     writeFileSync(join(trial, 'missing-tie.json'), JSON.stringify(tied));
@@ -909,7 +915,7 @@ with (root / 'large.zip').open('wb') as f: f.truncate(128 * 1024 * 1024 + 1)
       ['missing-tie.json', 'usage-only JSON'], ['higher.json', 'usage-only JSON'],
       ['version.json', 'usage-only JSON'], ['bad-coverage.json', 'usage-only JSON'],
       ['invalid.zip', 'intact ZIP'], ['conflict.zip', 'intact ZIP'], ['incomplete.zip', 'intact ZIP'],
-      ['large.zip', '128 MiB'], [example('synthetic70.rdw'), 'Analyze files']
+      ['large.zip', '128 MiB'], [example('synthetic70.rdw'), 'Analyze SMF files']
     ]) {
       await chooseReport(resolve(trial, file));
       await wait(page, '#announcement', message);
@@ -944,7 +950,7 @@ with (root / 'large.zip').open('wb') as f: f.truncate(128 * 1024 * 1024 + 1)
     assert.equal(await page.locator('#usage-copy').evaluate(el => el.hidden), true);
     assert.equal(await page.locator('#contributors').textContent(), '');
 
-    await page.getByRole('button', {name: 'Analyze files', exact: true}).click();
+    await openTool(page, 'analyze');
     const utf8File = join(trial, 'résumé.rdw');
     copyFileSync(example('synthetic70.rdw'), utf8File);
     await page.locator('#smf-files').setInputFiles(utf8File);
@@ -964,12 +970,13 @@ with (root / 'large.zip').open('wb') as f: f.truncate(128 * 1024 * 1024 + 1)
     const chargeSource = join(trial, 'partial-charge.csv');
     const budget = readFileSync(join(project, 'samples/demo-budget.csv'), 'utf8');
     writeFileSync(chargeSource, budget.replace('2025-04,75,,80,', '2025-04,75,,,'));
-    await page.getByRole('button', {name: 'Analyze files', exact: true}).click();
+    await openTool(page, 'analyze');
     await page.locator('#smf-files').setInputFiles([join(trial, 'usage-period70.rdw'), join(trial, 'usage-period89.rdw')]);
-    await page.getByText('Framing and site inputs').click();
+    if (!await page.locator('#framing').isVisible()) await page.getByText('Framing and site inputs').click();
     await page.locator('input[name="model"]').setInputFiles(join(trial, 'usage-period-model.json'));
     await page.locator('input[name="mapping"]').setInputFiles(example('synthetic70-map.csv'));
-    await page.getByText('Optional cost inputs and analysis settings').click();
+    if (!await page.locator('#pricing-details').evaluate(el => el.open))
+      await page.getByText('Optional cost inputs and analysis settings').click();
     await page.locator('input[name="contract_config"]').setInputFiles(join(project, 'samples/demo-contract.json'));
     await page.locator('input[name="budget"]').setInputFiles(chargeSource);
     await page.getByLabel('Include cost amounts in the analysis').check();
@@ -997,7 +1004,7 @@ with (root / 'large.zip').open('wb') as f: f.truncate(128 * 1024 * 1024 + 1)
     assert.equal(await page.locator('#hour').inputValue(), '2024-02-01T20:00:00');
     await page.locator('#exclusion-panel summary').click();
     const periodUrl = await page.locator('#zip-download').getAttribute('href');
-    await page.getByRole('button', {name: 'Analyze files', exact: true}).click();
+    await openTool(page, 'analyze');
     await page.getByText('Check this workstation').click();
     let missingAsset;
     const checked = [];
@@ -1025,13 +1032,13 @@ with (root / 'large.zip').open('wb') as f: f.truncate(128 * 1024 * 1024 + 1)
     assert.deepEqual([...new Set(checked.map(item => item[2]).filter(path => path.startsWith('/demo/')))].sort(),
       ['/demo/evidence89.rdw', '/demo/mvm-model.json', '/demo/synthetic70-map.csv', '/demo/synthetic70.rdw']);
     await page.context().unroute('**/*', localOnly);
-    await page.getByRole('button', {name: 'Overview', exact: true}).click();
+    await openTool(page, 'overview');
     assert.match(await page.locator('#contributor-note').innerText(), /DEMOA1.*250 MSU/);
     assert.deepEqual(await productRow('DEMO-REGISTERED').locator('td').allTextContents(), ['DEMO-REGISTERED', '50', '250', 'Partially excluded by EXCLUDE89']);
     await page.locator('#month').selectOption('2024-02');
     assert.equal(await page.locator('#scope option:checked').textContent(), 'DEMO-REGISTERED');
     assert.match(await page.locator('#stats').innerText(), /145 MSU/);
-    await page.getByRole('button', {name: 'Cost inputs'}).click();
+    await openTool(page, 'costs');
     await page.locator('#billing-month').selectOption('2025-04');
     assert.match(await page.locator('#contract-table').innerText(), /Unavailable/);
     assert.match(await page.locator('#cost-stats').innerText(), /Unavailable · not zero/);
@@ -1060,9 +1067,9 @@ with (root / 'large.zip').open('wb') as f: f.truncate(128 * 1024 * 1024 + 1)
     await reopen('gaps.json');
     await page.locator('#scope').selectOption({label: 'Product-1'});
     assert.match(await page.locator('#hour-table').innerText(), /Partially excluded by EXCLUDE89.*Missing capacity.*Unresolved product activity/s);
-    await page.getByRole('button', {name: 'Analyze files', exact: true}).click();
+    await openTool(page, 'analyze');
     await page.getByRole('button', {name: 'Clear files and results'}).click();
-    await page.getByRole('button', {name: 'Overview', exact: true}).click();
+    await openTool(page, 'overview');
     assert.equal(await page.locator('#empty-overview').isVisible(), true);
     assert.equal(await page.locator('#contributors').textContent(), '');
     assert.equal(await page.locator('#product-cost-table').textContent(), '');
@@ -1084,7 +1091,9 @@ with (root / 'large.zip').open('wb') as f: f.truncate(128 * 1024 * 1024 + 1)
       await fallback.getByRole('button', {name: 'Sign in'}).click();
       await fallback.waitForLoadState('networkidle');
       // Reveal the form without its normal click handler to exercise the native submit fallback.
-      await fallback.locator('[data-panel="analyze"]').evaluate(panel => { panel.hidden = false; });
+      await fallback.locator('[data-panel="analyze"]').evaluate(panel => {
+        for (let node = panel; node; node = node.parentElement) node.hidden = false;
+      });
       await fallback.getByText('Framing and site inputs').click();
       await fallback.locator('#smf-files').setInputFiles(utf8File);
       await fallback.locator('input[name="model"]').setInputFiles(example('mvm-model.json'));

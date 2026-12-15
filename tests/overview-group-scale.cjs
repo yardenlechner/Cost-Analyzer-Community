@@ -1,4 +1,5 @@
 /* Browser acceptance through the hosted build's standard Overview and upload form. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, rmSync, readFileSync} = require('node:fs');
@@ -41,7 +42,7 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     await page.goto(`http://127.0.0.1:${port}/#overview`);
     await wait(page, '#product-breakdown', 'DEMO-REGISTERED');
     const analyze = async capture => {
-      await at('[data-view="analyze"]').click();
+      await openTool(page, 'analyze');
       await at('#smf-files').setInputFiles(capture);
       await at('[name=model]').setInputFiles(fixture('model.json'));
       await at('[name=mapping]').setInputFiles(fixture('sid-map.csv'));
@@ -53,12 +54,12 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
       await wait(page, '#source-name', require('node:path').basename(capture));
     };
     await analyze(fixture('capture.rdw'));
-    await at('[data-view="reports"]').click();
+    await openTool(page, 'reports');
     const original = await download('#zip-download');
-    await at('[data-view="analyze"]').click();
+    await openTool(page, 'analyze');
     await at('[name=workload_job_map]').setInputFiles([]);
     const openGroup = async () => {
-      await at('[data-view="overview"]').click();
+      await openTool(page, 'overview');
       await at('#scope').selectOption({label:'DEMO <REGISTERED>'});
       await at('#peak-hour').selectOption('2025-01-10T11:00:00');
       await at('#open-wlm').click();
@@ -323,11 +324,11 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     assert.equal(await alternatives.count(), 0);
     await keep.click();
     assert.equal(await alternatives.count(), 1);
-    await at('[data-view="reports"]').click();
+    await openTool(page, 'reports');
     assert.deepEqual(readFileSync(await download('#zip-download')), readFileSync(original));
     const usage = await download('#usage-download');
     assert.doesNotMatch(readFileSync(usage, 'utf8'), /MVBATCH|MVSTC|scale_sha256|move_sha256|shift_sha256/);
-    await at('[data-view="overview"]').click();
+    await openTool(page, 'overview');
     await at('#saved-report').setInputFiles(original);
     await wait(page, '#source-detail', 'Usage only');
     assert.ok(await at('#group-scale').isHidden());

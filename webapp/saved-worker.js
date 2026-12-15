@@ -323,10 +323,10 @@ self.onmessage = async ({data: {before, after, file, report, scope, aliases, ass
       self.postMessage({report: {...opened.report, prices: false}, studioEvidence: opened.studioEvidence});
     }
   } catch (error) {
-    if (before && after) return self.postMessage({error: "Cannot compare. Use valid Workbench usage JSON copies with matching usage periods, modeled hours, CPCs, LPAR rosters and products."});
+    if (before && after) return self.postMessage({error: "Cannot compare. Use valid Cost Analyzer usage JSON copies with matching usage periods, modeled hours, CPCs, LPAR rosters and products."});
     self.postMessage({error: report ? "Cannot create a usage copy. Check the report’s usage data and coverage." :
       digestOnly ? "Cannot calculate SHA-256. Check the file and select it again." :
       error.message.includes("128 MiB") ? limit :
-      "Cannot open this report. Choose a Workbench usage-only JSON or an intact ZIP from the current cost_analyzer.py CLI with one summary.html, or use Analyze files for captures."});
+      "Cannot open this report. Choose a Cost Analyzer usage-only JSON or an intact ZIP from the current cost_analyzer.py CLI with one summary.html, or use Analyze SMF files for captures."});
   }
 };

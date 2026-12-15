@@ -1,4 +1,5 @@
 /* Exercise guided capture review and in-memory modeling from the default Studio entry point. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, rmSync, writeFileSync} = require('node:fs');
@@ -40,7 +41,7 @@ const peak = (report, cpc, product) => Number(report.peaks.find(row => row.cpc =
         errors.push(request.method() + ' ' + request.url());
     });
     const at = id => page.locator('#' + id);
-    const switchView = view => page.locator('[data-view="' + view + '"]').click();
+    const switchView = view => openTool(page, view);
     const map = page.locator('input[name=mapping]');
     const model = page.locator('input[name=model]');
     const confirm = at('proposal-confirm'), attest = at('proposal-attest'), apply = at('proposal-run');
@@ -126,7 +127,7 @@ const peak = (report, cpc, product) => Number(report.peaks.find(row => row.cpc =
     await confirm.check();
     assert.equal(await apply.isEnabled(), true);
     await switchView('analyze');
-    await page.locator('#pricing-details summary').click();
+    assert.ok(await at('pricing-details').evaluate(details => details.open));
     await page.locator('[name=historical]').check();
     await switchView('overview');
     assert.ok(!await apply.isVisible() || await apply.isDisabled());
@@ -154,6 +155,7 @@ const peak = (report, cpc, product) => Number(report.peaks.find(row => row.cpc =
 
     // Advanced analysis receives the approved capacity-only model in the file control.
     await at('proposal-advanced').click();
+    await at('configuration-title').waitFor();
     await at('analysis-form').waitFor();
     assert.equal(await at('pricing-details').evaluate(details => details.open), true);
     assert.equal(await model.evaluate(input => input.files[0].name), 'site-model.json');
@@ -164,6 +166,7 @@ const peak = (report, cpc, product) => Number(report.peaks.find(row => row.cpc =
     await at('framing').selectOption('rdw');
     assert.equal(await model.inputValue(), '');
 
+    await switchView('analyze');
     // Add out-of-window registrations alongside a capture with all four families.
     const finalInterval = join(root, 'job-final.rdw');
     writeFileSync(finalInterval, run('-c', 'import sys; from test_smf30 import fixture; sys.stdout.buffer.write(fixture(3))'));

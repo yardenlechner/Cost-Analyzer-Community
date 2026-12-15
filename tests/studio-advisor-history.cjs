@@ -84,7 +84,7 @@ assert.equal(score(bad.map(([row]) => row), '100').reliable, 0);
     page.on('pageerror', error => errors.push(error.message));
     const at = selector => page.locator(selector);
     await page.goto(`http://127.0.0.1:${port}/`);
-    const studio = selector => at('#studio').locator(selector);
+    const studio = selector => at('#studio-ui').locator(selector);
     const optimize = () => studio('#rail [data-act="nav:scenarios"]').click();
     await optimize();
     await studio('#scope').selectOption({label:'z/OS'});

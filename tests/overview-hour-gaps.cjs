@@ -1,4 +1,5 @@
 /* Browser acceptance through the hosted build's standard Overview and upload form. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, rmSync} = require('node:fs');
@@ -38,7 +39,7 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     const scope = label => at('#scope').selectOption({label});
     const month = value => at('#month').selectOption(value);
     async function analyze(captures, model, mapping, activity) {
-      await at('[data-view="analyze"]').click();
+      await openTool(page, 'analyze');
       await at('#smf-files').setInputFiles(captures.map(file));
       await at('[name=model]').setInputFiles(file(model));
       await at('[name=mapping]').setInputFiles(mapping);
@@ -56,10 +57,10 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     await late('without-boundary-day.rdw');
     for (const saved of [false, true]) {
       if (saved) {
-        await at('[data-view=reports]').click();
+        await openTool(page, 'reports');
         const [download] = await Promise.all([page.waitForEvent('download'), at('#usage-download').click()]);
         await download.saveAs(file('usage.json'));
-        await at('[data-view=overview]').click();
+        await openTool(page, 'overview');
         await at('#saved-report').setInputFiles(file('usage.json'));
         await wait(page, '#source-name', 'usage.json');
         await at('#hour-gaps summary').click();

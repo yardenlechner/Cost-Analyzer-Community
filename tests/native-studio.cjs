@@ -1,4 +1,5 @@
 /* Exercise the source launcher, signed-in Studio and native Python through Chromium. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {createHash} = require('node:crypto');
@@ -67,7 +68,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
       assert.equal(response.status(), expectedStatus, selector + ' returned ' + response.status());
     }
     async function compareReport(name, ...options) {
-      await page.locator('[data-view=reports]').click();
+      await openTool(page, 'reports');
       await page.frameLocator('#report-frame').getByRole('heading', {name: 'Capacity overview'}).waitFor();
       const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#zip-download').click()]);
       const actual = join(trial, name + '.zip'), expected = join(trial, 'cli.zip');
@@ -82,7 +83,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     await page.getByLabel('Access code').fill(code);
     await page.getByRole('button', {name: 'Sign in'}).click();
     const studio = page.locator('#studio');
-    await studio.locator('#rail [data-act=validation]').click();
+    await studio.locator('#rail [data-act="nav:validation"]').click();
     await execute('#validation-demo');
     await page.locator('#validation-result').waitFor();
     const metrics = JSON.parse(await page.locator('#validation-metrics pre').textContent());
@@ -97,7 +98,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     assert.equal(status.MONTHLY_PEAKS, 'PASS');
     assert.equal(status.EXTERNAL_REFERENCE, 'NOT_TESTED');
 
-    await page.locator('#open-studio').click();
+    await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
     await studio.locator('[data-act=import]:visible').first().click();
     await studio.locator('[data-act=raw]').click();
     assert.equal(await page.locator('#run-analysis').innerText(), 'Analyze locally');
@@ -135,7 +136,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
       }
     }
     await compareReport('import', '--label', 'synthetic70.rdw + evidence89.rdw');
-    await page.locator('[data-view=analyze]').click();
+    await openTool(page, 'analyze');
     const previous = await page.locator('#zip-download').getAttribute('href');
     await page.getByText('Check this workstation').click();
     await execute('#check-engine');
@@ -148,10 +149,10 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     await compareReport('demo', '--label', 'Synthetic demonstration', '--contract', join(project, 'samples/demo-contract.json'),
       '--budget', join(project, 'samples/demo-budget.csv'), '--contract-product-costs',
       example('demo-contract-product-costs.csv'), '--show-prices');
-    await page.locator('[data-view=analyze]').click();
+    await openTool(page, 'analyze');
     const [specialized] = await Promise.all([
       page.context().waitForEvent('page'),
-      page.getByRole('link', {name: /Open the original Workbench form/}).click()
+      page.getByRole('link', {name: /Open the advanced model form/}).click()
     ]);
     specialized.on('pageerror', error => errors.push(error.message));
     await specialized.locator('.privacy').filter({hasText: 'Local Python'}).waitFor();

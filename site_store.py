@@ -1,4 +1,4 @@
-"""Incremental local SMF Parquet archive for unblocked RDW inputs."""
+"""Incremental local SMF Parquet archive for SMF captures."""
 import argparse
 from collections import Counter
 from contextlib import closing, contextmanager, ExitStack
@@ -27,6 +27,47 @@ import smf30
 import smf70
 import smf72
 import smf89
+import smf_encoding
+import smf_intake
+
+
+FRAMINGS = ("auto", "rdw", "bdw", "sdw")
+ENCODINGS = ("auto", *smf_encoding.ENCODINGS)
+SUPPORTED = {"70-1", "30-2", "30-3", "72-3", "89-1"}
+AUTO_WARNING = "Auto uses CP037. Encoding suggestions are informational. Select a different code page if needed."
+
+
+def intake_options(framing, encoding):
+    if framing not in FRAMINGS or encoding not in ENCODINGS:
+        raise ValueError("invalid SMF intake options")
+    return dict(framing=framing, encoding="cp037" if encoding == "auto" else encoding,
+                warning=AUTO_WARNING if encoding == "auto" else "")
+
+
+@contextmanager
+def _input_number(number):
+    try:
+        yield
+    except smf_intake.IntakeError as exc:
+        raise smf_intake.IntakeError(f"Input {number}, {exc}") from None
+
+
+def inspect_inputs(inputs, framing="auto", encoding="auto"):
+    summary = intake_options(framing, encoding)
+    files = []
+    combinations = 0
+    for number, path in enumerate(inputs, 1):
+        stats = {}
+        probe = smf_encoding.Probe()
+        with _input_number(number):
+            for record in smf_intake.stream(path, framing=framing, stats=stats):
+                probe.observe(record)
+        combinations += len(stats["types"])
+        if combinations > 65536:
+            raise smf_intake.IntakeError("Too many SMF type combinations for one preview. Select fewer files.")
+        supported = sum(stats["types"].get(key, 0) for key in SUPPORTED)
+        files.append(dict(stats, supported=supported, **probe.result()))
+    return dict(summary, files=files)
 
 
 VERSION = "site-parquet-1"
@@ -126,25 +167,41 @@ def _decode(record, mapping, db, origin):
             yield "registrations", row
 
 
-def _append(db, path, mapping, writers, progress):
+def _append(db, path, mapping, writers, progress, options):
+    stats = {}
+    input_size = path.stat().st_size
+    reported = 0
     digest = sha256()
     size = 0
     counts = Counter(records_read=0, physical_input_records=0, overlapping_duplicate_records=0)
     physical, unique = Counter(), Counter()
 
     def emit(stage):
+        nonlocal reported
         if progress:
-            progress(dict(stage=stage, name=path.name, bytes=size, records=counts["physical_input_records"]))
+            # ZIP members may be listed out of physical order.
+            consumed = input_size if stage in ("staged", "duplicate") else stats.get("input_bytes", size)
+            reported = max(reported, min(input_size, consumed))
+            progress(dict(stage=stage, name=path.name, bytes=reported, records=counts["physical_input_records"]))
 
     emit("input")
-    with path.open("rb") as stream:
-        for number, record in enumerate(smf70.iter_records(stream), 1):
+    with ExitStack() as stack:
+        if options:
+            records = smf_intake.stream(path, framing=options["framing"], stats=stats)
+            stack.enter_context(closing(records))
+        else:
+            records = smf70.iter_records(stack.enter_context(path.open("rb")))
+        for number, record in enumerate(records, 1):
             digest.update(record)
             size += len(record)
             counts["physical_input_records"] += 1
             if number % 10000 == 0:
                 emit("reading")
-            key = record[5], int.from_bytes(record[22:24], "big") if len(record) >= 24 else None
+            if options:
+                # Unsubtyped records can carry arbitrary payload in bytes 22:24.
+                key = smf_intake._header(record)[:2]
+            else:
+                key = record[5], int.from_bytes(record[22:24], "big") if len(record) >= 24 else None
             physical[key] += 1
             if not db.execute("INSERT OR IGNORE INTO seen VALUES (?)", (sha256(record).digest(),)).rowcount:
                 counts["overlapping_duplicate_records"] += 1
@@ -162,6 +219,9 @@ def _append(db, path, mapping, writers, progress):
         raise ValueError(f"{path.name}: empty input")
     entry = dict(name=path.name, bytes=size, sha256=digest.hexdigest(), counts=dict(counts),
                  physical_by_type=tally(physical), unique_by_type=tally(unique))
+    if options:
+        # Source identity covers normalized RDWs so wrappers do not defeat replay detection.
+        entry["intake"] = dict(options, **stats)
     added = db.execute("INSERT OR IGNORE INTO sources VALUES (?,?)",
                        (entry["sha256"], json.dumps(entry))).rowcount
     emit("staged" if added else "duplicate")
@@ -221,14 +281,36 @@ def _publish(db, root, work, rows):
     _sync(root)
 
 
-def ingest(root, inputs, mapping=None, progress=None, *, scratch=None):
+# Only these audited decoder sets (LF / CRLF) changed from data.decode("cp037")
+# to smf_encoding.decode(data). Any further decoder edits require a fresh review.
+_LEGACY_UPGRADE = {
+    "877721206b1abe4205f899bd0aa221f9cb5e601c66420b66c3e4d943eb78d434":
+        "d49f90ee07f57d84e119ab9706ee29155fd5ef6237ae86293b6768fb234f2b54",
+    "2fd73061f304dd5431e47c6384ebfe55660ac84d77f14391c45fd582dccfbd10":
+        "e066740edc9d628873a6bb2e58a4f862fe7514c11735630e2ef03aa7d7bcec28",
+}
+
+
+def _upgradeable(old, scope):
+    if scope["encoding"] != "cp037" or set(old) != {"version", "mapping_sha256", "decoders"}:
+        return False
+    return (old["version"] == scope["version"] and old["mapping_sha256"] == scope["mapping_sha256"]
+            and _LEGACY_UPGRADE.get(_fingerprint(old["decoders"])) == _fingerprint(scope["decoders"]))
+
+
+def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=None, encoding=None):
     """Commit the entire iterable atomically. Call progress(event) during staging."""
+    options = None
+    if framing is not None or encoding is not None:
+        options = intake_options("auto" if framing is None else framing,
+                                 "auto" if encoding is None else encoding)
+    codepage = options["encoding"] if options else "cp037"
     root = _root(root)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     identity = smf70.read_mapping(mapping) if mapping is not None else None
-    scope = dict(version=VERSION, mapping_sha256=_fingerprint(identity),
+    scope = dict(version=VERSION, encoding=codepage, mapping_sha256=_fingerprint(identity),
                  decoders={module.__name__: sha256(Path(module.__file__).read_bytes()).hexdigest()
-                           for module in (smf30, smf70, smf72, smf89)})
+                           for module in (smf30, smf70, smf72, smf89, smf_encoding)})
     with closing(sqlite3.connect(root / "catalog.sqlite")) as db, db:
         db.executescript(SCHEMA)
         db.execute("BEGIN IMMEDIATE")
@@ -236,18 +318,21 @@ def ingest(root, inputs, mapping=None, progress=None, *, scratch=None):
         if not previous:
             db.execute("INSERT INTO scope VALUES (?)", (json.dumps(scope),))
         elif json.loads(previous[0]) != scope:
-            raise ValueError("store mapping or decoder changed, use a separate store")
+            if not _upgradeable(json.loads(previous[0]), scope):
+                raise ValueError("store mapping or decoder changed, check encoding or use a separate store")
+            db.execute("UPDATE scope SET metadata=?", (json.dumps(scope),))
         rows = Counter()
         with TemporaryDirectory(dir=scratch or root, prefix=".import-") as temp:
             work = Path(temp)
-            with ExitStack() as stack:
+            with smf_encoding.use(codepage), ExitStack() as stack:
                 writers = {}
                 for family, fields in HEADERS.items():
                     stream = stack.enter_context((work / (family + ".csv")).open("w", newline="", encoding="utf-8"))
                     writers[family] = csv.writer(stream)
                     writers[family].writerow(fields)
-                for path in inputs:
-                    rows.update(_append(db, Path(path), identity, writers, progress))
+                for number, path in enumerate(inputs, 1):
+                    with _input_number(number):
+                        rows.update(_append(db, Path(path), identity, writers, progress, options))
             if not rows["physical_input_records"]:
                 raise ValueError("supply at least one RDW input")
             if any(rows[family] for family in HEADERS):
@@ -338,6 +423,8 @@ def main():
     add.add_argument("store")
     add.add_argument("inputs", nargs="+")
     add.add_argument("--map")
+    add.add_argument("--framing", choices=FRAMINGS, help="Stream RDW, blocked or spanned input, including gzip/zip")
+    add.add_argument("--encoding", choices=ENCODINGS, help=AUTO_WARNING)
     commands.add_parser("inventory").add_argument("store")
     run = commands.add_parser("query")
     run.add_argument("store")
@@ -347,7 +434,8 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "ingest":
-            result = ingest(args.store, args.inputs, args.map, lambda event: print(json.dumps(event), file=sys.stderr))
+            result = ingest(args.store, args.inputs, args.map, lambda event: print(json.dumps(event), file=sys.stderr),
+                            framing=args.framing, encoding=args.encoding)
         elif args.command == "inventory":
             result = inventory(args.store)
         else:

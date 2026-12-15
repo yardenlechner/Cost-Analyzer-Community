@@ -55,7 +55,7 @@ async function session(browser, store, test) {
     assert.equal(page.url(), origin + '/login');
     await page.getByLabel('Access code').fill(code);
     await page.getByRole('button', {name: 'Sign in'}).click();
-    const at = selector => page.locator('#studio').locator(selector);
+    const at = selector => page.locator('#studio-ui').locator(selector);
     const history = () => at('#rail [data-act="nav:history"]').click();
     const jobs = at('#history-jobs [data-status]');
     const complete = at('#history-jobs [data-status=complete]');

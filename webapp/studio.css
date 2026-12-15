@@ -269,7 +269,7 @@ select:hover {
   width: 32px;
   height: 34px;
 }
-nav {
+#rail nav {
   padding: 0 14px;
 }
 .group {
@@ -332,6 +332,54 @@ nav {
 .local .small {
   font-size: 11.4px;
   margin-top: 3px;
+}
+#studio-ui:not([hidden]) {
+  display: contents;
+}
+.tool-nav {
+  display: flex;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 4px;
+  background: #e9eef8;
+  border-radius: 11px;
+  gap: 4px;
+}
+.tool-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  min-height: 36px;
+  color: #52617a;
+  font-size: 13px;
+  font-weight: 560;
+  text-align: center;
+}
+.tool-nav button:hover {
+  color: var(--blue);
+}
+.tool-nav button[aria-current="page"] {
+  color: #214fe0;
+  background: #fff;
+  box-shadow: 0 1px 4px #16234516;
+}
+@media (max-width: 480px) {
+  .tool-nav {
+    align-self: stretch;
+  }
+  .tool-nav button {
+    flex: 1;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+}
+@media print {
+  .tool-nav {
+    display: none;
+  }
 }
 #workspace {
   margin-left: var(--rail);
@@ -1034,7 +1082,7 @@ dialog .head h2 {
   :host(.fold) #rail span {
     display: none;
   }
-  :host(.fold) nav {
+  :host(.fold) #rail nav {
     padding: 15px 10px;
   }
   :host(.fold) #rail .railbase {
@@ -1077,7 +1125,7 @@ dialog .head h2 {
   #bar {
     padding-inline: 23px;
   }
-  nav {
+  #rail nav {
     padding-inline: 10px;
   }
   .brand {
@@ -1261,6 +1309,11 @@ dialog .head h2 {
   }
   .primary {
     padding-inline: 12px;
+  }
+}
+@media (min-width: 676px) {
+  .source .mnav {
+    display: none;
   }
 }
 @media (min-width: 861px) {
@@ -1853,23 +1906,40 @@ dialog .head h2 {
     text-align: center;
   }
 }
-@media (max-height: 900px) {
-  .group {
-    margin-top: 14px;
+/* Keep the tools and session actions in reach on short screens. */
+@media (max-height: 1120px) {
+  #rail .group {
+    margin: 12px 14px 8px;
   }
-  .navbtn {
-    padding-block: 9px;
+  #rail .navbtn {
+    padding-block: clamp(4px, 1.8vh - 8px, 10px);
+    margin-block: 2px;
   }
-  .railbase {
-    padding-top: 12px;
+  #rail .railbase {
+    padding-block: 10px;
+  }
+  #rail .local {
+    margin-bottom: 8px;
   }
 }
-@media (max-height: 780px) {
+@media (max-height: 980px) {
   .local .art {
     display: none;
   }
-  .local {
-    padding-top: 12px;
+  #rail .local {
+    padding-block: 9px;
+  }
+}
+@media (max-height: 800px) {
+  #rail .group {
+    margin-block: 8px 5px;
+  }
+  #rail .railbase,
+  #rail .session-action {
+    padding-block: 6px;
+  }
+  #rail .local .small {
+    display: none;
   }
 }
 
@@ -1968,3 +2038,34 @@ dialog .head h2 {
 #site-history progress { width: 100%; accent-color: var(--blue); }
 #site-history p:empty, #site-history [hidden] { display: none; }
 #history-jobs article { border-top: 1px solid var(--line); padding-top: 15px; gap: 10px; }
+#site-history .history-picker {
+  gap: 10px;
+  border-radius: 12px;
+  padding: 15px;
+  border: 1px dashed #99afe9;
+  background: var(--pale);
+}
+#site-history summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+}
+#site-history details .cluster { margin: 10px 0; }
+#site-history select { display: block; margin-top: 4px; }
+#history-scan:empty { display: none; }
+#history-report {
+  border-left: 3px solid var(--blue);
+  padding: 12px;
+  background: var(--bg);
+  font-size: 13px;
+  gap: 8px;
+}
+#history-report article { border-top: 1px solid var(--line); padding-top: 8px; }
+#history-report .history-files { max-height: 21rem; overflow: auto; }
+#history-report .cluster { gap: 6px 12px; }
+@media (max-width: 810px) {
+  #site-history .grid { grid-template-columns: minmax(0, 1fr); }
+}
+#site-history form .stack { gap: 10px; }
+#history-settings { color: var(--muted); font-weight: 400; }

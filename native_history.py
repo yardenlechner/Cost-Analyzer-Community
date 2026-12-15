@@ -6,11 +6,13 @@ import os
 from pathlib import Path
 import re
 import shutil
+from tempfile import TemporaryDirectory
 import threading
 from time import monotonic
 from uuid import uuid4
 
 import site_store
+from smf_intake import IntakeError
 
 
 JOB_ID = r"[0-9a-f]{32}"
@@ -35,8 +37,11 @@ def _digest(path):
     return digest.hexdigest()
 
 
-def _controls(metadata, paths, query):
-    if metadata.keys() != {"files"}:
+def _controls(metadata, paths, query, inspect=False):
+    if metadata.keys() - {"files", "intake"} or (query and "intake" in metadata):
+        raise ValueError
+    options = metadata.get("intake", {})
+    if not isinstance(options, dict) or options.keys() - {"framing", "encoding"}:
         raise ValueError
     inputs, controls = [], {}
     for item, path in zip(metadata["files"], paths):
@@ -50,15 +55,21 @@ def _controls(metadata, paths, query):
             controls[key] = path
         else:
             raise ValueError
-    if "model" not in controls or not (inputs or query):
+    if inspect and controls:
         raise ValueError
-    return inputs, controls
+    if inspect or "intake" in metadata:
+        options = {"framing": "auto", "encoding": "auto"} | options
+        site_store.intake_options(**options)
+    if not (inputs or query) or ("model" not in controls and (not options or "activity" in controls)):
+        raise ValueError
+    return inputs, controls, options
 
 
 class History:
     def __init__(self, store=None):
         self.root = Path(store).expanduser() if store else Path.home() / ".cost-analyzer"
         self.jobs = self.root / "studio-history"
+        self.busy = threading.Lock()
         self.upload = self.jobs / ".upload"
 
     def _cleanup(self):
@@ -158,7 +169,7 @@ class History:
                         job = self._read(match[1])
                 if job and not match[2]:
                     return handler.respond(200, json.dumps(job).encode(), JSON)
-                if job and job["status"] == "complete":
+                if job and job["status"] == "complete" and job.get("sha256"):
                     path = self.jobs / (match[1] + ".capacity.json")
                     if path.is_symlink() or not path.is_file() or _digest(path) != job.get("sha256"):
                         return handler.respond(409, b"Saved capacity is missing or damaged. Query again.")
@@ -168,35 +179,59 @@ class History:
             return handler.respond(500, b"Cannot read Studio history. Check store permissions.")
 
     def post(self, handler, length, stage):
+        if not self.busy.acquire(blocking=False):
+            return handler.respond(409, b"Another history operation is running. Try again shortly.")
         lock = None
+        handed_off = False
         try:
+            if handler.route() == "/api/history/inspect":
+                # Preview needs neither a writable store nor a history entry.
+                with TemporaryDirectory(prefix="studio-inspect-") as directory:
+                    metadata, paths = stage(handler.rfile, length, Path(directory))
+                    inputs, _, options = _controls(metadata, paths, False, inspect=True)
+                    preview = site_store.inspect_inputs(inputs, **options)
+                return handler.respond(200, json.dumps(preview).encode(), JSON)
             lock = self._claim()
             if lock is None:
                 return handler.respond(409, b"Another history operation is running. Try again shortly.")
             self.upload.mkdir(mode=0o700)
             metadata, paths = stage(handler.rfile, length, self.upload)
-            inputs, controls = _controls(metadata, paths, handler.route().endswith("/query"))
+            inputs, controls, options = _controls(metadata, paths, handler.route().endswith("/query"))
             job = dict(id=uuid4().hex, created=datetime.now(timezone.utc).isoformat(),
                        status="running", phase="Importing" if inputs else "Querying",
                        files=len(inputs), bytes=0, totalBytes=sum(p.stat().st_size for p in inputs),
                        records=0, duplicates=0, error="", imported=False)
+            if options:
+                job["intake"] = site_store.intake_options(**options)
             _save(self.jobs / (job["id"] + ".json"), job)
-            worker = threading.Thread(target=self._run, args=(job.copy(), inputs, controls, lock),
+            worker = threading.Thread(target=self._run, args=(job.copy(), inputs, controls, options, lock),
                                       daemon=False)
             worker.start()
-            lock = None  # Worker now owns the lock and staged files.
+            handed_off = True  # Worker now owns both locks and staged files.
             return handler.respond(202, json.dumps(job).encode(), JSON)
+        except IntakeError as exc:
+            error = 422, str(exc).encode("utf-8", "replace")
         except (ValueError, RecursionError):
             error = 400, b"Invalid history request. Check upload, model and control files."
         except OSError:
             error = 500, b"Check the history directory and available storage."
         finally:
-            if lock:
-                with lock:
-                    self._cleanup()
+            if not handed_off:
+                try:
+                    if lock:
+                        with lock:
+                            self._cleanup()
+                finally:
+                    self.busy.release()
         return handler.respond(*error)
 
-    def _run(self, job, inputs, controls, lock):
+    def _run(self, job, inputs, controls, options, lock):
+        try:
+            self._process(job, inputs, controls, options, lock)
+        finally:
+            self.busy.release()
+
+    def _process(self, job, inputs, controls, options, lock):
         path = self.jobs / (job["id"] + ".json")
         offset = records = last = 0
 
@@ -218,7 +253,10 @@ class History:
                 scratch.mkdir(mode=0o700)
                 if inputs:
                     site_store.ingest(self.root, inputs, mapping=controls.pop("mapping", None),
-                                      progress=progress, scratch=scratch)
+                                      progress=progress, scratch=scratch, **options)
+                    if "model" not in controls:
+                        job.update(imported=True, status="complete", phase="Imported")
+                        return
                     job.update(imported=True, phase="Querying")
                     _save(path, job)
                 report = site_store.query(self.root, scratch=scratch, **controls)
@@ -230,12 +268,16 @@ class History:
             except Exception as exc:
                 if job["imported"]:
                     message = "Import committed. Check model and activity, then query saved data again."
+                elif isinstance(exc, IntakeError):
+                    message = str(exc)
+                elif options:
+                    message = "Import failed. Check supported records, encoding, SID map, DuckDB and store space."
                 elif inputs:
                     message = "Import failed. Check unblocked RDWs, SID map, DuckDB and store space."
                 else:
                     message = "Query failed. Check saved data, model, activity and DuckDB."
                 if isinstance(exc, ValueError) and str(exc).startswith("store mapping or decoder changed"):
-                    message = "Use the original SID map and decoder version or choose a separate store."
+                    message = "Use the original SID map, encoding and decoder version or choose a separate store."
                 elif isinstance(exc, ValueError) and str(exc).startswith("install duckdb"):
                     message = "Install DuckDB to use Studio history."
                 job.update(status="failed", phase="Failed", error=message)

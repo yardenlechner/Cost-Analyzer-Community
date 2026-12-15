@@ -115,7 +115,9 @@ class PrivateWebappTests(unittest.TestCase):
                     token = cookie.split(";", 1)[0]
                     status, headers, body = call("GET", "/", Cookie=token)
                     self.assertEqual(status, 200)
-                    self.assertIn(b"Analysis overview", body)
+                    self.assertIn(b'<h1 id="overview-title">Analysis results</h1>', body)
+                    self.assertIn(b'<h1 id="configuration-title">Configuration</h1>', body)
+                    self.assertIn(b'<h1 id="validation-heading" tabindex="-1">System Validation Center</h1>', body)
                     self.assertEqual(headers["Cache-Control"], "no-store")
                     status, headers, _ = call("HEAD", "/runtime-assets/pyodide.asm.wasm", Cookie=token)
                     self.assertEqual((status, headers["Content-Type"]), (200, "application/wasm"))

@@ -1,0 +1,137 @@
+/* Loaded only in scan-worker.js. Both interpretations share outer frame boundaries. */
+"use strict";
+
+// Standard SMF hundredths since midnight and packed 0cyydddF date.
+// Some synthetic records leave the clock and date fields entirely blank.
+function timestamp(data, start) {
+  if (data.length < start + 10) return false;
+  const time = u16(data, start + 2) * 65536 + u16(data, start + 4);
+  const a = data[start + 6], b = data[start + 7], c = data[start + 8], d = data[start + 9];
+  if (!(time || a || b || c || d)) return null;
+  if (time >= 8640000 || a > 9 || b >> 4 > 9 || (b & 15) > 9 ||
+      c >> 4 > 9 || (c & 15) > 9 || d >> 4 > 9 || (d & 15) !== 15) return false;
+  const year = 1900 + a * 100 + (b >> 4) * 10 + (b & 15);
+  const day = (c >> 4) * 100 + (c & 15) * 10 + (d >> 4);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return day >= 1 && day <= (leap ? 366 : 365);
+}
+
+function candidate(blocked, copy) {
+  const counts = new Map(), span = new Uint8Array(65535);
+  let pending = 0, origin, position, failure, spanned = 0, blocks = 0, blank = 0;
+  function record(bytes) {
+    const valid = timestamp(bytes, 4);
+    if (valid === false) throw new Error("Short or invalid SMF date/time header.");
+    if (valid === null) {
+      if (![30, 70, 72, 89].includes(bytes[5])) throw new Error("Unrecognized SMF header with blank timestamp.");
+      blank++;
+    }
+    const key = countRecord(bytes, counts);
+    copy(key, bytes);
+  }
+  function segment(bytes) {
+    const flag = bytes[2];
+    if (bytes[3] || flag > 3) throw new Error("Invalid RDW/SDW flags.");
+    if (flag < 2 && pending) throw new Error("New record before the last segment.");
+    if (!flag) return record(bytes);
+    if (flag === 1) {
+      origin = position;
+      pending = 4;
+    } else if (!pending) throw new Error("Continuation without a first segment.");
+    if (pending + bytes.length - 4 > span.length) throw new Error("Logical record exceeds 65,535 bytes.");
+    span.set(bytes.subarray(4), pending);
+    pending += bytes.length - 4;
+    if (flag === 2) {
+      span[0] = pending >> 8;
+      span[1] = pending & 255;
+      position = origin;
+      record(span.subarray(0, pending));
+      pending = 0;
+      spanned++;
+    }
+  }
+  function accept(frame, offset) {
+    if (failure) return;
+    position = offset;
+    try {
+      if (!blocked) return segment(frame);
+      if (frame.length > 32767 || frame[2] || frame[3]) throw new Error("Invalid or extended BDW.");
+      for (let pos = 4; pos < frame.length;) {
+        position = offset + pos;
+        if (pos + 4 > frame.length) throw new Error("Short descriptor inside block.");
+        const size = u16(frame, pos);
+        if (size < 5 || pos + size > frame.length) throw new Error("Invalid segment length or block boundary.");
+        segment(frame.subarray(pos, pos + size));
+        pos += size;
+      }
+      blocks++;
+    } catch (error) {
+      failure = 'byte offset ' + position + ': ' + error.message;
+    }
+  }
+  function finish() {
+    if (!failure && pending) failure = 'byte offset ' + origin + ': Incomplete final spanned record.';
+    if (failure) return {failure};
+    const rows = [...counts.values()].sort((a,b) => a.type - b.type || a.subtype - b.subtype);
+    return {format: blocked ? "BDW" : spanned ? "SDW" : "RDW", blocks, spanned, blank, rows};
+  }
+  return {accept, finish, get failed() { return !!failure; }};
+}
+
+async function diagnose(file, {expected, filtered, size}) {
+  if (!file.size) throw new Error("Empty file at byte offset 0. Check the transfer.");
+  if (expected && !(size > 0 && size <= SMF.MAX_BYTES)) throw new Error("Download exceeds 128 MiB.");
+  const output = expected && new Uint8Array(size);
+  let written = 0;
+  const reader = blocked => candidate(blocked, (key, bytes) => {
+    if (!expected || (expected.format === "BDW") !== blocked) return;
+    if (filtered && key !== "70/1" && key !== "89/1") return;
+    output.set(bytes, written);
+    written += bytes.length;
+  });
+  const stream = reader(false), blocks = reader(true);
+  const buffer = new Uint8Array(CHUNK + 65535);
+  let read = 0, offset = 0, loss = false, nested = null;
+  const reject = message => {
+    const hint = loss ? " Possible missing record descriptors. Boundaries cannot be safely reconstructed." : "";
+    throw new Error(message + hint + " Check the source and transfer again in Binary mode. " +
+      "For z/OS FTP, verify SITE RDW succeeded in the same session and connection as RETR (including FileZilla).");
+  };
+  while (read < file.size) {
+    const end = Math.min(read + CHUNK, file.size);
+    const part = new Uint8Array(await file.slice(read, end).arrayBuffer());
+    if (part.length !== end - read) throw new Error("Short read at byte offset " + read + ".");
+    buffer.set(part, read - offset);
+    const base = offset;
+    read = end;
+    if (!base) {
+      if (u16(buffer, 0) === 0x504b && [0x0304, 0x0506, 0x0708].includes(u16(buffer, 2)))
+        throw new Error("ZIP at byte offset 0. Extract the archive and select one SMF file.");
+      loss = read >= 14 && timestamp(buffer, 0) === true;
+    }
+    while (read - offset >= 4) {
+      const pos = offset - base, size = u16(buffer, pos);
+      if (size < 5) reject("Invalid descriptor length at byte offset " + offset + ".");
+      if (read - offset < size) break;
+      const frame = buffer.subarray(pos, pos + size);
+      if (nested === null && !frame[2] && !frame[3] && !stream.failed && SMF.looksBlocked(frame)) nested = offset;
+      stream.accept(frame, offset);
+      blocks.accept(frame, offset);
+      if (stream.failed && blocks.failed) break;
+      offset += size;
+    }
+    if (stream.failed && blocks.failed) break;
+    buffer.copyWithin(0, offset - base, read - base);
+    if (read < file.size) self.postMessage({progress: read});
+  }
+  const plain = stream.finish(), physical = blocks.finish();
+  if (plain.failure && physical.failure) reject("RDW/SDW " + plain.failure + " BDW " + physical.failure);
+  if (offset !== file.size) reject("Truncated record, block or descriptor at byte offset " + offset + ".");
+  if (!plain.failure && (!physical.failure || nested !== null))
+    reject("Ambiguous framing at byte offset " + (nested ?? 0) + ". Possible BDW inside an apparent RDW. Confirm the source format.");
+  const result = plain.failure ? physical : plain;
+  if (!expected) return self.postMessage({result});
+  if (written !== size || JSON.stringify(result) !== JSON.stringify(expected))
+    throw new Error("Capture changed. Diagnose again.");
+  self.postMessage({blob: new Blob([output], {type: "application/octet-stream"})});
+}

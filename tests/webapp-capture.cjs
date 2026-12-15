@@ -1,4 +1,5 @@
 /* Browser acceptance through the hosted build's standard Overview and upload form. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, rmSync, truncateSync, writeFileSync, readFileSync} = require('node:fs');
@@ -524,7 +525,7 @@ make_inputs(Path(sys.argv[1]), ${large ? '96,34' : '4,4'}, 5, True)`, root);
     assert.equal(await page.locator('#scan-status').innerText(), '');
     console.log(`RDW count, validation and cancellation passed (${large ? 'large' : 'small'} benchmark).`);
     const warning = page.locator('#pending-inputs');
-    const navigate = view => page.locator(`[data-view="${view}"]`).click();
+    const navigate = view => openTool(page, view);
     const original = [file(first, 'synthetic70.rdw'), file(second, 'evidence89.rdw')];
     await captures.setInputFiles(original);
     await mapping.setInputFiles(file(Buffer.from(completed), 'synthetic70-map.csv'));

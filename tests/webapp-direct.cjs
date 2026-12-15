@@ -1,4 +1,5 @@
 /* Direct local reading through the hosted Analyze files form. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} = require('node:fs');
@@ -52,7 +53,7 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
     const framing = page.locator('#framing');
     const zip = page.locator('#zip-download');
     const timeout = 1800000;
-    const navigate = view => page.locator(`[data-view="${view}"]`).click();
+    const navigate = view => openTool(page, view);
     await direct.press('Space');
     assert.ok(await direct.isChecked());
     await page.getByText('Framing and site inputs').click();

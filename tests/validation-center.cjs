@@ -45,14 +45,65 @@ const file = name => join(root, name);
     const at = id => page.locator("#validation-" + id);
     const fixture = name => join(project, "examples", name);
     const capture = page.locator("#smf-files");
-    const enter = async phone => {
-      await page.goto(origin + "/");
-      const studio = page.locator("#studio");
-      if (phone) await studio.locator('[data-act="toggle"][aria-label="More"]').click();
-      await studio.locator('#rail [data-act="validation"]').click();
+    const studio = page.locator("#studio");
+    const rail = studio.locator("#rail");
+    const action = key => studio.locator('[data-act="' + key + '"]:visible').first();
+    const more = studio.locator('[data-act="toggle"][aria-label="More"]');
+    let originalRail;
+    async function shell() {
+      assert.ok(await originalRail.evaluate(el => el.isConnected), "Studio navigation was replaced");
+      assert.ok(await (page.viewportSize().width === 390 ? more : rail).isVisible());
+      assert.equal(await studio.locator('[data-act="workbench"]').count(), 0);
+      assert.equal(await page.getByRole("button", {name: /Workbench/i}).count(), 0);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    async function navigate(key) {
+      if (page.viewportSize().width === 390) await more.click();
+      await rail.locator('[data-act="nav:' + key + '"].navbtn').click();
+      await shell();
+    }
+    async function validationPage() {
       await at("demo").waitFor();
-      assert.equal(await page.locator("#validation").evaluate(el => el.open), true);
-    };
+      assert.equal(new URL(page.url()).hash, "#validation");
+      assert.ok(await page.locator('[data-panel="validation"] h1#validation-heading').isVisible());
+      assert.ok(await rail.locator('[data-act="nav:validation"][aria-current="page"]').count());
+      assert.ok(await page.locator("#analysis-form").isHidden());
+      await shell();
+    }
+    async function enter() {
+      await page.goto(origin + "/");
+      originalRail = await rail.elementHandle();
+      await navigate("validation");
+      await validationPage();
+    }
+    async function keyboardDrawer() {
+      const focused = locator => locator.evaluate(el => el.matches(":focus"));
+      const workspace = studio.locator("#workspace");
+      const first = rail.locator(".brand"), last = rail.locator(".session-action");
+      await more.press("Enter");
+      assert.ok(await focused(rail.locator('.navbtn[aria-current="page"]')));
+      assert.ok(await workspace.evaluate(el => el.inert));
+      await page.keyboard.press("Tab");
+      assert.ok(await rail.evaluate(el => el.matches(":focus-within")));
+      await first.press("Shift+Tab");
+      assert.ok(await focused(last));
+      await page.keyboard.press("Tab");
+      assert.ok(await focused(first));
+      await page.keyboard.press("Escape");
+      assert.ok(await rail.isHidden());
+      assert.ok(await focused(more));
+      assert.equal(await workspace.evaluate(el => el.inert), false);
+    }
+    async function choose(files) {
+      const [picker] = await Promise.all([page.waitForEvent("filechooser"), at("choose").click()]);
+      await picker.setFiles(files);
+    }
+    async function analyze() {
+      await navigate("data");
+      await action("raw").click();
+      await page.locator("#run-analysis").waitFor();
+      await shell();
+    }
     const check = async mode => {
       await at(mode).click();
       await page.waitForFunction(() => document.querySelector("#validation-cancel").hidden, null, {timeout: 90000});
@@ -83,9 +134,9 @@ const file = name => join(root, name);
       const [d] = await Promise.all([page.waitForEvent("download"), at(id).click()]);
       return readFileSync(await d.path(), "utf8");
     };
-    await enter(false);
+    await enter();
     const bytes = readFileSync(fixture("synthetic70.rdw"));
-    await capture.setInputFiles({name: "PRIVATE_MARK.rdw", mimeType: "application/octet-stream", buffer: bytes.subarray(0,-1)});
+    await choose({name: "PRIVATE_MARK.rdw", mimeType: "application/octet-stream", buffer: bytes.subarray(0,-1)});
     await at("demo").click();
     await at("cancel").click();
     assert.match(await at("status").innerText(), /canceled/);
@@ -94,6 +145,21 @@ const file = name => join(root, name);
     assert.equal(demo.EXTERNAL_REFERENCE, "NOT_TESTED");
     assert.equal(await capture.evaluate(el => el.files[0].name), "PRIVATE_MARK.rdw");
     assert.match(await at("metrics").textContent(), /CPC-A/);
+    const demoChecks = await at("checks").textContent();
+    await analyze();
+    assert.equal(await capture.evaluate(el => el.files[0].name), "PRIVATE_MARK.rdw");
+    await navigate("configuration");
+    await action("pricing").click();
+    await page.locator('[data-panel="costs"]').waitFor();
+    await shell();
+    await navigate("reports");
+    await action("exports").click();
+    await page.locator('[data-panel="reports"]').waitFor();
+    await shell();
+    await navigate("validation");
+    await validationPage();
+    assert.ok(await at("result").isVisible());
+    assert.equal(await at("checks").textContent(), demoChecks);
     await at("full").click();
     assert.match(await at("status").innerText(), /requires a site model/);
     assert.equal(await at("result").isVisible(), false);
@@ -101,11 +167,14 @@ const file = name => join(root, name);
     assert.equal(broken.RDW_BOUNDARIES, "FAIL");
     assert.equal(broken.MODEL_BUILD, "NOT_TESTED");
     assert.match(await at("checks").innerText(), /offset/);
-    await capture.setInputFiles([fixture("synthetic70.rdw"), fixture("evidence89.rdw")]);
+    await choose([fixture("synthetic70.rdw"), fixture("evidence89.rdw")]);
     assert.equal(await at("checks").textContent(), "");
     await at("site").click();
     for (const [key, name] of [["mapping","synthetic70-map.csv"],["model","mvm-model.json"]])
       await page.locator('#analysis-form input[name="' + key + '"]').setInputFiles(fixture(name));
+    await navigate("validation");
+    await validationPage();
+    assert.match(await at("selection").innerText(), /2 capture.*model.*mapping/);
     assert.equal((await check("full")).MONTHLY_PEAKS, "PASS");
     assert.deepEqual(downloads, []);
     assert.equal(await at("export").isVisible(), false);
@@ -122,21 +191,36 @@ const file = name => join(root, name);
     await at("reference").setInputFiles([]);
     assert.equal(await at("result").isVisible(), false);
     await at("full").click();
+    await analyze();
     await page.locator("#clear-session").click();
+    await navigate("validation");
+    await validationPage();
     assert.equal(await at("cancel").isVisible(), false);
     assert.equal(await at("reference").inputValue(), "");
     await page.setViewportSize({width:390, height:844});
-    await enter(true);
+    await enter();
+    await keyboardDrawer();
     assert.equal((await check("demo")).MONTHLY_PEAKS, "PASS");
-    await capture.setInputFiles({name: "short.rdw", mimeType: "application/octet-stream", buffer: bytes.subarray(0,-1)});
+    await choose({name: "short.rdw", mimeType: "application/octet-stream", buffer: bytes.subarray(0,-1)});
     assert.equal((await check("basic")).RDW_BOUNDARIES, "FAIL");
+    await analyze();
     await page.locator("#clear-session").click();
+    await navigate("validation");
+    await validationPage();
     assert.equal(await at("metrics").locator("pre").textContent(), "");
     await page.goto("about:blank");
     await page.goto(origin + "/#validation");
-    await at("demo").waitFor();
-    assert.equal(await page.locator("#validation").evaluate(el => el.open), true);
-    assert.equal(await page.locator("#breadcrumb").innerText(), "Analyze files");
+    originalRail = await rail.elementHandle();
+    await validationPage();
+    await navigate("overview");
+    assert.ok(await at("demo").isHidden());
+    await page.goBack();
+    await validationPage();
+    for (const route of ["analyze", "overview", "reports", "costs"]) {
+      await page.goto(origin + "/#" + route);
+      await page.locator('[data-panel="' + route + '"]').waitFor();
+      await shell();
+    }
     assert.deepEqual(errors, []);
     console.log("Validation center passed on desktop and phone");
   } finally {

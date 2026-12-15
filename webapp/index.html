@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Private IBM Z SMF analysis on your device.">
-  <title>Cost Analyzer Workbench</title>
+  <title>Cost Analyzer</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./app.css">
   <script defer src="./smf-engine.js"></script>
@@ -29,31 +29,23 @@
   <script defer src="./app.js"></script>
 </head>
 <body>
-<div id="studio" hidden></div>
+<a class="skip-link" href="#main">Skip to workspace</a>
+<div id="studio" hidden>
 <template id="studio-template">
   <link rel="stylesheet" href="./studio.css">
   <link rel="stylesheet" href="./trends.css">
+  <div id="studio-ui">
   <div id="shade"></div>
   <aside id="rail" aria-label="Studio navigation"></aside>
   <div id="workspace"><header id="bar"></header><main id="studio-main" tabindex="-1"></main></div>
   <dialog id="box" aria-labelledby="box-title"></dialog>
   <div id="toast" role="status"></div>
   <input id="file" type="file" hidden accept=".zip,.json">
+  </div>
 </template>
-<a class="skip-link" href="#main">Skip to workspace</a>
-<div class="shell">
-  <aside class="rail" aria-label="Workspace navigation">
-    <div class="brand"><img src="./mark.svg" width="40" height="40" alt=""><div><span>Cost Analyzer</span><small>WORKBENCH</small></div></div>
-    <div class="rail-group"><p>WORKSPACE</p><nav>
-      <button data-view="overview" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>Overview</button>
-      <button data-view="analyze"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>Analyze files</button>
-      <button data-view="costs"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8m-8 6h5"/></svg>Cost inputs</button>
-      <button data-view="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h6m-6 4h6"/></svg>Reports &amp; export</button>
-    </nav></div>
-    <div class="rail-footer"><span><i></i> On-device processing</span><small>IBM Z · SMF Workbench</small></div>
-  </aside>
-  <main id="main" tabindex="-1">
-    <header class="topbar"><span class="breadcrumb"><span>Workbench</span><b aria-hidden="true">/</b><strong id="breadcrumb">Overview</strong></span><div class="session"><a id="open-studio" class="studio-link" href="#studio">Studio</a><span class="privacy-tag"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Private workspace</span><!-- SESSION_ACTION --></div></header>
+<div class="session" hidden><!-- SESSION_ACTION --></div>
+<div class="shell" slot="tools" hidden>
+  <div id="main" tabindex="-1">
     <div class="content">
       <div id="announcement" class="announcement" role="status" aria-live="polite" hidden></div>
       <div id="pending-inputs" class="announcement error" hidden>
@@ -62,7 +54,7 @@
         <button class="link-button" type="button" id="restore-inputs">Restore original inputs</button>
       </div>
       <section data-panel="overview" aria-labelledby="overview-title">
-        <div class="intro"><div><p class="eyebrow">IBM Z CAPACITY &amp; SOFTWARE</p><h1 id="overview-title">Analysis overview</h1><p>Trace product usage to LPARs. Opening a CLI ZIP or usage JSON replaces current files and results.</p></div><div class="overview-actions"><button type="button" id="jump-products" class="secondary" hidden>Products <span aria-hidden="true">↓</span></button><button type="button" class="secondary" id="open-saved" title="Open a CLI ZIP or usage-only JSON and replace current files and results">Open saved report</button><input hidden type="file" id="saved-report" accept=".zip,.json" aria-label="Saved Workbench ZIP or usage-only JSON"><button type="button" data-open="analyze" class="primary"><span aria-hidden="true">↑</span> Upload SMF</button></div></div>
+        <div class="intro"><div><p class="eyebrow">IBM Z CAPACITY &amp; SOFTWARE</p><h1 id="overview-title">Analysis results</h1><p>Trace product usage to LPARs. Opening a CLI ZIP or usage JSON replaces current files and results.</p></div><div class="overview-actions"><button type="button" id="jump-products" class="secondary" hidden>Products <span aria-hidden="true">↓</span></button><button type="button" class="secondary" id="open-saved" title="Open a CLI ZIP or usage-only JSON and replace current files and results">Open saved report</button><input hidden type="file" id="saved-report" accept=".zip,.json" aria-label="Saved report ZIP or usage-only JSON"><button type="button" data-open="analyze" class="primary"><span aria-hidden="true">↑</span> Upload SMF</button></div></div>
         <details class="field-details" id="coverage-panel">
           <summary>Compare product coverage before replacing a report</summary>
           <p class="caption">Choose two usage-only JSON files from the same model (32 MiB combined). Compare locally without changing the workspace. Verify the source and model separately. Matching names alone cannot establish identity, especially for aliases.</p>
@@ -88,7 +80,7 @@
           <p id="digest-status" role="status"></p>
           <button type="button" class="secondary" id="digest-open" disabled>Open this file and replace current results</button>
         </details>
-        <div class="source-banner" id="source-banner"><div class="source-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 2.7 7.5 12 12l9.3-4.5L12 3ZM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/></svg></div><div><strong id="source-name" dir="auto">Synthetic demonstration</strong><p id="source-detail">Existing Workbench fixtures · no customer data</p><button class="link-button" id="clear-saved" type="button" hidden>Clear files and results</button></div><button class="link-button" id="load-demo" type="button">Reload demo <span aria-hidden="true">↻</span></button></div>
+        <div class="source-banner" id="source-banner"><div class="source-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 2.7 7.5 12 12l9.3-4.5L12 3ZM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/></svg></div><div><strong id="source-name" dir="auto">Synthetic demonstration</strong><p id="source-detail">Synthetic fixtures · no customer data</p><button class="link-button" id="clear-saved" type="button" hidden>Clear files and results</button></div><button class="link-button" id="load-demo" type="button">Reload demo <span aria-hidden="true">↻</span></button></div>
         <div id="empty-overview" class="card empty" hidden><h2>No analysis loaded</h2><p>Open a CLI ZIP or usage-only JSON, analyze an SMF capture or reload the synthetic demo.</p></div>
         <div id="guided-result" class="actions" hidden>
           <button type="button" class="secondary" id="proposal-edit">Edit model from capture</button>
@@ -129,8 +121,8 @@
             <p id="proposal-attest-note" class="caption" hidden>Completeness cannot be attested while registered entries have unidentified owners or product IDs.</p>
             <p class="caption">Attestation allows covered hours with no matching registration to count as inactive. Hours with missing recording coverage remain unresolved.</p>
             <p class="eyebrow">04 · ANALYSIS</p>
-            <p class="caption">Run locally with the same files, framing and SID map. Leave all products unchecked for capacity only. You can edit this model after the run. For WLM, job or cost settings, use the model in Analyze files.</p>
-            <div class="actions"><button type="button" id="proposal-run" class="primary" disabled>Apply model and run</button><button type="button" id="proposal-advanced" class="secondary" disabled>Use model in Analyze files</button><button type="button" id="proposal-save" class="secondary" disabled>Download site model JSON</button><button type="button" id="proposal-replay" class="secondary">Open Analyze files to replay</button></div>
+            <p class="caption">Run locally with the same files, framing and SID map. Leave all products unchecked for capacity only. You can edit this model after the run. For WLM, job or cost settings, use the model in Configuration.</p>
+            <div class="actions"><button type="button" id="proposal-run" class="primary" disabled>Apply model and run</button><button type="button" id="proposal-advanced" class="secondary" disabled>Use model in Configuration</button><button type="button" id="proposal-save" class="secondary" disabled>Download site model JSON</button><button type="button" id="proposal-replay" class="secondary">Open Configuration to replay</button></div>
             </fieldset>
             <button type="button" class="secondary" id="proposal-cancel" hidden>Cancel analysis</button>
             <p id="proposal-status" class="caption" role="status"></p>
@@ -395,42 +387,26 @@
           </details>
         </div>
         <div id="quick" hidden>
-          <article class="card product-card" aria-labelledby="registrations-title"><div class="card-head"><div><p class="eyebrow">SMF 89-1 · NO MODEL</p><h2 id="registrations-title" tabindex="-1">Registered products</h2></div><div class="actions"><button type="button" class="secondary" id="review-proposal">Review model from capture</button><button type="button" class="secondary" id="add-model">Add a site model</button></div></div><p id="registration-note" class="caption"></p><div id="registration-table"></div><p id="registration-alternative" class="caption" hidden>Have a separate hourly product activity CSV? <a href="./SMF-Workbench.html" target="_blank" rel="noopener">Open the original Workbench form ↗</a>.</p></article>
+          <article class="card product-card" aria-labelledby="registrations-title"><div class="card-head"><div><p class="eyebrow">SMF 89-1 · NO MODEL</p><h2 id="registrations-title" tabindex="-1">Registered products</h2></div><div class="actions"><button type="button" class="secondary" id="review-proposal">Review model from capture</button><button type="button" class="secondary" id="add-model">Add a site model</button></div></div><p id="registration-note" class="caption"></p><div id="registration-table"></div><p id="registration-alternative" class="caption" hidden>Have a separate hourly product activity CSV? <a href="./SMF-Workbench.html" target="_blank" rel="noopener">Open the advanced model form ↗</a>.</p></article>
           <article class="card"><div class="card-head"><div><p class="eyebrow">RECORDED DATA · NO MODEL</p><h2>SMF inventory</h2></div><span class="chip">Quick analysis</span></div><p class="caption">Raw observations only. A site model is needed to rank CPC and product peaks or price usage.</p><div id="quick-inventory"></div></article><article class="card"><div class="card-head"><div><p class="eyebrow">RMF 70-1</p><h2>Recorded capacity samples</h2></div></div><p class="caption">Recorded LAC is an existing four-hour rolling measure. This view does not infer missing intervals or billable usage.</p><label class="hour-label" for="quick-series">Recorded CPC / LPAR</label><select id="quick-series"></select><div id="quick-chart" class="capacity-chart"></div><p id="quick-note" class="caption"></p></article>
         </div>
       </section>
-      <section data-panel="analyze" hidden aria-labelledby="analyze-title">
-        <div class="intro"><div><p class="eyebrow">LOCAL INPUTS</p><h1 id="analyze-title">Analyze SMF files</h1><p>Start with raw SMF files or supply an existing site model. <span data-native="Modeled analysis, validation, source checks and SHA-256 checks send selected inputs to Python on this computer. No files go to a remote service.">Processing stays in this browser.</span></p></div><button class="secondary" type="button" id="demo-from-form">Use synthetic demo</button></div>
-        <article id="guided-intake" class="card">
-          <ol>
-            <li><strong>Choose files</strong>Include 70-1 capacity and, for products, 89-1 registrations.</li>
-            <li><strong>Check readiness</strong>For daily RDW files, choose Check daily coverage first. Leave the model blank and choose <span data-native="Analyze locally">Analyze in browser</span> for a proposal.</li>
-            <li><strong>Review the model</strong>Check writers and time gaps, then choose products.</li>
-            <li><strong>Run analysis</strong>Confirm the roster and run without a JSON download.</li>
-          </ol>
-          <div class="actions">
-            <button type="button" class="primary" id="guided-choose">Choose SMF files</button>
-            <button type="button" class="secondary" id="guided-large">Over 128 MiB?</button>
-            <button type="button" class="link-button" id="guided-manual">Use an existing model or SID map</button>
-          </div>
-        </article>
-        <details class="card">
-          <summary>Check this workstation</summary>
-          <p class="caption"><span data-native="Run local Python with only the packaged demo.">Run the browser engine with only the packaged demo.</span> Your selected files and open analysis stay in place.</p>
-          <button class="secondary" type="button" id="check-engine">Check engine</button>
-          <p class="caption" id="engine-status" role="status"></p>
-        </details>
-        <details class="card" id="validation">
-          <summary id="validation-heading">System Validation Center</summary>
-          <p class="caption">Check raw unblocked RDW files locally, up to 128 MiB combined. Extract ZIPs first. For larger captures use validate_site.py.</p>
-          <div class="actions">
-            <button type="button" class="secondary" id="validation-choose">Choose SMF files</button>
-            <button type="button" class="link-button" id="validation-site">Add model, SID map or activity</button>
+      <section data-panel="validation" hidden aria-labelledby="validation-heading">
+        <div class="intro"><div><p class="eyebrow">VALIDATION</p><h1 id="validation-heading" tabindex="-1">System Validation Center</h1><p>Check the selected SMF files and model independently of your analysis results.</p></div></div>
+        <article class="card" id="validation-card">
+          <div class="validation-inputs">
+            <h2>SMF files</h2>
+            <p class="caption">Check raw unblocked RDW files locally, up to 128 MiB combined. Extract ZIPs first. For larger captures use validate_site.py.</p>
+            <div class="actions">
+              <button type="button" class="secondary" id="validation-choose">Choose SMF files</button>
+              <button type="button" class="link-button" id="validation-site">Add model, SID map or activity</button>
+            </div>
           </div>
           <div class="file-grid">
             <label>Optional monthly reference (JSON)<input type="file" id="validation-reference" accept=".json"></label>
           </div>
           <p class="caption" id="validation-selection"></p>
+          <h2>Run checks</h2>
           <p class="caption">Basic checks records, framing and SID mapping. Full uses a site model to check usage, peaks and references. Missing evidence can leave checks untested. The demo uses only packaged files.</p>
           <div class="actions">
             <button type="button" class="primary" id="validation-full">Full validation</button>
@@ -451,10 +427,83 @@
               <button type="button" class="secondary" id="validation-export">Download sanitized JSON</button>
             </details>
           </div>
+        </article>
+      </section>
+      <section data-panel="jcl" hidden aria-labelledby="jcl-title">
+        <div class="intro"><div>
+          <p class="eyebrow">PREPARE SMF · Z/OS</p>
+          <h1 id="jcl-title">Generate JCL</h1>
+          <p>Filter an existing sequential SMF dump with IFASMFDP. Studio builds the job in this tab and never submits it.</p>
+        </div></div>
+        <div class="jcl-layout">
+          <article class="card">
+            <div class="card-head"><h2>Extraction settings</h2><button type="button" class="link-button" id="jcl-reset">Reset JCL</button></div>
+            <p class="caption">Never use an active MAN data set. Use your site's regular dump output. For log streams, request a sequential dump with IFASMFDL first.</p>
+            <div class="jcl-fields">
+              <label class="hour-label">Analysis
+                <select id="jcl-profile" autocomplete="off">
+                  <option value="base">Base · Capacity and products</option>
+                  <option value="full">Full · Add WLM and jobs / STCs</option>
+                </select>
+              </label>
+              <p id="jcl-types" class="caption"></p>
+              <label class="hour-label">Source DSN
+                <textarea id="jcl-source" rows="1" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="SITE.SMF.DAILY" aria-describedby="jcl-rules jcl-status"></textarea>
+              </label>
+              <label class="hour-label">New output DSN
+                <textarea id="jcl-output" rows="1" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="USER.CA.D001" aria-describedby="jcl-rules jcl-status"></textarea>
+              </label>
+              <p class="caption" id="jcl-rules">Choose a unique output name for every run. Studio cannot check the catalog. Enter up to 44 characters without quotes. Separate 1–8 character qualifiers with dots. Start each with a letter, @, # or $. Digits and hyphens can follow. Letters become uppercase. Avoid NULLFILE on its own because z/OS treats it as a dummy DD that skips input or discards output.</p>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h2>Job preview</h2>
+              <button class="primary" type="button" id="jcl-download" disabled>Download JCL</button>
+            </div>
+            <p class="caption" role="status" id="jcl-status"></p>
+            <pre id="jcl-preview" tabindex="0" aria-label="JCL preview" hidden></pre>
+            <p class="caption">The downloaded file contains both data set names. Review the JOB card (account, classes and notification), permissions, UNIT, space, SMS rules and VBS attributes with your site before submission.</p>
+          </article>
+        </div>
+        <article class="card">
+          <h2>From z/OS to Studio</h2>
+          <ol class="jcl-steps">
+            <li><strong>Run the job.</strong> Paste the JCL as text into an ISPF member, adapt it for your site, review it and submit. In JES, check FILTER for RC=0000 and review the messages. Save the SYSPRINT WRITTEN counts by type.</li>
+            <li><strong>Download the output.</strong> In FileZilla over approved FTP/FTPS, choose Transfer → Transfer type → Binary. Under Server → Enter custom command, send <code>SITE RDW</code>, check acceptance, then choose Download. Confirm in the log that <code>RETR</code> used the same control connection. If unsure, use a client that guarantees this. SFTP cannot send SITE RDW. Transfer an export that already includes RDW headers unchanged.</li>
+            <li><strong>Verify the capture.</strong> Select the transferred file once and choose Count RDW records. Match counts by type to WRITTEN. After analysis, check Capture readiness for <span id="jcl-subtypes"></span>.</li>
+          </ol>
+          <button type="button" class="secondary" data-open="analyze">Analyze SMF files</button>
+        </article>
+      </section>
+      <section data-panel="analyze" hidden aria-labelledby="analyze-title">
+        <div class="intro" id="configuration-intro" hidden><div><p class="eyebrow">ANALYSIS SETTINGS</p><h1 id="configuration-title">Configuration</h1><p>Set framing, site inputs and costs for the same files selected in Data sources.</p></div><button type="button" data-open="analyze" class="secondary">Analyze SMF files</button></div>
+        <div id="capture-intro">
+        <div class="intro"><div><p class="eyebrow">LOCAL INPUTS</p><h1 id="analyze-title">Analyze SMF files</h1><p>Start with raw SMF files or supply an existing site model. <span data-native="Modeled analysis, validation, source checks and SHA-256 checks send selected inputs to Python on this computer. No files go to a remote service.">Processing stays in this browser.</span></p></div><button class="secondary" type="button" id="demo-from-form">Use synthetic demo</button></div>
+        <article id="guided-intake" class="card">
+          <ol>
+            <li><strong>Choose files</strong>Include 70-1 capacity and, for products, 89-1 registrations.</li>
+            <li><strong>Check readiness</strong>For daily RDW files, choose Check daily coverage first. Leave the model blank and choose <span data-native="Analyze locally">Analyze in browser</span> for a proposal.</li>
+            <li><strong>Review the model</strong>Check writers and time gaps, then choose products.</li>
+            <li><strong>Run analysis</strong>Confirm the roster and run without a JSON download.</li>
+          </ol>
+          <div class="actions">
+            <button type="button" class="primary" id="guided-choose">Choose SMF files</button>
+            <button type="button" class="secondary" id="guided-large">Over 128 MiB?</button>
+            <button type="button" class="link-button" id="guided-manual">Use an existing model or SID map</button>
+          </div>
+        </article>
+        <details class="card">
+          <summary>Check this workstation</summary>
+          <p class="caption"><span data-native="Run local Python with only the packaged demo.">Run the browser engine with only the packaged demo.</span> Your selected files and open analysis stay in place.</p>
+          <button class="secondary" type="button" id="check-engine">Check engine</button>
+          <p class="caption" id="engine-status" role="status"></p>
         </details>
+        </div>
         <input hidden type="file" multiple id="additional-captures" aria-label="Additional SMF files">
         <form id="daily-controls" method="dialog"></form>
         <form id="analysis-form" class="card upload-card" method="dialog">
+          <div id="capture-inputs">
           <div class="card-head"><div><p class="eyebrow">01 · SMF CAPTURE</p><h2>Choose the files to analyze</h2></div><span class="chip"><span data-native="Local Python">Nothing is uploaded</span></span></div>
           <label id="drop-zone" class="drop-zone" for="smf-files"><span class="drop-icon" aria-hidden="true">↑</span><strong>Choose or drop files to replace the list</strong><span>RDW, BDW, SDW or ZIP · 128 MiB total by default</span></label>
           <input id="smf-files" type="file" multiple class="file-input" aria-describedby="file-list">
@@ -471,6 +520,13 @@
             <p id="hash-status" class="caption" role="status"></p>
             <ol id="hash-results" class="caption"></ol>
           </details>
+          <div class="actions">
+            <button type="button" class="secondary" id="diagnose-smf" aria-describedby="diagnose-help" disabled>Diagnose SMF file</button>
+            <button type="button" class="secondary" id="diagnose-cancel" hidden>Cancel diagnosis</button>
+          </div>
+          <p class="caption" id="diagnose-help">Select one file of any size. Check RDW, SDW or BDW framing and standard SMF headers locally without a model. This does not validate payloads or completeness. Save copies under new names.</p>
+          <p class="caption" id="diagnose-status" role="status"></p>
+          <div id="diagnose-results"></div>
           <div class="checks"><label><input type="checkbox" id="inspect-rmf"> Include 70-1 measurement times and 89-1 registration evidence when counting RDW records</label></div>
           <div class="actions">
             <button type="button" class="secondary" id="add-captures">Add files</button>
@@ -500,7 +556,7 @@
                 <button type="button" class="secondary" id="daily-export">Download gaps JSON</button>
                 <button type="button" class="secondary" id="daily-csv">Download gaps CSV</button>
               </div>
-              <p class="caption">Downloads include writer SIDs. To compare, keep a baseline, add the missing files in Analyze files and check daily coverage again.</p>
+              <p class="caption">Downloads include writer SIDs. To compare, keep a baseline, add the missing files in Analyze SMF files and check daily coverage again.</p>
               <div id="daily-rows"></div>
               <div id="daily-gaps"></div>
             </section>
@@ -538,6 +594,7 @@
           <button type="button" class="secondary" id="writer-template" aria-describedby="template-status" hidden>Download SID map template (CSV)</button>
           <div class="checks"><label><input type="checkbox" id="stream-capture" aria-describedby="stream-help"> Read large captures directly</label></div>
           <p id="stream-help" class="caption">For captures over 128 MiB combined, choose one framing (RDW, BDW or SDW) for all files and add a site model in the section below. Extract ZIPs first. <span data-native="Allow disk space for temporary inputs and enough memory for reports. The local request limit is 8 GiB including site inputs.">Decoded data and reports must still fit in browser memory.</span></p>
+          </div>
           <details class="field-details"><summary>Framing and site inputs</summary><div class="file-grid">
             <label>Capture framing<select id="framing"><option value="auto">Automatically detect</option><option value="rdw">RDW · unblocked</option><option value="bdw">BDW · blocked</option><option value="sdw">SDW · spanned</option></select></label>
             <label>Site model (JSON)<input type="file" name="model" accept=".json,application/json"><small>Required for modeled peaks, product scope and full report ZIP.</small></label>
@@ -562,11 +619,11 @@
           <div role="status">
             <p class="caption" id="input-sizes"></p>
             <p class="caption">Expanded capture size is checked separately during analysis. The same 128 MiB limit applies after ZIP extraction.</p>
-            <p id="size-guidance" hidden>For large RDW, BDW or SDW captures, choose Read large captures directly above. Alternatively, run the CLI from a repository checkout with your site model and options (see <code>python3 cost_analyzer.py --help</code>). Save the ZIP with <code>--out report.zip</code>, then choose Overview → Open saved report. The report ZIP and its expanded summary must each fit within 128 MiB.</p>
+            <p id="size-guidance" hidden>For large RDW, BDW or SDW captures, go to Data sources → Analyze SMF files and choose Read large captures directly. Alternatively, run the CLI from a repository checkout with your site model and options (see <code>python3 cost_analyzer.py --help</code>). Save the ZIP with <code>--out report.zip</code>, then choose Analysis results → Open saved report. The report ZIP and its expanded summary must each fit within 128 MiB.</p>
           </div>
           <div id="run-progress" class="announcement" aria-hidden="true" hidden></div>
           <div class="actions"><button class="primary" type="submit" id="run-analysis"><span data-native="Analyze locally">Analyze in browser</span></button><button class="secondary" type="button" id="cancel-run" hidden>Cancel run</button><button class="link-button" type="button" id="clear-session">Clear files and results</button></div>
-          <p class="caption">Need a specialized model option? <a href="./SMF-Workbench.html" target="_blank" rel="noopener">Open the original Workbench form ↗</a>.</p>
+          <p class="caption">Need a specialized model option? <a href="./SMF-Workbench.html" target="_blank" rel="noopener">Open the advanced model form ↗</a>.</p>
         </form>
       </section>
       <section data-panel="costs" hidden aria-labelledby="cost-title">
@@ -577,27 +634,28 @@
         <article class="card" aria-labelledby="itemized-cost-title"><div class="card-head"><div><p class="eyebrow">CONTRACT BILLING MONTH / PRODUCT</p><h2 id="itemized-cost-title" tabindex="-1">Supplied billing by product</h2></div><label class="inline-select" id="products-billing-picker" for="billing-month-products" hidden>Billing month<select id="billing-month-products"></select></label></div><p class="caption" id="itemized-cost-note"></p><div id="itemized-cost-table"></div><p class="caption" id="itemized-control-note"></p></article>
       </section>
       <section data-panel="reports" hidden aria-labelledby="report-title">
-        <div class="intro"><div><p class="eyebrow">ORIGINAL WORKBENCH OUTPUT</p><h1 id="report-title">Reports and export</h1><p>The full ZIP may contain sensitive inputs and prices even when amounts are hidden.</p></div><a id="zip-download" class="primary" href="#" download="report.zip" hidden><span aria-hidden="true">↓</span> Download report ZIP</a></div>
+        <div class="intro"><div><p class="eyebrow">ANALYSIS OUTPUT</p><h1 id="report-title">Reports and export</h1><p>The full ZIP may contain sensitive inputs and prices even when amounts are hidden.</p></div><a id="zip-download" class="primary" href="#" download="report.zip" hidden><span aria-hidden="true">↓</span> Download report ZIP</a></div>
         <div id="usage-copy" class="card" hidden>
           <div class="card-head"><h2>Usage-only copy</h2></div>
-          <p class="caption">Current Overview result · <bdi id="usage-source"></bdi></p>
+          <p class="caption">Current analysis · <bdi id="usage-source"></bdi></p>
           <p id="usage-warning">Includes all months and hours, with machine (CPC), LPAR and product identifiers. Omits pricing, rates and contracts. No anonymization or access control.</p>
           <button id="usage-download" class="secondary" type="button" aria-describedby="usage-warning">Download usage-only JSON</button>
-          <h3>One product from Overview</h3>
+          <h3>One product from Analysis results</h3>
           <p id="usage-selection"></p>
           <p id="product-warning">Includes all hours in this usage month for the selected CPC and product. Whole CPC usage and all LPAR identifiers and readings remain visible, even with an LPAR filter. Omits other products, pricing, rates and contracts. No anonymization or access control.</p>
           <button id="product-download" class="secondary" type="button" aria-describedby="usage-selection product-warning" disabled>Download selected product JSON</button>
           <h3>Selected product with aliases</h3>
           <p id="alias-warning">Replaces CPC, product and LPAR names with aliases. No lookup key, prices or contracts. Site-local dates and times, whole CPC usage, all LPAR readings, partition structure and activity may still identify the site. This does not guarantee anonymity or control access.</p>
           <button id="alias-download" class="secondary" type="button" aria-describedby="usage-selection alias-warning" disabled>Download product JSON with aliases</button>
-          <p class="caption">Reopen in Overview → Open saved report.</p>
+          <p class="caption">Reopen in Analysis results → Open saved report.</p>
         </div>
-        <div id="empty-reports" class="card empty"><h2 id="report-status">No report ZIP yet</h2><p>Run the synthetic demo or analyze SMF with a site model to generate full reports.</p><button class="secondary" type="button" data-open="analyze">Analyze files</button></div>
-        <div class="card report-card" id="report-card" hidden><label for="report-page">Report page</label><select id="report-page"></select><iframe title="Workbench report preview" id="report-frame" referrerpolicy="no-referrer"></iframe></div>
+        <div id="empty-reports" class="card empty"><h2 id="report-status">No report ZIP yet</h2><p>Run the synthetic demo or analyze SMF with a site model to generate full reports.</p><button class="secondary" type="button" data-open="analyze">Analyze SMF files</button></div>
+        <div class="card report-card" id="report-card" hidden><label for="report-page">Report page</label><select id="report-page"></select><iframe title="Analysis report preview" id="report-frame" referrerpolicy="no-referrer"></iframe></div>
       </section>
-      <footer><span>Cost Analyzer Workbench</span><span><span data-native="Local Python · Files stay on this device">Private workspace · SMF files stay in your browser</span></span></footer>
+      <footer><span>Cost Analyzer</span><span><span data-native="Local Python · Files stay on this device">Private workspace · SMF files stay in your browser</span></span></footer>
     </div>
-  </main>
+  </div>
+</div>
 </div>
 </body>
 </html>

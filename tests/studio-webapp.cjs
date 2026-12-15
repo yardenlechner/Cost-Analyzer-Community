@@ -1,4 +1,5 @@
 /* Hosted Studio acceptance through the default URL and the real browser analyzer. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, readFileSync, rmSync} = require('node:fs');
@@ -41,7 +42,7 @@ const file = name => join(root, name);
       errors.push(request.method() + ' ' + request.url());
       return route.abort();
     });
-    const at = selector => page.locator('#studio').locator(selector);
+    const at = selector => page.locator('#studio-ui').locator(selector);
     const click = action => at('[data-act="' + action + '"]:visible').first().click();
     const text = () => at('main').innerText();
     const fits = async () => {
@@ -128,13 +129,13 @@ const file = name => join(root, name);
       await page.locator('input[name=' + field + ']').setInputFiles(file('contributors-' + suffix));
     await page.locator('#run-analysis').click();
     await page.locator('#source-name').filter({hasText: 'contributors-capture.rdw'}).waitFor({timeout: 90000});
-    await page.locator('[data-view=reports]').click();
+    await openTool(page, 'reports');
     const reports = {'#zip-download': 'report.zip', '#usage-download': 'copy.json'};
     for (const [selector, name] of Object.entries(reports)) {
       const [download] = await Promise.all([page.waitForEvent('download'), page.locator(selector).click()]);
       await download.saveAs(file(name));
     }
-    await page.locator('#open-studio').click();
+    await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
     async function checkLocal() {
       await at('#bar').filter({hasText: 'Local report'}).waitFor();
       assert.equal(await at('#month').inputValue(), '2024-02');
@@ -179,15 +180,23 @@ const file = name => join(root, name);
     await at('#file').setInputFiles({name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{}')});
     await at('#importStatus').filter({hasText: /Cannot open/}).waitFor();
     await click('close');
-    await click('workbench');
+    await click('nav:results');
     await page.locator('#source-name').filter({hasText: 'copy.json'}).waitFor();
-    await page.locator('#open-studio').click();
+    await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
     await click('nav:data');
     await click('forget');
     assert.equal(await at('[data-act="source:3"]').count(), 0);
     assert.doesNotMatch(await text(), /DEMO-PRODUCT|copy.json/);
-    await click('workbench');
+    await click('nav:overview');
+    const source = at('#bar .source');
+    assert.doesNotMatch(await source.textContent(), /Local report|Local history/);
+    assert.match(await source.innerText(), /No monthly data/);
+    await page.setViewportSize({width: 390, height: 844});
+    assert.match(await source.innerText(), /No data/);
+    await page.setViewportSize(desktop);
+    await click('nav:results');
     await page.locator('#empty-overview').waitFor();
+    assert.match(await source.innerText(), /No analysis/);
     assert.equal(await page.locator('#month option').count(), 0);
     // Decimal sums 0.3 + 0 and 0.1 + 0.2 have equal peaks in the original report.
     // Both months have only two known hours, so percentage changes are unsupported.
@@ -209,7 +218,7 @@ const file = name => join(root, name);
         rows: [null, product].map(product => ({cpc, product, observed: 2, outside_model: expected - 2,
           levels: [[peak, product && usage === '2024-02' ? [times[0]] : times]]}))});
     }
-    await page.locator('#open-studio').click();
+    await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
     await click('import');
     await at('#file').setInputFiles({name: 'partial.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(partial))});
     await at('main').filter({hasText: 'partial.json'}).waitFor();

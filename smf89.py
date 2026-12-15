@@ -6,6 +6,7 @@ import math
 import os
 import struct
 import tempfile
+import smf_encoding
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -17,7 +18,7 @@ COLUMNS = ("sid", "system", "usage_start_local", "usage_end_local", "recording_s
 
 
 def text_field(data):
-    return data.decode("cp037").rstrip(" \x00")
+    return smf_encoding.decode(data).rstrip(" \x00")
 
 
 def local_stamp(section, offset):

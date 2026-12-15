@@ -18,7 +18,7 @@ LEGACY_DEMO = ("gp-control.rdw", "committee-model.json", "committee-job-map.csv"
                "defined-capacity.json", "demo-contract.json", "demo-budget.csv")
 ASSETS = ("studio-coverage.js", "studio-evidence-data.js", "studio-billing.js", "studio-evidence.js", "studio-investigation.js", "studio-optimization.js", "studio-advisor.js", "studio-advisor-history.js", "studio-advisor-products.js", "studio-advisor-window.js", "studio.js",
           "studio.css", "studio-machines.js", "trends.js", "trends.css", "inter.woff2",
-          "LICENSE-Inter.txt", "LICENSE-Lucide.txt", "app.css", "app.js", "validation-center.js", "validation-worker.js", "analysis.js", "prepare-worker.js", "scan-worker.js", "hash-worker.js", "saved-worker.js", "site-model.js", "daily-coverage.js", "mark.svg", "report-nav.js")
+          "LICENSE-Inter.txt", "LICENSE-Lucide.txt", "app.css", "app.js", "validation-center.js", "validation-worker.js", "analysis.js", "prepare-worker.js", "scan-worker.js", "diagnose.js", "hash-worker.js", "saved-worker.js", "site-model.js", "daily-coverage.js", "mark.svg", "report-nav.js")
 
 
 def native_workbench():
@@ -42,6 +42,24 @@ def native_workbench():
     return html
 
 
+def jcl_templates():
+    """Package the two reviewed jobs with slots for literal data set names."""
+    templates = {}
+    for profile in ("base", "full"):
+        name = f"CA{profile.upper()}.jcl"
+        job = (PROJECT / "docs" / "smf" / name).read_text(encoding="ascii")
+        source, output = "YOUR.SMF.DAILY", f"&SYSUID..CA.{profile.upper()}.D001"
+        if job.count(source) != 1 or job.count(output) != 1 or job.index(source) >= job.index(output):
+            raise ValueError(f"Update the Studio DSN slots for {name}")
+        before, rest = job.split(source)
+        middle, after = rest.split(output)
+        longest = before + "X" * 44 + middle + "X" * 44 + after
+        if any(len(line) > 71 for line in longest.splitlines()):
+            raise ValueError(f"JCL exceeds column 71 in {name}")
+        templates[profile] = dict(name=name, before=before, middle=middle, after=after)
+    return templates
+
+
 def build(output, mode):
     """Write only allowlisted public code, runtime and checked-in synthetic fixtures."""
     output = Path(output).resolve()
@@ -61,7 +79,8 @@ def build(output, mode):
     icons = (HERE / "studio-icons.json").read_text(encoding="utf-8")
     demos = (HERE / "studio-demo.json").read_text(encoding="utf-8")
     (output / "studio-data.js").write_text(
-        f"const studioIcons = {icons};\nconst studioDemos = {demos};\n", encoding="utf-8")
+        f"const studioIcons = {icons};\nconst studioDemos = {demos};\n"
+        f"const studioJcl = {json.dumps(jcl_templates())};\n", encoding="utf-8")
     logout = {'hosted': '/signout-with-chatgpt', 'local': '/logout'}[mode]
     action = (f'<form action="{logout}" method="post"><button class="session-action" type="submit">Sign out</button></form>'
               if mode == "local" else f'<a class="session-action" href="{logout}">Sign out</a>')

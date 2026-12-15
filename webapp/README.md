@@ -2,9 +2,15 @@
 
 Analyze IBM z/OS SMF captures, trace a measured peak to its contributing LPARs, and open or download original Workbench reports. The browser does the analysis. Neither your SMF nor your model, cost inputs or generated reports are uploaded to the server. Refresh the page, sign out, or choose **Clear files and results** to remove them from the workspace. Downloads remain wherever you saved them.
 
+## Navigate Studio
+
+Use **Data sources** to open a capture or generate JCL. **Configuration** edits the same inputs. **Analysis results** shows detailed evidence and **Reports** provides exports. Open **More** on a phone.
+
+The [local Python edition](../README.md#run-local-studio) adds [History](../SMF-INTAKE.md) for inspecting and importing raw, gzip or ZIP captures. Choose **Analyze locally** for the one-time workflow described below as **Analyze in browser**.
+
 ## System Validation Center
 
-Choose **Validation** in Studio or expand **System Validation Center** under **Analyze files**. **Validate synthetic demo** checks the packaged sample and leaves your inputs and open report alone. To check your own data, select unblocked RDW files (128 MiB combined) and optionally a SID map. **Basic scan** checks capture integrity. For **Full validation**, add a site model and any required activity CSV under **Framing and site inputs**. You can also select a normalized monthly reference JSON in the center. Optional files used together must fit in 32 MiB. Extract ZIPs first. For larger files, use `validate_site.py` from the source repository. Instructions are in `VALIDATION.md` at the repository root.
+Choose **Validation** in Studio. **Validate synthetic demo** checks the packaged sample and leaves your inputs and open report alone. To check your own data, select unblocked RDW files (128 MiB combined) and optionally a SID map. **Basic scan** checks capture integrity. For **Full validation**, add a site model and any required activity CSV under **Framing and site inputs**. You can also select a normalized monthly reference JSON in the center. Optional files used together must fit in 32 MiB. Extract ZIPs first. For larger files, use `validate_site.py` from the source repository. Instructions are in `VALIDATION.md` at the repository root.
 
 Expand checks for evidence and next steps. Untested checks provide no confirmation. Keep private JSON on site. Its replay paths refer to temporary browser files in selection order. Preview the sanitized JSON before downloading it. Only check codes, statuses and the schema are included. Nothing downloads automatically.
 
@@ -32,7 +38,7 @@ Use **Range** for a preset or custom dates and **Group by** for hours, days, wee
 To use your own data, choose **Load data**.
 
 - **Browse files** opens a [saved report ZIP](#open-a-saved-report) or [usage-only JSON](#download-a-usage-only-copy). A successful import replaces the current workspace. Use one report spanning the months you want to compare.
-- **Start with raw SMF files** opens **Analyze files**. If you have a site model, select the captures, model JSON and any required SID map or product activity CSV, then choose **Analyze in browser**. Otherwise, [build a model from your captures](#build-a-model-from-your-captures). Once the modeled run succeeds, select **Studio → Trends** from Overview.
+- **Start with raw SMF files** opens **Analyze SMF files**. If you have a site model, select the captures, model JSON and any required SID map or product activity CSV, then choose **Analyze in browser**. Otherwise, [build a model from your captures](#build-a-model-from-your-captures). Once the modeled run succeeds, select **Studio → Trends** from Analysis results.
 
 Choose a CPC and either the whole CPC or a product. Usage months follow the model’s site clock and month boundaries. Peak and average describe the reported hourly readings of LAC, already a rolling four-hour measure. Check coverage before comparing months. A partial peak can rise as more hours arrive.
 
@@ -46,18 +52,18 @@ Select a peak and use **Peak hours** to review every tie or **Site hour** to che
 
 ### Illustrative costs
 
-In **Portfolio demo**, select **Measure → Illustrative USD** for complete usage months. Studio multiplies each product’s peak by an example rate and sums the amounts for the whole CPC. These rates never apply to local reports. For your own pricing inputs, use **Workbench → Cost inputs**.
+In **Portfolio demo**, select **Measure → Illustrative USD** for complete usage months. Studio multiplies each product’s peak by an example rate and sums the amounts for the whole CPC. These rates never apply to local reports. Enter your own pricing inputs under **Configuration → Optional cost inputs and analysis settings**. Review available pricing evidence under **Configuration → Costs and sources**.
 
-For detailed analysis tools, choose **Workbench**. Return with **Studio**. **Data sources → Clear local workspace** removes loaded files and results from the browser.
+Use the Studio menu to switch between **Analysis results**, **Configuration**, **Validation** and **Reports**. On a phone, open **More**. **Data sources → Clear local workspace** removes loaded files and results from the browser.
 
 ## Build a model from your captures
 
-1. **Choose files.** In **Analyze files**, click **Choose SMF files**. Check the framing and add any SID map under **Framing and site inputs**. Leave **Site model (JSON)** empty.
+1. **Choose files.** In **Analyze SMF files**, click **Choose SMF files**. Check the framing and add any SID map under **Framing and site inputs**. Leave **Site model (JSON)** empty.
 2. **Check readiness.** Choose **Analyze in browser**. In **Capture readiness**, compare record counts with decoded data. Open a row for guidance. Missing 70-1 intervals can block a model. With 70-1 alone you can still model capacity. Collect matching 89-1 records for registered products, 72-3 for WLM and 30-2 and 30-3 for job intervals.
 3. **Review the model.** Verify the CPCs, LPARs, writers, local hours and interval. Leave products unchecked for capacity only, or select the owner and product IDs you need. Check that each selected product has a distinct name. Attest to completeness only if you verified the 89 extract.
-4. **Run analysis.** Confirm the roster, local bounds and interval, then choose **Apply model and run**. Workbench reuses your files, framing and SID map in the browser. In **Overview**, check coverage and use **Edit model from capture** to revise your choices and confirm again.
+4. **Run analysis.** Confirm the roster, local bounds and interval, then choose **Apply model and run**. Workbench reuses your files, framing and SID map in the browser. In **Analysis results**, check coverage and use **Edit model from capture** to revise your choices and confirm again.
 
-For optional settings, choose **Use model in Analyze files** after confirmation and click **Analyze in browser** when ready. For a copy to use later, choose **Download site model JSON** during review after confirmation. See [model checks and manual replay](../SITE-MODEL-PROPOSAL.md). For captures over 128 MiB, use [direct reading](#read-large-captures-directly) with an existing model.
+For optional settings, choose **Use model in Configuration** after confirmation and click **Analyze in browser** when ready. For a copy to use later, choose **Download site model JSON** during review after confirmation. See [model checks and manual replay](../SITE-MODEL-PROPOSAL.md). For captures over 128 MiB, use [direct reading](#read-large-captures-directly) with an existing model.
 
 ## Check an extracted bundle
 
@@ -65,7 +71,7 @@ Before launch, run `python3 start.py --check` (Windows `py -3 start.py --check`)
 
 ## Check this workstation
 
-Open **Workbench → Analyze files → Check this workstation → Check engine**. A separate worker runs the packaged engine on synthetic70.rdw, evidence89.rdw, mvm-model.json and synthetic70-map.csv from the same site. It leaves selected files, the open report and downloads in place. The January 10, 2025 check expects DEMO-REGISTERED peaks of 155 MSU on CPC-A at 10:00 (DEMOA1 100 and DEMOA2 55) and 85 MSU on CPC-B at 08:00.
+Open **Data sources → Analyze SMF files → Check this workstation → Check engine**. A separate worker runs the packaged engine on synthetic70.rdw, evidence89.rdw, mvm-model.json and synthetic70-map.csv from the same site. It leaves selected files, the open report and downloads in place. The January 10, 2025 check expects DEMO-REGISTERED peaks of 155 MSU on CPC-A at 10:00 (DEMOA1 100 and DEMOA2 55) and 85 MSU on CPC-B at 08:00.
 
 On failure, check the reported stage, sign-in status and browser support for workers and WebAssembly. Ask the installer to verify the demo and runtime with the [bundle check](#check-an-extracted-bundle). Choose **Check engine** again to retry. The check times out after two minutes. Passing this small example cannot predict capacity for site captures or validate site results.
 
@@ -76,11 +82,11 @@ On failure, check the reported stage, sign-in status and browser support for wor
 - **Include WLM and Job/STC identifiers from ZIP** loads available workload and run evidence.
 - **Include contract amounts and product charges from ZIP** reads billing data only if the source report enabled amounts.
 
-**From a new analysis.** In **Analyze files**, supply a site model and the matching inputs. Under **Optional cost inputs and analysis settings**, enable **Include WLM workloads** for hourly activity or **Include Job/STC peak windows** for runs. To see charges, supply **Contract configuration (JSON)** and **Billing budget and charges (CSV)**, optionally add **Product charge evidence (CSV)** and check **Include cost amounts in the analysis**. Choose **Analyze in browser**, then return to **Studio**. The modeled result supplies the available evidence directly.
+**From a new analysis.** In **Analyze SMF files**, supply a site model and the matching inputs. Under **Optional cost inputs and analysis settings**, enable **Include WLM workloads** for hourly activity or **Include Job/STC peak windows** for runs. To see charges, supply **Contract configuration (JSON)** and **Billing budget and charges (CSV)**, optionally add **Product charge evidence (CSV)** and check **Include cost amounts in the analysis**. Choose **Analyze in browser**, then return to **Studio**. The modeled result supplies the available evidence directly.
 
 Check **Data sources → Local evidence** for each section. Reopen the ZIP with the relevant option for omitted sections. Missing evidence requires a report built with the corresponding inputs. Studio withholds inconsistent sections. These checks cannot authenticate a report. The ZIP limit is 128 MiB and the expanded summary and requested evidence must fit within 128 MiB combined.
 
-**Sharing.** The original ZIP retains sensitive data. Studio usage CSVs and [usage-only JSON](#download-a-usage-only-copy) omit optional evidence but can identify machines, partitions or products. Usage JSON and **Workbench → Overview → Open saved report** always open with usage alone. Importing a ZIP into Studio cannot restore the original captures needed for Workbench previews.
+**Sharing.** The original ZIP retains sensitive data. Studio usage CSVs and [usage-only JSON](#download-a-usage-only-copy) omit optional evidence but can identify machines, partitions or products. Usage JSON and **Analysis results → Open saved report** always open with usage alone. Importing a ZIP into Studio cannot restore the original captures needed for Workbench previews.
 
 ### Inspect activity at a product peak
 
@@ -99,7 +105,7 @@ For the inventory fallback, the [GP control example](../USAGE.md#build-a-report-
 
 In **Cost analysis**, choose a **Billing month** independently of the usage month, CPC, product and LPAR. Variance is the contract charge minus budget. The unallocated residual is the control charge less known product items. Unknown amounts stay unresolved. These supplied actuals or projections do not assign rates to measured usage.
 
-From the repository root, run the following command or use the same files in **Analyze files** with cost amounts enabled.
+From the repository root, run the following command or use the same files in **Analyze SMF files** with cost amounts enabled.
 
 ```sh
 python3 cost_analyzer.py examples/synthetic70.rdw examples/evidence89.rdw \
@@ -124,9 +130,9 @@ The last two views require valid product charge evidence. All views use supplied
 
 ## Open a saved report
 
-In **Workbench → Overview**, choose **Open saved report** and select either the original ZIP from `cost_analyzer.py --out` or a [usage-only JSON](#download-a-usage-only-copy). Selecting a file clears the previous inputs and results, even if opening fails. Canceling the file picker keeps the current view. Choose **Clear files and results** beside the saved filename to start over.
+In **Analysis results**, choose **Open saved report** and select either the original ZIP from `cost_analyzer.py --out` or a [usage-only JSON](#download-a-usage-only-copy). Selecting a file clears the previous inputs and results, even if opening fails. Canceling the file picker keeps the current view. Choose **Clear files and results** beside the saved filename to start over.
 
-For a ZIP opened this way, the browser reads the usage data embedded in the root `summary.html` without opening its pages or running its scripts. You can change the month, CPC, hour, product and LPAR in Overview without the SMF, site model or a new analysis. The saved Workbench view omits prices, billing inputs, previews and full ZIP downloads. **The original ZIP remains unchanged and may contain sensitive inputs and prices.** Opening it does not create a sanitized copy for sharing.
+For a ZIP opened this way, the browser reads the usage data embedded in the root `summary.html` without opening its pages or running its scripts. You can change the month, CPC, hour, product and LPAR in Analysis results without the SMF, site model or a new analysis. The saved Workbench view omits prices, billing inputs, previews and full ZIP downloads. **The original ZIP remains unchanged and may contain sensitive inputs and prices.** Opening it does not create a sanitized copy for sharing.
 
 For a reproducible example, run these commands from a repository checkout.
 
@@ -137,11 +143,11 @@ python3 cost_analyzer.py examples/synthetic70.rdw examples/evidence89.rdw \
 
 - Open `january.zip`. At 10:00 on January 10, 2025, choose DEMO-REGISTERED on CPC-A to see 155 MSU from DEMOA1 (100) and DEMOA2 (55).
 
-Use a current, intact CLI ZIP with exactly one root `summary.html`. The ZIP and expanded summary each have a 128 MiB limit. For larger reports, generate a smaller period. The reader supports up to 1,023 ZIP entries, 1,200 months, 10,000 summary rows per month and 1,024 LPARs per CPC. It checks the summary CRC, usage windows, coverage counts, peak values and contributor consistency. These checks cannot authenticate the source. For raw captures or capture ZIPs, use **Analyze files**.
+Use a current, intact CLI ZIP with exactly one root `summary.html`. The ZIP and expanded summary each have a 128 MiB limit. For larger reports, generate a smaller period. The reader supports up to 1,023 ZIP entries, 1,200 months, 10,000 summary rows per month and 1,024 LPARs per CPC. It checks the summary CRC, usage windows, coverage counts, peak values and contributor consistency. These checks cannot authenticate the source. For raw captures or capture ZIPs, use **Analyze SMF files**.
 
 ## Compare product coverage before replacing a report
 
-Expand **Compare product coverage before replacing a report** in Overview. Choose the earlier and later [usage-only JSON copies](#download-a-usage-only-copy), then **Compare usage copies**. This runs in a local worker without opening either report. Changing a file cancels the check and removes its results. **Clear comparison** releases both selections without touching your analysis.
+Expand **Compare product coverage before replacing a report** in Analysis results. Choose the earlier and later [usage-only JSON copies](#download-a-usage-only-copy), then **Compare usage copies**. This runs in a local worker without opening either report. Changing a file cancels the check and removes its results. **Clear comparison** releases both selections without touching your analysis.
 
 Each usage month, CPC and product has counts of measured hours before and after. **Regained** and **Lost** identify hours measured in only the later or earlier copy respectively. **Changed** compares hourly product MSU measured in both. Zero is measured. Missing capacity, unresolved activity and full exclusions have no rankable reading. The detail table shows site-local times and values. The comparison cannot establish why coverage changed or detect a redistribution among LPARs with unchanged product totals.
 
@@ -160,9 +166,9 @@ Check coverage before interpreting a partial peak. Gaps break the sequence of ri
 
 ## Find every observed peak hour
 
-In **Overview**, select a usage month and expand **Find a product across CPCs**. Type part of a product name to see each CPC’s observed peak and coverage. Select a CPC in the results to clear the LPAR filter and inspect that product’s first peak there. A row without a peak has no jump.
+In **Analysis results**, select a usage month and expand **Find a product across CPCs**. Type part of a product name to see each CPC’s observed peak and coverage. Select a CPC in the results to clear the LPAR filter and inspect that product’s first peak there. A row without a peak has no jump.
 
-In **Overview**, choose a product in **Product breakdown**, or choose **Whole CPC** under **Drill-down scope** and use **Go to LPAR contributions** to skip the chart. With **All LPARs in this scope** selected, **Jump to observed peak** lists the site-local hours at the highest level recorded for that month and scope. Pick an hour to update the chart, product breakdown and partition values together. You can still inspect any modeled hour with **Site-local hour**.
+In **Analysis results**, choose a product in **Product breakdown**, or choose **Whole CPC** under **Drill-down scope** and use **Go to LPAR contributions** to skip the chart. With **All LPARs in this scope** selected, **Jump to observed peak** lists the site-local hours at the highest level recorded for that month and scope. Pick an hour to update the chart, product breakdown and partition values together. You can still inspect any modeled hour with **Site-local hour**.
 
 A product can have different contributing partitions at the same peak value. The list uses the report’s exact selection of hours even when display rounding makes other values look equal. The list is hidden for an individual LPAR or when no hour ranks. Check **Rankable hours** before interpreting a peak from a partial month.
 
@@ -174,53 +180,53 @@ Choose a partition name under **LPAR contributions**. The list shows its eligibl
 
 ### Verify an hour against RDW records
 
-After analyzing unblocked RDW files with a site model in this tab, choose a CPC, site-local hour and single LPAR in **Overview**. Open **Original 70-1 records for this LPAR and hour** and choose **Find records**. This rereads the original files sequentially and checks the ordered records and any SID map against the report’s SHA-256 digests. File numbers follow input order. Each byte offset counts from zero at the beginning of that file and includes the four-byte RDW in the record.
+After analyzing unblocked RDW files with a site model in this tab, choose a CPC, site-local hour and single LPAR in **Analysis results**. Open **Original 70-1 records for this LPAR and hour** and choose **Find records**. This rereads the original files sequentially and checks the ordered records and any SID map against the report’s SHA-256 digests. File numbers follow input order. Each byte offset counts from zero at the beginning of that file and includes the four-byte RDW in the record.
 
 The table shows RMF measurement starts in site time, durations in seconds and raw SMF70LAC. Product activity and exclusions do not affect this LPAR mean. Repeated starts with matching LAC and duration count once. Missing means, conflicting evidence, more than 4,096 matching records or a failed source check prevent a result. If any file’s first record also parses as a BDW block, the search stops even in automatic framing mode. Normalize blocked input first. If a file changed on disk, select it again and rerun the analysis. For saved reports, the packaged demo, ZIP input or blocked or spanned captures, analyze the original unblocked RDW files first.
 
 ### Download hourly CSV
 
-In Overview, choose the usage month, CPC, optional product and optional LPAR. Open **Hourly values and evidence status** and choose **Download hourly CSV**. The local UTF-8 file includes one row per site-local hour in that usage window. An empty product means whole CPC and an empty LPAR means all partitions in scope. The status distinguishes measured zero, known inactivity, exclusions, missing evidence and hours outside the model. A blank MSU field means unavailable, including when the adapter cannot verify precision or CPC addition order.
+In Analysis results, choose the usage month, CPC, optional product and optional LPAR. Open **Hourly values and evidence status** and choose **Download hourly CSV**. The local UTF-8 file includes one row per site-local hour in that usage window. An empty product means whole CPC and an empty LPAR means all partitions in scope. The status distinguishes measured zero, known inactivity, exclusions, missing evidence and hours outside the model. A blank MSU field means unavailable, including when the adapter cannot verify precision or CPC addition order.
 
 Import the comma-delimited columns as text to preserve the decimal digits and identifiers. Names retain Unicode letters and numbers, underscores, internal dots, hyphens and spaces. Other characters, including potential formula prefixes and alternate delimiters, become literal `\uXXXX` escapes per UTF-16 code unit. A name over 1,024 code units blocks export to limit repeated data. The file contains site identifiers and measurements. Review it before sharing. It omits prices and does not establish billable peaks.
 
 ### Compare with the same hour the previous day
 
-Open this panel in Overview after choosing a site-local hour. It follows the CPC, product and LPAR selections and keeps the selected hour in place. It uses the previous calendar date's identical clock label within the selected usage month, including day-2 windows. A missing or unavailable endpoint blocks comparison. There is no nearest-hour substitution or browser time zone conversion. Changes use the same eligible contributions and precision checks as the previous-hour panel.
+Open this panel in Analysis results after choosing a site-local hour. It follows the CPC, product and LPAR selections and keeps the selected hour in place. It uses the previous calendar date's identical clock label within the selected usage month, including day-2 windows. A missing or unavailable endpoint blocks comparison. There is no nearest-hour substitution or browser time zone conversion. Changes use the same eligible contributions and precision checks as the previous-hour panel.
 
 ### Compare with the previous hour
 
-In Overview select **Whole CPC** on CPC-A and open **Compare with the previous hour** below the contribution bars. At 10:00 on January 10, 2025 the demo rises from 145 to 155 MSU. DEMOA1 rises by 15 and DEMOA2 falls by 5. Selecting DEMO-REGISTERED instead shows 85 to 155 because DEMOA2 joins that product at 10:00.
+In Analysis results select **Whole CPC** on CPC-A and open **Compare with the previous hour** below the contribution bars. At 10:00 on January 10, 2025 the demo rises from 145 to 155 MSU. DEMOA1 rises by 15 and DEMOA2 falls by 5. Selecting DEMO-REGISTERED instead shows 85 to 155 because DEMOA2 joins that product at 10:00.
 
 The panel follows the selected scope, including a single LPAR, in fresh and saved reports. It compares only adjacent site-local labels within the usage month. Missing readings, unsupported totals and unavailable hours prevent comparison. Changes use source precision. Product membership changes count only eligible contributions. Individual changes may differ from the net change by rounding in the report totals.
 
 ### Compare LPARs at tied product peaks
 
-Select a product peak with **Jump to observed peak**. Below the chart, use **Compare with another peak** to choose a different tied hour in the same usage month. The table compares modeled LPAR names within the selected CPC after any EXCLUDE89 rules. **Left** and **Entered** describe eligibility at the two hours, without inferring a physical move. **Shared** includes active LPARs with zero usage. Change is the second contribution minus the selected contribution, shown only when both are measured. Values use Overview’s four-decimal display precision.
+Select a product peak with **Jump to observed peak**. Below the chart, use **Compare with another peak** to choose a different tied hour in the same usage month. The table compares modeled LPAR names within the selected CPC after any EXCLUDE89 rules. **Left** and **Entered** describe eligibility at the two hours, without inferring a physical move. **Shared** includes active LPARs with zero usage. Change is the second contribution minus the selected contribution, shown only when both are measured. Values use four-decimal display precision from Analysis results.
 
 Try [BENCH REGISTERED](../LARGE-CAPTURE.md#open-the-month-in-overview) on January 31 from 22:00 to 23:00. All 17 even-numbered contributors leave and 17 odd-numbered ones enter. The totals match at 12,920 MSU. Changing the selected hour or scope clears the comparison. The same steps work with a fresh analysis, a saved ZIP or its usage-only JSON.
 
 ## Save and revisit investigation points
 
-In **Overview**, expand **Save and revisit investigation points** and choose **Save current selection**. Each point keeps just the usage month, CPC, scope, LPAR filter and site-local hour for this result in this tab. **Restore** returns to the contributions. **Delete** removes one point without changing the current view. Loading another result, clearing files or reloading removes all points. The list stays out of downloads and the URL.
+In **Analysis results**, expand **Save and revisit investigation points** and choose **Save current selection**. Each point keeps just the usage month, CPC, scope, LPAR filter and site-local hour for this result in this tab. **Restore** returns to the contributions. **Delete** removes one point without changing the current view. Loading another result, clearing files or reloading removes all points. The list stays out of downloads and the URL.
 
 In the [monthly contributor demo](../MONTHLY-PEAK-CONTRIBUTORS.md), choose CPC-A and DEMO-PRODUCT. Save January 2024 with ALPHA at February 1, 22:00 (70.5 MSU). Switch to February with BETA at February 2, 00:00 (80 MSU) and save again. Restore each to check how the day-2 boundary assigns the two hours to different usage months.
 
 ## Inspect daily coverage and observed peaks
 
-In Overview, expand **Inspect daily coverage and observed peaks**. Each site day in the usage month shows rankable hours and the highest observed MSU for your selected CPC, product or LPAR. Choose any tied hour in its row to inspect the contributions with the same filters. A day with no readings has no peak. An unverified day lacks the precision or partition order needed for ranking. A partial day can still have a higher reading in the missing hours.
+In Analysis results, expand **Inspect daily coverage and observed peaks**. Each site day in the usage month shows rankable hours and the highest observed MSU for your selected CPC, product or LPAR. Choose any tied hour in its row to inspect the contributions with the same filters. A day with no readings has no peak. An unverified day lacks the precision or partition order needed for ranking. A partial day can still have a higher reading in the missing hours.
 
 For day-2 periods, January ends with February 1. In the [monthly contributor demo](../MONTHLY-PEAK-CONTRIBUTORS.md), select January 2024, CPC-A and DEMO-PRODUCT. The last row offers both 22:00 and 23:00, each at 100 MSU. Choosing ALPHA changes that row to 70.5 at 22:00.
 
 ## Inspect unavailable hours
 
-In **Overview**, choose the usage month, CPC, product or whole machine, and optional LPAR. Open **Inspect unavailable hours** below the contributions. Each row spans consecutive site-local hours with the same reason. Choose **Go to first hour** to inspect the start in **LPAR contributions**, then use **Site-local hour** to step through it. Hours outside the model have no selectable data.
+In **Analysis results**, choose the usage month, CPC, product or whole machine, and optional LPAR. Open **Inspect unavailable hours** below the contributions. Each row spans consecutive site-local hours with the same reason. Choose **Go to first hour** to inspect the start in **LPAR contributions**, then use **Site-local hour** to step through it. Hours outside the model have no selectable data.
 
 The missing count combines missing capacity and unresolved product activity. Model exclusions and LPARs outside the product scope appear separately. Known inactivity and measured zero both interrupt a gap. The same inspection works with saved usage. For the [late-input example](../MODEL-LATE-INPUTS.md), analyze `without-boundary-day.rdw` with the contributors model, map and activity CSV. Adding `late-boundary-day.rdw` to that capture and running again clears 12 missing hours in each usage month.
 
 ## Find active LPARs withheld by EXCLUDE89
 
-In **Overview**, choose a usage month, CPC and product. Open **Find active LPARs withheld by EXCLUDE89** and select a site-local hour to inspect its contributions. The list starts with the latest hour. Choosing an LPAR restricts the list to hours when that partition was withheld. Each row still shows all withheld readings and the raw and eligible totals for the product.
+In **Analysis results**, choose a usage month, CPC and product. Open **Find active LPARs withheld by EXCLUDE89** and select a site-local hour to inspect its contributions. The list starts with the latest hour. Choosing an LPAR restricts the list to hours when that partition was withheld. Each row still shows all withheld readings and the raw and eligible totals for the product.
 
 An hour appears once if the report names at least one withheld active LPAR, even at zero MSU. A full exclusion leaves no eligible value (—). A partial exclusion retains the eligible partitions. The summary counts full exclusions with no active members, missing capacity and unresolved activity separately when the model reports those decisions. Hours without a decision provide no evidence of an exclusion.
 
@@ -228,7 +234,7 @@ For example, open the [base tier demo](../BASE-TIER-PRICING.md) report and selec
 
 ## Find consecutive hours above a threshold
 
-In **Overview**, choose a month, CPC, product or whole CPC, and optionally an LPAR. Open **Find consecutive hours at or above a threshold** near the hourly table. Enter a minimum MSU value without commas. **Jump to hour** selects any matching site-local hour, including points omitted from the sampled chart. Changing the scope reruns the search. Clear the field to stop filtering. Opening another report resets it.
+In **Analysis results**, choose a month, CPC, product or whole CPC, and optionally an LPAR. Open **Find consecutive hours at or above a threshold** near the hourly table. Enter a minimum MSU value without commas. **Jump to hour** selects any matching site-local hour, including points omitted from the sampled chart. Changing the scope reruns the search. Clear the field to stop filtering. Opening another report resets it.
 
 Both ends of each run are included. A missing local hour, unavailable reading or value below the minimum ends the run. Zero includes known inactive product totals. Comparisons use the report decimals before display rounding, summing partition readings for a whole CPC. The search skips and counts readings outside its precision bounds (96 characters, up to 64 fractional places in ordinary decimal form). The minimum is for investigation only and changes neither capacity settings nor exports.
 
@@ -254,9 +260,9 @@ Under **Model a reduction**, choose a partition and percentage. Studio reduces t
 
 ### Shift measured Job/STC runs from Studio
 
-1. In **Analyze files**, select `examples/job-group-capture.rdw`, site model `examples/job-group-model.json` and SID map `examples/job-group-sid-map.csv`. Enable **Include WLM workloads** and **Include Job/STC peak windows**, attach `examples/job-group-workload-map.csv` as the run map and choose **Analyze in browser**.
+1. In **Analyze SMF files**, select `examples/job-group-capture.rdw`, site model `examples/job-group-model.json` and SID map `examples/job-group-sid-map.csv`. Enable **Include WLM workloads** and **Include Job/STC peak windows**, attach `examples/job-group-workload-map.csv` as the run map and choose **Analyze in browser**.
 2. Return to **Studio → Optimization**, select **DEMO &lt;REGISTERED&gt;** and find **Shift measured Job/STC runs**. The job counts use known GP service in prepared windows ending at daily highs. They group names by LPAR and SID, include ties and cannot establish which jobs used the product.
-3. Choose DEMOA1 at 11:00 site time on January 10, 2025 and click **Review shift in Workbench**. Check that MVBATCH and MVSTC are selected and product membership is held fixed. Enter `+1` and choose **Preview group shift**. Shifting 40 million SU one UTC hour later changes the four-hour CPC GP peak from 190 to 181.5 MSU/h. The product scenario reaches 101.5 MSU/h.
+3. Choose DEMOA1 at 11:00 site time on January 10, 2025 and click **Review shift in Analysis results**. Check that MVBATCH and MVSTC are selected and product membership is held fixed. Enter `+1` and choose **Preview group shift**. Shifting 40 million SU one UTC hour later changes the four-hour CPC GP peak from 190 to 181.5 MSU/h. The product scenario reaches 101.5 MSU/h.
 4. Choose **Rank UTC shifts** and enter `-3, +1, +2, +3, +4, +5`. The shifts of +2, +3 and +4 tie at 180 MSU/h. Shifts of −3 and +5 move 6 and 34 million SU respectively outside the measured horizon and cannot rank.
 
 Keep the original files available. The [Workbench planner](#preview-a-jobstc-group-shift) shifts all eligible intervals of selected runs within the planning horizon, including intervals outside the displayed window. The offset is a whole number of UTC hours. Original intervals wholly outside the horizon stay out of the calculation. Saved reports cannot replay a shift by themselves. **Save bound replay JSON** includes sensitive run identities and input hashes. The preview calculates GP service and leaves charges and scheduling feasibility unresolved.
@@ -289,17 +295,17 @@ Studio holds membership fixed at each hour and applies the same proportional R4H
 
 ## Check a single LPAR against a target
 
-In **Overview** choose the month, CPC, product or whole CPC and **All LPARs in this scope**. Open **Could reducing one LPAR meet an MSU target?** and enter a nonnegative whole number without commas. Changing scope reruns the check. The same controls work on the saved ZIP and usage-only JSON.
+In **Analysis results** choose the month, CPC, product or whole CPC and **All LPARs in this scope**. Open **Could reducing one LPAR meet an MSU target?** and enter a nonnegative whole number without commas. Changing scope reruns the check. The same controls work on the saved ZIP and usage-only JSON.
 
 For every hour, keep the modeled membership fixed and add the other eligible LPARs’ source values. The check follows the report’s 28-significant-digit arithmetic in roster order, rounding ties to even after each addition. An ineligible candidate contributes nothing in that hour. A sum strictly above target rules out that candidate, even if its own contribution could fall to zero. The table shows the first such site-local hour and the remaining MSU. **Not ruled out** means only that this necessary condition holds. Missing hours, unresolved activity, fully excluded hours or inconsistent or unsupported readings leave surviving candidates **Unknown**. No workload change, license or savings follows from this check.
 
-Numeric LPAR aliases such as `1` and `3` can lose their original order in the browser. For whole-CPC sums that require rounding, Overview uses the explicit comparison roster when available and skips the affected hours otherwise. Usage-only JSON omits this roster. Exact sums and ordered product lists remain usable.
+Numeric LPAR aliases such as `1` and `3` can lose their original order in the browser. For whole-CPC sums that require rounding, the analysis uses the explicit comparison roster when available and skips the affected hours otherwise. Usage-only JSON omits this roster. Exact sums and ordered product lists remain usable.
 
 For [BENCH REGISTERED](../LARGE-CAPTURE.md#open-the-month-in-overview), enter `12886`. Each candidate is absent from one of the two tied peaks, leaving 12,920 MSU at 22:00 or 23:00 on January 31.
 
 ## Test LPAR reductions for a product
 
-In **Overview** select a product and **All LPARs in this scope**. Open **Test LPAR reductions for a product** and enter a maximum hourly contribution in MSU for each LPAR you want to change. A blank leaves the measurement alone and zero removes only its contribution. Set an optional **Product target** to count hours strictly above it. Changing scope or opening another file clears the scenario.
+In **Analysis results** select a product and **All LPARs in this scope**. Open **Test LPAR reductions for a product** and enter a maximum hourly contribution in MSU for each LPAR you want to change. A blank leaves the measurement alone and zero removes only its contribution. Set an optional **Product target** to count hours strictly above it. Changing scope or opening another file clears the scenario.
 
 To work backward from the target, choose **Find the highest common whole-MSU limit** and check the LPARs to change. This mode ignores manual limits. For a complete month it reports the largest feasible integer limit per selected LPAR and the peak at the next integer. If the observed peak already meets the target, no limit is needed. If even zero fails, the table shows the remaining peak at zero. Incomplete evidence blocks the search.
 
@@ -311,29 +317,29 @@ For [BENCH REGISTERED](../LARGE-CAPTURE.md#open-the-month-in-overview) set a tar
 
 ### Compare manual limits across all usage months
 
-With two or more usage months, check **Compare manual limits across all usage months**. Workbench matches the exact site names of the CPC, product and LPARs. Check that the names still refer to the equipment you intend. Only eligible contributions are limited in each month. A missing scope stays visible, and a month with incomplete readings shows observed results without confirming the target. Expand **Peak hours** for all original and adjusted ties. The hourly ranking below stays on the month selected in Overview. Choosing the common limit search or a time window clears the comparison.
+With two or more usage months, check **Compare manual limits across all usage months**. Workbench matches the exact site names of the CPC, product and LPARs. Check that the names still refer to the equipment you intend. Only eligible contributions are limited in each month. A missing scope stays visible, and a month with incomplete readings shows observed results without confirming the target. Expand **Peak hours** for all original and adjusted ties. The hourly ranking below stays on the month selected in Analysis results. Choosing the common limit search or a time window clears the comparison.
 
 Open the [two-month example ZIP](../MONTHLY-PEAK-CONTRIBUTORS.md#reproduce) and choose CPC-A and DEMO-PRODUCT. Enter `50` for ALPHA and `110` for the target. January drops from 100 to 90 MSU. February still reaches 120 on February 2 at midnight even though March 1 at 23:00 drops to 110. Regenerate with `--variant gap` to see why the observed 110 alone cannot confirm February’s target.
 
 ### Share manual reduction assumptions
 
 1. In **Test LPAR reductions for a product**, enter manual limits for a complete usage month. **Download assumptions** saves only that month’s scope, LPAR limits, optional target and time interval, and a SHA-256 fingerprint of the [selected product JSON](#share-one-product-for-one-usage-month). Download that usage file separately under **Reports & export**. Both files identify site equipment. Keep them within your organization.
-2. Open the selected product JSON in Overview. Select the same product and **All LPARs in this scope**. Choose **Load assumptions** and open `workbench-limits.json`. This replaces the current limits and clears any comparison. If the usage matches and every hour can be checked, Workbench recalculates the scenario. A failed check clears previous results.
+2. Open the selected product JSON in Analysis results. Select the same product and **All LPARs in this scope**. Choose **Load assumptions** and open `workbench-limits.json`. This replaces the current limits and clears any comparison. If the usage matches and every hour can be checked, Workbench recalculates the scenario. A failed check clears previous results.
 
 The fingerprint checks the usage copy. It cannot identify who supplied the files or certify the limits. Use HTTPS or the local launcher for browser hashing. For the [tier example](../BASE-TIER-PRICING.md), choose February 2024, CPC-A and AT-TIER. A limit of 10 for DEMOA1 gives a peak of 10 instead of 11 MSU across 696 hours.
 
 ## Inspect WLM activity at a product peak
 
-1. In a repository checkout run `python3 examples/make_workload_peak_jobs.py /tmp/wlm-example`. In **Analyze files** select `workload-peak-jobs.rdw` from that directory. Under **Framing and site inputs** add `config.json` and `map.csv`.
+1. In a repository checkout run `python3 examples/make_workload_peak_jobs.py /tmp/wlm-example`. In **Analyze SMF files** select `workload-peak-jobs.rdw` from that directory. Under **Framing and site inputs** add `config.json` and `map.csv`.
 2. Under **Optional cost inputs and analysis settings**, check **Include WLM workloads** and choose **Analyze in browser**. This adds the WLM roll-up to the full report. Leave prices and Job/STC windows off for this check.
-3. In **Overview**, select **DEMO &lt;REGISTERED&gt;** and use **Jump to observed peak** under **LPAR contributions** to select January 10, 2025 at 11:00. Choose **View WLM activity**. DEMOA1 shows 800 BATCH GP seconds at 09:00 UTC. **Back to LPAR contributions** keeps the selection. The tied 14:00 peak uses DEMOA2 and has a measured BATCH zero. For **B-ONLY** at 13:00 a missing service interval changes the roster and prevents measurement.
+3. In **Analysis results**, select **DEMO &lt;REGISTERED&gt;** and use **Jump to observed peak** under **LPAR contributions** to select January 10, 2025 at 11:00. Choose **View WLM activity**. DEMOA1 shows 800 BATCH GP seconds at 09:00 UTC. **Back to LPAR contributions** keeps the selection. The tied 14:00 peak uses DEMOA2 and has a measured BATCH zero. For **B-ONLY** at 13:00 a missing service interval changes the roster and prevents measurement.
 
 The product determines which LPARs to inspect. Each reading describes one whole hour of activity on that LPAR. It does not establish that the workload used the product or caused its peak or charges. The LPAR filter can narrow the list. Each LPAR needs a unique match from site time to UTC, complete paired RMF 70-1 and 72-3 service intervals and a stable policy and service roster. Check the SID mapping and the model’s `planning_bounds_utc` (inclusive start and exclusive end, both whole UTC hours). Missing or ambiguous evidence stays unavailable. This Workbench jump requires a fresh analysis with WLM enabled. For saved ZIPs, use [Studio activity views](#inspect-activity-at-a-product-peak).
 
 ## Preview WLM workload removal
 
-1. Generate the [three-writer example](../WLM-WORKLOAD-REMOVAL.md) with `python3 examples/make_lpar_removal.py /tmp/wlm-removal`. In **Analyze files** choose `lpar-removal-capture.rdw`, `lpar-removal-model.json` and `lpar-removal-sid-map.csv` from that directory. Enable **Include WLM workloads** and choose **Analyze in browser**. No Job/STC inputs are needed.
-2. In **Overview** choose **SHARED-SCOPE** on the CPC ending in **0001**, then 11:00 site local on 10 January 2025. Open **View WLM activity** and check **Show workload removal previews**. Choose **Preview removal** on the **BATCH** row for **DEMOA1**. The scenario begins at that row’s 09:00 UTC hour, inclusive. BATCH on DEMOA2 stays in place.
+1. Generate the [three-writer example](../WLM-WORKLOAD-REMOVAL.md) with `python3 examples/make_lpar_removal.py /tmp/wlm-removal`. In **Analyze SMF files** choose `lpar-removal-capture.rdw`, `lpar-removal-model.json` and `lpar-removal-sid-map.csv` from that directory. Enable **Include WLM workloads** and choose **Analyze in browser**. No Job/STC inputs are needed.
+2. In **Analysis results** choose **SHARED-SCOPE** on the CPC ending in **0001**, then 11:00 site local on 10 January 2025. Open **View WLM activity** and check **Show workload removal previews**. Choose **Preview removal** on the **BATCH** row for **DEMOA1**. The scenario begins at that row’s 09:00 UTC hour, inclusive. BATCH on DEMOA2 stays in place.
 3. In **Four-hour UTC windows**, the CPC average for the window ending at 10:00 UTC falls from 95 to 75 million captured GP service units per hour. Generate the example with `--gap selected-after` and repeat. In the window ending at 11:00 UTC, the observed average is unavailable and the modeled average is 86.25.
 
 The preview needs an explicit SID map and a measured row, including a measured zero. It rereads the original files locally and checks the capture, model and SID map against the original report. Download the bound replay input in the preview to use with `--wlm-workload-removal`. This private file contains the workload identity and input hashes. Changing the selected hour clears the preview. The original report ZIP stays unchanged. Saved reports cannot run this preview. The scenario measures GP service and makes no estimate of charges.
@@ -348,8 +354,8 @@ Without a run map the LPAR’s captured counters stay unresolved. A known zero i
 
 ## Compare activity at two monthly product peaks
 
-1. Start a fresh **Analyze files** run covering two usage months. Under **Framing and site inputs** add the model, SID map and any required product activity CSV. For Job/STC, also enable **Include Job/STC peak windows** under optional settings. The monthly WLM comparison has its own opt-in button and does not require the separate hourly workload roll-up.
-2. In **Overview**, select the reference usage month, CPC and product. Keep **All LPARs in this scope** and use **Jump to observed peak** for the reference hour. Under **Compare activity at two monthly product peaks**, choose the second month and its site-local peak. Only actual first-peak occurrences for that CPC and product appear.
+1. Start a fresh **Analyze SMF files** run covering two usage months. Under **Framing and site inputs** add the model, SID map and any required product activity CSV. For Job/STC, also enable **Include Job/STC peak windows** under optional settings. The monthly WLM comparison has its own opt-in button and does not require the separate hourly workload roll-up.
+2. In **Analysis results**, select the reference usage month, CPC and product. Keep **All LPARs in this scope** and use **Jump to observed peak** for the reference hour. Under **Compare activity at two monthly product peaks**, choose the second month and its site-local peak. Only actual first-peak occurrences for that CPC and product appear.
 3. Choose **Compare WLM activity** or **Compare Job/STC runs**. The browser reruns the selected comparison using the capture and site files from the displayed analysis. Pending form edits have no effect. Download the evidence in the comparison itself. **Back to selected peaks** keeps both choices. Changing the pair clears the previous result. The original ZIP stays unchanged. Saved reports cannot rerun the comparison.
 
 Try the following separate synthetic examples. In each directory use `contributors-model.json`, `contributors-map.csv` and `contributors-activity.csv`. Select CPC-A and DEMO-PRODUCT in January 2024 and compare to February. The day-two usage periods put February 1 in January usage.
@@ -363,13 +369,13 @@ Each window covers the selected hour and three preceding hours. Local overlap di
 
 ## Preview a Job/STC group scale
 
-1. For this separate example, use `examples/job-group-capture.rdw`, `job-group-model.json`, `job-group-sid-map.csv` and `job-group-workload-map.csv` from the same directory. Enable WLM workloads and Job/STC peak windows in **Analyze files**. No plan file or cost inputs are needed.
-2. In **Overview**, choose **DEMO &lt;REGISTERED&gt;** at 11:00 local on 10 January 2025. Open **View WLM activity → BATCH** on DEMOA1. For a different endpoint, enter the site-local timestamp in **Additional Job/STC hours** before analyzing.
+1. For this separate example, use `examples/job-group-capture.rdw`, `job-group-model.json`, `job-group-sid-map.csv` and `job-group-workload-map.csv` from the same directory. Enable WLM workloads and Job/STC peak windows in **Analyze SMF files**. No plan file or cost inputs are needed.
+2. In **Analysis results**, choose **DEMO &lt;REGISTERED&gt;** at 11:00 local on 10 January 2025. Open **View WLM activity → BATCH** on DEMOA1. For a different endpoint, enter the site-local timestamp in **Additional Job/STC hours** before analyzing.
 3. Expand **Plan a group of Job/STC runs**. Leave **Scale in place** selected. Select MVBATCH in BATCH and MVSTC in ONLINE, both with reader start 07:00 local. Enter `0.5` and choose **Preview group scale**. The four-hour captured GP peak for DEMOA1 changes from 110 to 105 MSU/h. Repeat with `1` to see 110 unchanged.
 
 The four-hour view identifies mapped runs on one LPAR across workloads. The [scale model](../JOB-GROUP-PLAN.md#scale-a-group-in-place) checks those exact runs over the entire planning horizon. It includes captured work outside the displayed window. By default it leaves product membership unverified and does not estimate charges. The app rereads the original local files in this tab and checks the resulting input digests. Keep them available until the preview finishes. **Save bound replay JSON** downloads the plan with run identifiers and input hashes for use with `--job-group-plan`. Keep this file private. Changing the selection or factor clears the preview. The original ZIP stays unchanged. Saved reports cannot rerun the plan.
 
-### Move a group from Overview
+### Move a group from Analysis results
 
 Keep MVBATCH and MVSTC selected as above. Choose **Move to another LPAR**, select DEMOA2 on the same CPC and choose **Preview group move**. Over the full planning horizon the two runs transfer 40 million SU from DEMOA1 to DEMOA2. The four-hour captured GP peaks change from 110 to 100 and from 80 to 90 MSU/h respectively. The CPC stays at 190 MSU/h. All peaks end at 10:00 UTC exclusive.
 
@@ -413,37 +419,37 @@ Choose **Save +3** to download that shift alone as a bound Job/STC plan. The rep
 
 ## Download a usage-only copy
 
-1. Load the demo, analyze captures with a site model, or open a saved report. Go to **Reports & export** and check the current Overview result.
+1. Load the demo, analyze captures with a site model, or open a saved report. Go to **Reports & export** and check the current Analysis results result.
 2. Choose **Download usage-only JSON** to save `workbench-usage.json`. This separate action leaves the original ZIP, cost settings and current selections unchanged.
-3. In **Overview → Open saved report**, select the JSON to inspect it. For example, export the demo while viewing CPC-B. Reopen the copy, choose CPC-A and DEMO-REGISTERED, and inspect January 10 at 10:00. The 155 MSU reading still includes 100 from DEMOA1 and 55 from DEMOA2.
+3. In **Analysis results → Open saved report**, select the JSON to inspect it. For example, export the demo while viewing CPC-B. Reopen the copy, choose CPC-A and DEMO-REGISTERED, and inspect January 10 at 10:00. The 155 MSU reading still includes 100 from DEMOA1 and 55 from DEMOA2.
 
-**Review identifiers before sharing.** The full usage copy includes all Overview months, machines, LPARs and products, regardless of filters. Their names can identify an organization or contain sensitive text. Anyone with the file can read it. There is no anonymization or access control. Keep full ZIPs private even when prices are hidden.
+**Review identifiers before sharing.** The full usage copy includes all Analysis results months, machines, LPARs and products, regardless of filters. Their names can identify an organization or contain sensitive text. Anyone with the file can read it. There is no anonymization or access control. Keep full ZIPs private even when prices are hidden.
 
 The `workbench-usage-v1` JSON contains hourly usage, membership and EXCLUDE89 decisions, missing CPC/LPAR pairs, usage windows, coverage counts and first peak values with tied hours. It omits WLM and Job/STC evidence, rates, charges, billing and contract inputs, source filenames, SMF and report pages. Both reading and writing select only these usage fields. The 128 MiB JSON limit and the saved report checks apply in both directions. The reader checks for missing ties when peak and input values are plain decimals with up to 12 digits on each side of the decimal point. For higher precision or scientific notation it validates the supplied times against hourly readings within tolerance and preserves them without inferring additional ties. Use the original archive for a full audit.
 
 ### Share one product for one usage month
 
-In **Overview** select the usage month, CPC and product. In **Reports & export** check those three identifiers above **Download selected product JSON**. This button saves `workbench-product-usage.json` in the same format. It stays disabled for **Whole CPC**. The original **Download usage-only JSON** button still saves everything in the current Overview result.
+In **Analysis results** select the usage month, CPC and product. In **Reports & export** check those three identifiers above **Download selected product JSON**. This button saves `workbench-product-usage.json` in the same format. It stays disabled for **Whole CPC**. The original **Download usage-only JSON** button still saves everything in the current Analysis results result.
 
 **All LPAR names and readings on the selected CPC remain visible**, including partitions outside the product and any LPAR filter. The recipient can inspect whole CPC usage. Only the selected product's measurements, membership and exclusion decisions accompany that CPC. Missing pairs reflect gaps in the chosen window. Review identifiers before sharing either copy.
 
-For the [tier example](../examples/make_base_tier_pricing_demo.py), choose February 2024, CPC-A and AT-TIER. Reopen the selected file in **Overview → Open saved report**. The 696-hour usage window runs from February 2 through March 1. Whole CPC peaks at 21 MSU and AT-TIER at 11 MSU. With `--gap`, February 2 at midnight lacks DEMOA1 and both views show 695 rankable hours.
+For the [tier example](../examples/make_base_tier_pricing_demo.py), choose February 2024, CPC-A and AT-TIER. Reopen the selected file in **Analysis results → Open saved report**. The 696-hour usage window runs from February 2 through March 1. Whole CPC peaks at 21 MSU and AT-TIER at 11 MSU. With `--gap`, February 2 at midnight lacks DEMOA1 and both views show 695 rankable hours.
 
 ## Share one product with aliases
 
-Choose a usage month, CPC and product in **Overview**. Under **Reports & export**, confirm the selection and choose **Download product JSON with aliases**. Open `workbench-product-aliases.json` using **Open saved report**. The file uses the [single-product scope](#share-one-product-for-one-usage-month) and replaces names throughout, including active members, gaps and exclusions. It carries no lookup key, filenames, rates or contracts. Aliases are local to the file. Do not use them to match equipment across files. Assumptions saved with the original names will not match this copy.
+Choose a usage month, CPC and product in **Analysis results**. Under **Reports & export**, confirm the selection and choose **Download product JSON with aliases**. Open `workbench-product-aliases.json` using **Open saved report**. The file uses the [single-product scope](#share-one-product-for-one-usage-month) and replaces names throughout, including active members, gaps and exclusions. It carries no lookup key, filenames, rates or contracts. Aliases are local to the file. Do not use them to match equipment across files. Assumptions saved with the original names will not match this copy.
 
 **The site may still be identifiable.** The recipient sees site-local dates and times, the whole CPC and all partition readings, structure and product activity, even with an LPAR filter. Review the data and follow your organization's sharing rules. The ordinary product and full usage downloads keep the original names.
 
 ## Add or remove capture files
 
-In **Analyze files**, choose or drop files to replace the capture list. Use **Add files** to append a later delivery. Check the numbered order and byte sizes, especially for files with identical names. Duplicates stay in the list. **Remove** affects only its own entry. Check that all files use the same framing and select it under **Framing and site inputs**. Choosing SDW for BDW input can silently omit records.
+In **Analyze SMF files**, choose or drop files to replace the capture list. Use **Add files** to append a later delivery. Check the numbered order and byte sizes, especially for files with identical names. Duplicates stay in the list. **Remove** affects only its own entry. Check that all files use the same framing and select it under **Framing and site inputs**. Choosing SDW for BDW input can silently omit records.
 
-These edits keep a manually selected model, map, activity and options. Changing the captures, framing or SID map clears a model supplied by **Use model in Analyze files**. They cancel any active analysis or count and clear scan results. Run **Analyze in browser** again to update the report. Until a new analysis succeeds, **Restore original inputs** returns to the files and settings of the last successful local analysis. Keep the source files available and unchanged in this tab.
+These edits keep a manually selected model, map, activity and options. Changing the captures, framing or SID map clears a model supplied by **Use model in Configuration**. They cancel any active analysis or count and clear scan results. Run **Analyze in browser** again to update the report. Until a new analysis succeeds, **Restore original inputs** returns to the files and settings of the last successful local analysis. Keep the source files available and unchanged in this tab.
 
 ## Read large captures directly
 
-In **Analyze files**, choose files with the same framing, then check **Read large captures directly**. Open **Framing and site inputs**, select **RDW · unblocked**, **BDW · blocked** or **SDW · spanned**, add a site model and supply the SID map if needed. Choose **Analyze in browser**. Check the machine and product peaks in Overview and download the ZIP from **Reports & export**. Keep the original files available and unchanged while processing or recalculating a scenario.
+In **Analyze SMF files**, choose files with the same framing, then check **Read large captures directly**. Open **Framing and site inputs**, select **RDW · unblocked**, **BDW · blocked** or **SDW · spanned**, add a site model and supply the SID map if needed. Choose **Analyze in browser**. Check the machine and product peaks in Analysis results and download the ZIP from **Reports & export**. Keep the original files available and unchanged while processing or recalculating a scenario.
 
 This option lets the packaged Python worker read the selected files locally in sequence, even over 128 MiB combined. Extract ZIPs before selecting them. Automatic framing, quick analysis without a model and ZIP extraction still use the default path with direct reading off. The 32 MiB combined limit for model and support files always applies.
 
@@ -455,7 +461,7 @@ Decoded tables, analysis state, file buffers and reports still use browser memor
 
 After you choose **Analyze in browser** with a model, look beside **Cancel run** for the current input number, name and cumulative bytes read by the analysis engine. The count covers the first extraction pass, including buffered reads. ZIP inputs show expanded members. Direct reading counts the original bytes including block and segment headers. Blocked or spanned inputs prepared as RDW with direct reading off show normalized bytes. Later passes for optional reports leave the count unchanged. Reading the last byte can still leave substantial processing time.
 
-The engine reports processing, writing the ZIP and opening the report separately. Wait for Overview to show the new analysis before downloading it. **Cancel run** stops the worker. After cancellation or a read error, the prior results and ZIP remain available. Correct the selection if needed and choose **Analyze in browser** again to restart from the beginning.
+The engine reports processing, writing the ZIP and opening the report separately. Wait for Analysis results to show the new analysis before downloading it. **Cancel run** stops the worker. After cancellation or a read error, the prior results and ZIP remain available. Correct the selection if needed and choose **Analyze in browser** again to restart from the beginning.
 
 ## Check daily coverage and verify a repair
 
@@ -469,9 +475,13 @@ From **Load data → Start with raw SMF files**, choose the daily files together
 
 This check covers RMF capacity only. Verify 89-1 evidence, product scope, model inputs and actual peak ties in the resulting report separately. A matching hour count cannot establish unchanged values. The audit supports up to 350,000 distinct observations, 4,096 writers and 350,000 expected writer hours.
 
+## Generate JCL and diagnose a capture
+
+Open **Data sources → Generate JCL** to prepare a job for an existing sequential dump. In **Analyze SMF files**, select one extracted capture and choose **Diagnose SMF file** before selecting a framing option. See the [SMF guide](../SMF-GETTING-STARTED.md) for transfer checks, download limits and CLI alternatives.
+
 ## Count whole RDW records
 
-In **Analyze files**, select one or more unblocked RDW captures and choose **Count RDW records**. The count works above the default 128 MiB analysis limit. It shows bytes read and supports **Cancel count**. Only a successful scan of every file publishes counts. A failure includes the file and zero-based byte offset of the affected record. Replace the capture or change framing to clear the count. For ZIPs, extract first. For BDW or SDW, use [framing.py](../framing.py) to produce whole records.
+In **Analyze SMF files**, select one or more unblocked RDW captures and choose **Count RDW records**. The count works above the default 128 MiB analysis limit. It shows bytes read and supports **Cancel count**. Only a successful scan of every file publishes counts. A failure includes the file and zero-based byte offset of the affected record. Replace the capture or change framing to clear the count. For ZIPs, extract first. For BDW or SDW, use [framing.py](../framing.py) to produce whole records.
 
 The local worker reads 1 MiB slices and carries at most one unfinished record within a file. It accepts at most 4,096 distinct type/subtype pairs. A first record that also looks like a complete conventional BDW block is rejected as ambiguous. Use known RDW input even with automatic framing selected. The scanner checks descriptor flags, lengths and minimum header size. It cannot verify the framing of arbitrary input or validate payloads. Repeated records count each time. One 89-1 record may have zero or many registrations. For modeled usage above the default limit, use [direct reading](#read-large-captures-directly) or the [CLI ZIP route](#open-a-saved-report).
 
@@ -481,7 +491,7 @@ After **Count RDW records**, open **Counts by file**. File numbers follow select
 
 ## Check 70-1 measurement times
 
-In **Analyze files**, select **Include 70-1 measurement times** before **Count RDW records**. This optional check uses the existing RMF decoder during the same read. The header inventory still counts records with unreadable payloads or invalid writer IDs. Those records are reported separately and excluded from the time ranges.
+In **Analyze SMF files**, select **Include 70-1 measurement times** before **Count RDW records**. This optional check uses the existing RMF decoder during the same read. The header inventory still counts records with unreadable payloads or invalid writer IDs. Those records are reported separately and excluded from the time ranges.
 
 For each SID, compare the first and last RMF local start with the distinct start count. Spacing is the difference between consecutive distinct starts sorted across all selected files. Repeated starts count toward measurements only. A single start has no spacing. More than 12 different spacings are flagged. The duration bounds use the recorded millisecond values. Header write clocks can differ from measurement starts. Use one SID identity domain and check clock changes separately. These observations cannot establish continuity or model coverage. Above 350,000 distinct SID and start pairs, the check withholds all ranges and keeps the counts.
 
@@ -499,7 +509,7 @@ The table shows up to 40 examples per category with both original file numbers, 
 
 ## Check 89-1 registration evidence
 
-In **Analyze files**, enable **Include 70-1 measurement times and 89-1 registration evidence** and choose **Count RDW records**. Without a model, the table shows only observed local usage hours per SID and system. An hour with one or more registration sections counts once. An explicit record with no registrations counts as empty. Neither establishes product activity, extract completeness, eligibility or billing.
+In **Analyze SMF files**, enable **Include 70-1 measurement times and 89-1 registration evidence** and choose **Count RDW records**. Without a model, the table shows only observed local usage hours per SID and system. An hour with one or more registration sections counts once. An explicit record with no registrations counts as empty. Neither establishes product activity, extract completeness, eligibility or billing.
 
 To check missing hours, select a site model under **Framing and site inputs** and count again. The comparison uses the model’s `registration_systems` pairs, each assigned to a different modeled CPC/LPAR, independently of the 70-1 SID map. It checks each whole hour from the local start up to the exclusive end. It shows the first 12 missing hours per writer and counts excluded observations separately. Try `examples/evidence-model.json` and `examples/evidence89.rdw`. Removing the second record changes DM02 from two empty hours to one empty hour and one missing hour at 08:00.
 
@@ -521,8 +531,8 @@ The scanner reads the four CP037 bytes at offset 14, strips surrounding spaces a
 
 ## Run an analysis
 
-- **Product breakdown** is the first result on **Overview** (also at `/#products`). Choose a usage month, CPC and site-local hour to see all modeled products together. In the January 2025 demo, CPC-A shows **155 MSU** for DEMO-REGISTERED and **100 MSU** for DEMO-DECLARED at 10:00. Select DEMO-REGISTERED to see DEMOA1 at 100 and DEMOA2 at 55 in that same hour. Eligible values honor modeled EXCLUDE89 rules, while raw values show the product scope before those rules when known. Rows can share LPARs and are not additive or a split of CPC usage. An explicit zero and unavailable evidence are distinct. The demo covers four hours, not a complete month.
-- **Analyze files** takes RDW, BDW and spanned SDW, or a ZIP containing capture files. Include the framing bytes when transferring from z/OS. Select the framing explicitly when auto-detection is unsuitable. Without a site model, the quick analyzer shows registrations from SMF 89-1 as entry counts, not usage. Add the appropriate site model JSON and optionally a SID mapping CSV for modeled product usage, peaks and the original ZIP. The default capture limit is 128 MiB total before and after ZIP expansion, and model/auxiliary files have a separate 32 MiB combined limit. Device memory can impose a lower practical limit.
+- **Product breakdown** is the first result on **Analysis results** (also at `/#products`). Choose a usage month, CPC and site-local hour to see all modeled products together. In the January 2025 demo, CPC-A shows **155 MSU** for DEMO-REGISTERED and **100 MSU** for DEMO-DECLARED at 10:00. Select DEMO-REGISTERED to see DEMOA1 at 100 and DEMOA2 at 55 in that same hour. Eligible values honor modeled EXCLUDE89 rules, while raw values show the product scope before those rules when known. Rows can share LPARs and are not additive or a split of CPC usage. An explicit zero and unavailable evidence are distinct. The demo covers four hours, not a complete month.
+- **Analyze SMF files** takes RDW, BDW and spanned SDW, or a ZIP containing capture files. Include the framing bytes when transferring from z/OS. Select the framing explicitly when auto-detection is unsuitable. Without a site model, the quick analyzer shows registrations from SMF 89-1 as entry counts, not usage. Add the appropriate site model JSON and optionally a SID mapping CSV for modeled product usage, peaks and the original ZIP. The default capture limit is 128 MiB total before and after ZIP expansion, and model/auxiliary files have a separate 32 MiB combined limit. Device memory can impose a lower practical limit.
 - **View product costs** opens monthly estimates for the selected usage month and CPC. **Supplied billing by product** is separate and uses a billing-month selector. It requires the product charge evidence CSV in addition to the contract and billing files, and only displays amounts when enabled. Missing amounts are not zero. In the synthetic January 2025 billing example, DEMO-DB (50 DEMO) and DEMO-OS (25 DEMO) are supplied actuals, independent of the usage demo’s product names and MSU.
 - **Reports & export** previews original report pages, including MLC monthly summary and the original contract report when available. Choose **Download report ZIP** for the full archive or [save a usage-only copy](#download-a-usage-only-copy). The ZIP may include internal data or amounts in machine-readable files even if the screen masks prices. Treat saved archives accordingly. The original Workbench form is still available for specialized input parameters.
 
@@ -553,35 +563,35 @@ The hosted build uses no Python backend at request time. Serve it **only** on a 
 
 The build copies an allowlist of maintained resources into an empty destination. It reuses the tracked `SMF-Workbench.html`, `browser-workbench-worker.js` and `runtime-assets/workbench-python.zip`. If the underlying engine changed, rebuild those originals with `python3 browser/build.py` and `python3 browser/build_runtime.py` following the root Workbench documentation before building a distribution. The browser runtime is served entirely from the same origin, with no CDN dependency.
 
-For development, `node tests/webapp-product-breakdown.cjs` tests the hosted build in Chromium. `node tests/private-webapp.cjs` checks the extracted ZIP through its local login, including the mobile Overview and download comparison with CLI output. The browser tests require Playwright and Chromium. Set `COST_ANALYZER_TEST_BROWSER` to use an installed Chromium binary if needed.
+For development, `node tests/webapp-product-breakdown.cjs` tests the hosted build in Chromium. `node tests/private-webapp.cjs` checks the extracted ZIP through its local login, including the mobile Analysis results and download comparison with CLI output. The browser tests require Playwright and Chromium. Set `COST_ANALYZER_TEST_BROWSER` to use an installed Chromium binary if needed.
 
-[Review a site model from a quick analysis](../SITE-MODEL-PROPOSAL.md) and run it directly. For manual replay in **Analyze files**, select the downloaded JSON, original captures, same framing and any SID map used during review.
+[Review a site model from a quick analysis](../SITE-MODEL-PROPOSAL.md) and run it directly. For manual replay in **Analyze SMF files**, select the downloaded JSON, original captures, same framing and any SID map used during review.
 
 ## Pending input changes
 
-After changing captures, support files, framing or settings, check the warning above Overview and Reports & export. The last successful result still supplies all downloads, even if another run fails or you cancel. Choosing a new file with the same name can trigger this warning. **Restore original inputs** replaces pending edits with the file selections and options retained in this tab. This does not back up files on disk. Alternatively, review Analyze files and run again. Choosing a saved report in Workbench clears the workspace first, including pending edits. Studio replaces the workspace only after a successful import.
+After changing captures, support files, framing or settings, check the warning above Analysis results and Reports & export. The last successful result still supplies all downloads, even if another run fails or you cancel. Choosing a new file with the same name can trigger this warning. **Restore original inputs** replaces pending edits with the file selections and options retained in this tab. This does not back up files on disk. Alternatively, review Analyze SMF files and run again. Choosing a saved report in Workbench clears the workspace first, including pending edits. Studio replaces the workspace only after a successful import.
 
 ## Check a report before opening
 
-Expand **Check a report before opening (SHA-256)** in Overview. Select a ZIP or usage JSON and calculate locally. Copy the 64 hexadecimal characters to share separately, or paste an expected value from a trusted channel to compare. Even a trailing space in JSON changes the digest. A mismatch or malformed value blocks opening from this panel. Leaving the expected field blank only calculates the digest.
+Expand **Check a report before opening (SHA-256)** in Analysis results. Select a ZIP or usage JSON and calculate locally. Copy the 64 hexadecimal characters to share separately, or paste an expected value from a trusted channel to compare. Even a trailing space in JSON changes the digest. A mismatch or malformed value blocks opening from this panel. Leaving the expected field blank only calculates the digest.
 
 Calculation leaves the current results in place. Opening from the panel replaces the workspace and checks the bytes again before parsing. Ordinary **Open saved report** skips the optional comparison. Use HTTPS or the local launcher for Web Crypto. The 128 MiB report limit still applies. A digest cannot establish who supplied the report, validate its contents or protect its confidentiality.
 
 ### Check source files with SHA-256
 
-In Analyze files, choose the captures and open **Check source files with SHA-256**. Calculate locally, then paste a trusted 64-digit hexadecimal value next to each file. Compare by position if names repeat. Changing the file list clears the comparisons. Cancel stops the worker and discards partial results.
+In Analyze SMF files, choose the captures and open **Check source files with SHA-256**. Calculate locally, then paste a trusted 64-digit hexadecimal value next to each file. Compare by position if names repeat. Changing the file list clears the comparisons. Cancel stops the worker and discards partial results.
 
 The packaged Python runtime hashes each original file in 1 MiB chunks, even over 128 MiB. A ZIP digest covers the entire archive. A split input has one digest per file. These are separate from the logical RDW digest in a report. A match checks byte equality against the supplied value only. It does not validate framing, certify origin, change analysis limits or prevent an analysis on mismatch.
 
 ### Prepare a SID map from a count
 
-In Analyze files, choose whole unblocked RDW captures and **Count RDW records**. Download the SID map template below the writer table. It lists each distinct 70-1 header SID once in sorted order. The CPC and LPAR columns start empty even when a map is already selected. Use a text editor or import the SID column as text to preserve leading zeros. Confirm site assignments for the entire capture period, fill both fields on every row and save as unquoted UTF-8 CSV. Select it under **Framing and site inputs** to check coverage. A blank template fails the map check.
+In Analyze SMF files, choose whole unblocked RDW captures and **Count RDW records**. Download the SID map template below the writer table. It lists each distinct 70-1 header SID once in sorted order. The CPC and LPAR columns start empty even when a map is already selected. Use a text editor or import the SID column as text to preserve leading zeros. Confirm site assignments for the entire capture period, fill both fields on every row and save as unquoted UTF-8 CSV. Select it under **Framing and site inputs** to check coverage. A blank template fails the map check.
 
 The download is unavailable without 70-1 writers or if any SID is blank, invalid, contains a comma, semicolon, pipe or double quote, or starts with `=`, `+`, `-`, `@` or an apostrophe. This prevents partial maps, changed keys and spreadsheet formulas. A header match alone cannot establish that a writer uniquely identifies a partition.
 
 ## Review usage coverage in Studio
 
-After analyzing a site model, choose **Studio → Overview → Review coverage**. The same panel opens for a local report ZIP or usage-only JSON. Optional activity and billing imports are unnecessary. This review uses reported CPC and product hours. Use **Analyze files** for raw writer intervals.
+After analyzing a site model, choose **Studio → Overview → Review coverage**. The same panel opens for a local report ZIP or usage-only JSON. Optional activity and billing imports are unnecessary. This review uses reported CPC and product hours. Use **Analyze SMF files** for raw writer intervals.
 
 The issue queue lists missing capacity first, then unresolved registration, hours outside the model and full exclusions. Scopes with the same cause and identical site-hour boundaries share one entry. A run can cross usage months. Both endpoints are included. Choose an affected scope, usage month and site hour to see the evidence and suggested next step. A missing CPC reading identifies an LPAR only where the report roster and that hour’s readings establish its absence. Unknown product activity alone cannot identify a missing writer.
 

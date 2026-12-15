@@ -1,4 +1,5 @@
 /* Browser acceptance through the hosted build's standard Overview and upload form. */
+const openTool = require('./studio-navigation.cjs');
 const assert = require('node:assert/strict');
 const {execFileSync, spawn} = require('node:child_process');
 const {mkdtempSync, rmSync, readFileSync} = require('node:fs');
@@ -46,7 +47,7 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
       const dir = join(root, gap ? 'gap' : 'complete');
       const file = suffix => join(dir, 'lpar-removal-' + suffix);
       run('examples/make_lpar_removal.py', dir, ...(gap ? ['--gap', 'selected-after'] : []));
-      await at('[data-view=analyze]').click();
+      await openTool(page, 'analyze');
       await at('#smf-files').setInputFiles(file('capture.rdw'));
       await at('[name=model]').setInputFiles(file('model.json'));
       await at('[name=mapping]').setInputFiles(file('sid-map.csv'));
@@ -55,11 +56,11 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
       await at('#run-analysis').click();
       await at('#cancel-run').waitFor({state:'hidden', timeout:65000});
       await wait(page, '#source-name', 'lpar-removal-capture.rdw');
-      await at('[data-view=reports]').click();
+      await openTool(page, 'reports');
       const original = readFileSync(await download('#zip-download'));
-      await at('[data-view=analyze]').click();
+      await openTool(page, 'analyze');
       await at('[name=mapping]').setInputFiles([]);
-      await at('[data-view=overview]').click();
+      await openTool(page, 'overview');
       await at('#scope').selectOption({label: 'SHARED-SCOPE'});
       await at('#hour').selectOption('2025-01-10T11:00:00');
       await at('#open-wlm').click();
@@ -94,10 +95,10 @@ const wait = (page, selector, text) => page.waitForFunction(([selector, text]) =
       await at('#open-wlm').click();
       await at('#removal-enable').check();
       assert.equal(await preview('DEMOA1').count(), gap ? 0 : 1);
-      await at('[data-view=reports]').click();
+      await openTool(page, 'reports');
       assert.deepEqual(readFileSync(await download('#zip-download')), original);
       assert.doesNotMatch(readFileSync(await download('#usage-download'), 'utf8'), /BATCH|ONLINE|scenario_sha256/);
-      await at('[data-view=overview]').click();
+      await openTool(page, 'overview');
       await at('#saved-report').setInputFiles(zip);
       await wait(page, '#source-detail', 'Usage only');
       assert.ok(await at('#removal-enable').isHidden());

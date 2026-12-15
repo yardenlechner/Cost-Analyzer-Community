@@ -7,6 +7,7 @@ import os
 import struct
 import sys
 import tempfile
+import smf_encoding
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -26,7 +27,7 @@ def hfp64(data):
 
 
 def name(data):
-    return data.decode("cp037").rstrip(" \x00")
+    return smf_encoding.decode(data).rstrip(" \x00")
 
 
 def packed(data):

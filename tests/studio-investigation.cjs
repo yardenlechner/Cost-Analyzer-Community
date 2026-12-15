@@ -40,7 +40,7 @@ const file = name => join(root, name);
       errors.push(request.method() + ' ' + request.url());
       return route.abort();
     });
-    const at = selector => page.locator('#studio').locator(selector);
+    const at = selector => page.locator('#studio-ui').locator(selector);
     const click = action => at('[data-act="' + action + '"]:visible').first().click();
     const text = () => at('main').innerText();
     const fits = async () => {
@@ -90,7 +90,7 @@ const file = name => join(root, name);
       await page.locator('input[name=' + field + ']').setInputFiles(sample(name));
     await page.locator('#run-analysis').click();
     await page.locator('#source-name').filter({hasText: 'synthetic70.rdw'}).waitFor({timeout: 90000});
-    await page.locator('#open-studio').click();
+    await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
     await click('peak');
     const h = t => '2025-01-10T' + t + ':00:00';
     assert.match(await text(), /4 of 744 hours[\s\S]*Partial/);

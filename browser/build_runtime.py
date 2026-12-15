@@ -11,7 +11,7 @@ job_group_plan.py job_group_plan_view.py lpar_migration.py lpar_migration_view.p
 licensing.py peak_jobs.py planning-template.html planning-policy.js planning-exact.js planning.py product_gp_coverage.py product_interval_chart.py
 product_jobs.py workload_peak_jobs.py workload_peak_jobs_view.py workload-peak-jobs-view.js raw_groups.py reductions.py reductions_view.py reduction_scaling_plan.py reduction_scaling_view.py scenario.py scenario_pricing.py scrt-case-reference.json scrt_reference.py
 monthly_container_activity.py monthly_container_activity_view.py monthly_container_peaks.py monthly-container-peaks-panel.html monthly-container-peaks.js
-smf30.py smf70.py smf72.py tenant_report_classes.py tenant_report_view.py tenant-report-classes-view.js
+smf_encoding.py smf30.py smf70.py smf72.py tenant_report_classes.py tenant_report_view.py tenant-report-classes-view.js
 smf89.py workload_rollup.py workload_rollup_view.py workload-rollup-view.js tfp_usage.py tfp_usage_view.py tfp-usage-view.js tfp_production_plan.py tfp_production_plan_view.py tfp-forecast.js""".split()
 
 def build(path=PROJECT / "runtime-assets/workbench-python.zip"):

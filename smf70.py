@@ -19,6 +19,7 @@ from io import BufferedReader, FileIO, StringIO
 import os
 import struct
 import tempfile
+import smf_encoding
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -72,7 +73,7 @@ def _timing(product):
 
 
 def _text(data):
-    value = data.decode('cp037').strip(' ')
+    value = smf_encoding.decode(data).strip(' ')
     return value if value.isprintable() else ''
 
 

@@ -1,6 +1,6 @@
 "use strict";
 // The classic tools and Studio share a validated report and a single tab.
-function createStudio({ native, clearWorkspace, openReport, openShift }) {
+function createStudio({ native, clearWorkspace, openReport, openShift, showTool, visit }) {
   const D = WorkbenchView,
     icons = studioIcons,
     demos = studioDemos;
@@ -85,6 +85,13 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
     jobs: ["Jobs & STCs", "server"],
     costs: ["Cost analysis", "circle-dollar-sign"],
     scenarios: ["Optimization", "sliders-horizontal"],
+    results: ["Analysis results", "server"],
+    validation: ["Validation", "shield-check"],
+    configuration: ["Configuration", "settings"],
+    pricing: ["Costs and sources", "circle-dollar-sign"],
+    jcl: ["Generate JCL", "database"],
+    raw: ["Analyze SMF files", "database"],
+    exports: ["Reports & export", "file-chart-column"],
     data: ["Data sources", "database"],
     ...(native ? {history: ["History", "clock"]} : {}),
     reports: ["Reports", "file-chart-column"],
@@ -314,16 +321,72 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
   const allCost = (rows) =>
     s.source === 0 && rows.length && rows[0].cost != null ? sum(rows.map((p) => p.cost)) : null;
   const sourceNames = ["Portfolio demo", "BENCH demo", "SMF demo · 4 hours", "Local report"];
+  // Existing bookmarks address the live analysis tools. Keep dashboard paths distinct.
+  const tools = {results: "overview", raw: "analyze", jcl: "jcl", validation: "validation",
+    configuration: "configuration", pricing: "costs", exports: "reports"};
+  const toolGroups = [["data", "jcl", "raw"], ["configuration", "pricing"], ["reports", "exports"]];
+  function toolNav() {
+    const group = toolGroups.find(keys => keys.includes(s.view));
+    if (!group) return "";
+    return '<nav class="tool-nav" aria-label="Related tools">' + group.map(key => {
+      const action = ["raw", "pricing", "exports"].includes(key) ? key : "nav:" + key;
+      const label = key === "reports" ? "Report summaries" : views[key][0];
+      return `<button data-act="${action}" ${s.view === key ? 'aria-current="page"' : ""}>${esc(label)}</button>`;
+    }).join("") + "</nav>";
+  }
+  // The SMF run and its exports stay available while exploring a dashboard demo.
+  let runLabel = ["No analysis", "Empty"];
+  function dashboardLabel() {
+    return unavailable ? "No monthly data" : sourceNames[s.source];
+  }
+  function sourceControl() {
+    const tool = tools[s.view];
+    const [label, compact] = tool ? runLabel :
+      [dashboardLabel(), unavailable ? "No data" : s.source === 3 ? "Local" : "Demo"];
+    const demo = tool ? compact === "Demo" : !unavailable && s.source !== 3;
+    const content = ic(demo ? "flask-conical" : "hard-drive") +
+      `<span class="hide-m">${label}</span><span class="mnav" style="font-size:12px;letter-spacing:0">${compact}</span>`;
+    return tool ? `<span class="source flex" title="Analysis results">${content}</span>` :
+      `<button class="source flex" data-act="switch" title="Switch data source">${content}${ic("chevron-down")}</button>`;
+  }
+  const narrow = matchMedia("(max-width: 1000px)");
+  let drawerOpener = null;
+  function syncDrawer() {
+    const open = Boolean(drawerOpener);
+    host.classList.toggle("show", open);
+    $("#workspace").inert = open;
+    for (const button of all('#bar [data-act="toggle"]')) {
+      button.setAttribute("aria-controls", "rail");
+      button.setAttribute("aria-expanded", String(narrow.matches ? open : !host.classList.contains("fold")));
+    }
+    if (open) $('#rail [aria-current="page"]').focus();
+  }
+  function closeDrawer(restore = false) {
+    if (!drawerOpener) return;
+    const opener = drawerOpener;
+    drawerOpener = null;
+    syncDrawer();
+    if (restore) opener.focus({preventScroll: true});
+  }
+  narrow.addEventListener("change", () => {
+    drawerOpener = null;
+    syncDrawer();
+  });
   function chrome() {
+    const fromBottom = drawerOpener?.closest(".bottombar");
+    const current = toolGroups.find(keys => keys.includes(s.view))?.[0] || s.view;
     const nav = (key, label) =>
-      `<button class="navbtn" data-act="nav:${key}" title="${views[key][0]}" aria-label="${views[key][0]}" ${s.view === key ? 'aria-current="page"' : ""}>${ic(views[key][1])}<span>${label || views[key][0]}</span></button>`;
+      `<button class="navbtn" data-act="nav:${key}" title="${views[key][0]}" aria-label="${views[key][0]}" ${current === key ? 'aria-current="page"' : ""}>${ic(views[key][1])}<span>${label || views[key][0]}</span></button>`;
     $("#rail").innerHTML =
-      `<button class="brand" data-act="nav:overview" aria-label="Cost Analyzer home">${logo}<span>Cost Analyzer</span></button><nav><div class="group">WORKSPACE</div>${["overview", "capacity", "trends", "workloads", ...(s.source === 3 ? ["jobs"] : []), "costs", "scenarios"].map((k) => nav(k)).join("")}<div class="group">MANAGE</div>${nav("data")}${native ? nav("history") : ""}${nav("reports")}${btn("validation", "<span>Validation</span>", "shield-check", "navbtn", "System Validation Center")}${btn("workbench", "<span>Workbench</span>", "server", "navbtn", "Workbench")}</nav><div class="railbase"><button class="local" data-act="privacy">${art()}<div class="flex"><i class="dot" style="--dot:#17ad87"></i><b>${native ? "Local Python" : "Local processing"}</b></div><div class="small">Files stay on this device</div></button>${btn("help", "<span>Help & guide</span>", "circle-help", "navbtn", "Help & guide")}${btn("settings", "<span>Settings</span>", "settings", "navbtn", "Settings")}</div>`;
+      `<button class="brand" data-act="nav:overview" aria-label="Cost Analyzer home">${logo}<span>Cost Analyzer</span></button><nav><div class="group">WORKSPACE</div>${["overview", "capacity", "trends", "workloads", ...(s.source === 3 ? ["jobs"] : []), "costs", "scenarios", "results"].map((k) => nav(k)).join("")}<div class="group">MANAGE</div>${nav("data")}${nav("configuration")}${nav("validation")}${native ? nav("history") : ""}${nav("reports")}</nav><div class="railbase"><button class="local" data-act="privacy">${art()}<div class="flex"><i class="dot" style="--dot:#17ad87"></i><b>${native ? "Local Python" : "Local processing"}</b></div><div class="small">Files stay on this device</div></button>${btn("help", "<span>Help & guide</span>", "circle-help", "navbtn", "Help & guide")}${btn("settings", "<span>Display settings</span>", "settings", "navbtn", "Display settings")}</div>`;
     if (session) $("#rail .railbase").append(session.cloneNode(true));
     $("#bar").innerHTML =
       `<div class="flex">${ib("toggle", "panel-left", "Toggle navigation")}<div class="mnav flex">${logo}Cost Analyzer</div><div class="crumb flex"><span class="divider"></span>Workspace ${ic("chevron-right")}<b>${views[s.view][0]}</b></div></div>
- <div class="flex"><button class="source flex" data-act="switch" title="Switch data source">${ic(s.source === 3 ? "hard-drive" : "flask-conical")}<span class="hide-m">${sourceNames[s.source]}</span><span class="mnav" style="font-size:12px;letter-spacing:0">${s.source === 3 ? "Local" : "Demo"}</span>${ic("chevron-down")}</button><span class="divider"></span>${btn("import", "Load data", "upload", "btn primary")}</div>
+ <div class="flex">${sourceControl()}<span class="divider"></span>${btn("import", "Load data", "upload", "btn primary")}</div>
  <div class="bottombar">${["overview", "capacity", "costs", "reports"].map((k) => nav(k, k === "costs" ? "Costs" : null)).join("")}${btn("toggle", "More", "menu", "", "More")}</div>`;
+    // A background analysis can refresh the header while the drawer is open.
+    if (drawerOpener) drawerOpener = $(fromBottom ? '.bottombar [data-act="toggle"]' : '#bar [data-act="toggle"]');
+    syncDrawer();
   }
   function heading(title, desc = "") {
     const months = model.monthly
@@ -836,7 +899,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
           )
         : note(
             "Workload evidence unavailable",
-            "This view has partition usage only. To investigate actual workloads, include SMF 72-3 and enable WLM in Workbench.",
+            "This view has partition usage only. To investigate actual workloads, include SMF 72-3 and enable WLM in Configuration.",
             true,
           )) +
       `<div class="grid equal">${card("LPAR usage · MSU", '<div class="barlist">' + blocks + "</div>", badge(time(chosen.hour), "neutral"))}
@@ -879,7 +942,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
           ? "Each product uses its own observed peak and a flat example rate. These synthetic estimates exclude contract adjustments. No invoice is linked."
           : partial
             ? "The product estimate is withheld for modeled multiple versions (MVM). The billing example below uses different product IDs and is independent of this CPC."
-            : "Studio displays usage only. Check Workbench for available cost evidence. Missing amounts cannot be treated as zero.",
+            : "Studio displays usage only. Check Configuration → Costs and sources for available cost evidence. Missing amounts cannot be treated as zero.",
         !demo,
       );
     let rows = tableRows
@@ -995,12 +1058,13 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
   function dataPage() {
     return (
       heading("Data sources") +
+      (native ? action("nav:history", "database", "Import SMF in History", "Inspect large captures, ZIP or gzip files and save records locally. Up to 64 GiB per request.") : "") +
       (s.source === 3 ? localEvidence().summary(true) : "") +
       `<div class="grid equal"><section class="panel stack pad"><h2>Choose a workspace</h2>${sourceList()}${btn("import", "Load data", "upload", "btn primary")}</section>
  <div class="stack">${card("Measurement coverage", row("Usage month", longMonth(s.m.usage)) + row("Measurement window", fmt(points.length) + " hours in model") + row("Complete CPC hours", fmt(level(points).n) + " of " + points.length) + row("Outside the model", fmt(s.m.expected_hours - points.length) + " hours") + row("First record", time(points[0]?.hour)) + row("Last record", time(points.at(-1)?.hour)) + row("Period rule", s.m.usage_period === "bmc" ? "2nd through 1st" : "Calendar month") + row("Pricing", s.source === 0 ? "Illustrative USD rates" : "No linked rates"), badge(level(points).n === s.m.expected_hours ? "Complete" : "Partial", level(points).n === s.m.expected_hours ? "up" : "warn"))}
  ${note("Local workspace", native && imported ?
    "Clearing this workspace removes file selections and results from this tab only. Saved History stays on disk and submitted History jobs continue." :
-   s.source === 3 ? "This report stays in memory in this tab. Clearing the workspace removes all local files and analysis results." : "All built-in datasets are synthetic. Open a Workbench ZIP or usage JSON to explore your own measurements.")}${imported ? btn("forget", native ? "Clear this tab’s workspace" : "Clear local workspace", "x") : ""}</div></div>`
+   s.source === 3 ? "This report stays in memory in this tab. Clearing the workspace removes all local files and analysis results." : "All built-in datasets are synthetic. Open a report ZIP or usage JSON to explore your own measurements.")}${imported ? btn("forget", native ? "Clear this tab’s workspace" : "Clear local workspace", "x") : ""}</div></div>`
     );
   }
   function reports() {
@@ -1015,7 +1079,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
           row("Price basis", s.source === 0 ? "Illustrative USD rates" : "Usage only"),
         link("nav:overview", "View summary"),
       ) +
-      `<div class="grid equal"><div class="stack">${exportsHtml()}</div>${note("Before sharing", "CSV files include identifiers for the selected CPC and products. Hourly data uses site time. Empty values are unavailable. Identifiers with special characters use Workbench Unicode escapes. The product summary includes illustrative prices only for the portfolio demo.")}</div>`
+      `<div class="grid equal"><div class="stack">${exportsHtml()}</div>${note("Before sharing", "CSV files include identifiers for the selected CPC and products. Hourly data uses site time. Empty values are unavailable. Identifiers with special characters use Unicode escapes. The product summary includes illustrative prices only for the portfolio demo.")}</div>`
     );
   }
   function exportsHtml() {
@@ -1095,7 +1159,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
           "Local processing",
           note(
             native ? "Local Python on this device" : "Your files stay in this tab",
-            native ? "Workbench sends inputs to Python on this computer for modeled analysis, validation, source checks and file hashes. History keeps decoded records and results on disk when you opt in. Clearing the tab leaves History intact. No data is sent to a remote service." :
+            native ? "Cost Analyzer sends inputs to Python on this computer for modeled analysis, validation, source checks and file hashes. History keeps decoded records and results on disk when you opt in. Clearing the tab leaves History intact. No data is sent to a remote service." :
             "The saved report is read by a browser worker. No report is uploaded or stored in an account. Refreshing clears the loaded data.",
           ) +
             "<p>The three demo sources contain synthetic data only. Files you download remain on your device. Follow your organization’s rules for internal data.</p>",
@@ -1107,14 +1171,14 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
           row("CPC", "Mainframe computer") +
             row("LPAR", "Logical partition") +
             row("MSU", "Million service units") +
-            "<p>Workbench reports use hourly means of recorded LAC, a four-hour rolling measure. A peak is the largest observed value in the selected scope. It is not automatically a billing peak.</p><p>Daily peak shows the highest observed hour of each day. Selecting a day opens its peak hour. Average usage is the mean of measured hours only.</p><p>Portfolio values and rates are illustrative. Arrows show direction, not whether a change is good or bad.</p>",
+            "<p>Capacity reports use hourly means of recorded LAC, a four-hour rolling measure. A peak is the largest observed value in the selected scope. It is not automatically a billing peak.</p><p>Daily peak shows the highest observed hour of each day. Selecting a day opens its peak hour. Average usage is the mean of measured hours only.</p><p>Portfolio values and rates are illustrative. Arrows show direction, not whether a change is good or bad.</p>",
         );
         break;
       case "settings":
         modal(
           "Display settings",
           `<label class="flex"><input id="setting" type="checkbox" ${s.compare ? "checked" : ""}> Show the prior month when available</label><p>Settings apply to this tab. The time zone follows the site’s report.</p>` +
-            action("switch", "database", "Data source", sourceNames[s.source]) +
+            action("switch", "database", "Data source", dashboardLabel()) +
             link("privacy", "Local processing details"),
         );
         break;
@@ -1165,16 +1229,16 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
       case "import":
         modal(
           "Load data",
-          `<button class="drop" id="drop" data-act="choose">${mark("file-up")}<b>Open a Workbench report</b><span class="small">Drop a report ZIP or usage JSON here · Up to 128 MiB</span><span class="link">Browse files</span></button><label><input type="checkbox" id="includeActivity"> Include WLM and Job/STC identifiers from ZIP</label><label><input type="checkbox" id="includeBilling"> Include contract amounts and product charges from ZIP</label><p id="importStatus" role="status">Usage only by default. Optional evidence stays in Studio on this device. Usage JSON has no extra evidence. A successful import replaces all local files and analysis results in this tab.</p>` +
+          `<button class="drop" id="drop" data-act="choose">${mark("file-up")}<b>Open a saved report</b><span class="small">Drop a report ZIP or usage JSON here · Up to 128 MiB</span><span class="link">Browse files</span></button><label><input type="checkbox" id="includeActivity"> Include WLM and Job/STC identifiers from ZIP</label><label><input type="checkbox" id="includeBilling"> Include contract amounts and product charges from ZIP</label><p id="importStatus" role="status">Usage only by default. Optional evidence stays in Studio on this device. Usage JSON has no extra evidence. A successful import replaces all local files and analysis results in this tab.</p>` +
             action(
               "raw",
               "database",
               "Start with raw SMF files",
-              "Use Workbench to check records or add a site model for monthly usage.",
+              "Check records or add a site model for monthly usage.",
               false,
               1,
             ) +
-            (native ? action("nav:history", "clock", "History", "Import RDW files or reopen saved local results.") : "") +
+            (native ? action("nav:history", "clock", "History", "Inspect SMF, import large captures or reopen saved results.") : "") +
             link("switch", "Choose a demo instead"),
         );
         const target = $("#drop");
@@ -1224,6 +1288,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
         }
         $("#box").close();
         openReport(data.report, file.name, data.studioEvidence);
+        go("overview");
         toast("Report opened · " + (data.studioEvidence?.activity || data.studioEvidence?.billing ? "Check Data sources for coverage" : "Usage only"));
       };
       task.postMessage({ file, studio: {activity: $("#includeActivity").checked, billing: $("#includeBilling").checked} });
@@ -1325,16 +1390,19 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
     go("capacity");
   }
   root.addEventListener("click", (e) => {
+    if (e.target.getRootNode() !== root) return;
     const hit = e.target.closest("[data-act]");
     if (!hit) return;
     let [a, key] = hit.dataset.act.split(":"),
       n = +key;
     if (a === "coverageBack" || hit.closest("#coverage")) return coverageAction(a, key);
     if (a === "toggle") {
-      host.classList.toggle(innerWidth <= 1000 ? "show" : "fold");
+      if (narrow.matches) drawerOpener = hit;
+      else host.classList.toggle("fold");
+      syncDrawer();
       return;
     }
-    host.classList.remove("show");
+    closeDrawer(true);
     if (a === "choose") return $("#file").click();
     if ($("#box").open) {
       cancelRead();
@@ -1381,13 +1449,9 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
         clearWorkspace();
         break;
       case "raw":
-        location.hash = "analyze";
-        break;
-      case "validation":
-        location.hash = "validation";
-        break;
-      case "workbench":
-        location.hash = "overview";
+      case "pricing":
+      case "exports":
+        visit(tools[a]);
         break;
       case "jobWindow": {
         const window = evidence.jobs[n];
@@ -1470,6 +1534,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
     }
   });
   root.addEventListener("change", (e) => {
+    if (e.target.getRootNode() !== root) return;
     const t = e.target,
       v = t.value;
     if (t.closest("#coverage")) return coverageAction(t.id, v);
@@ -1570,6 +1635,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
     if (!$("#box").open) root.getElementById(t.id)?.focus({ preventScroll: true });
   });
   root.addEventListener("input", (e) => {
+    if (e.target.getRootNode() !== root) return;
     if (e.target.id === "reduce") {
       s.limit = +e.target.value;
       $("#percent").textContent = s.limit + "%";
@@ -1580,7 +1646,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
       filter();
     }
   });
-  $("#shade").onclick = () => host.classList.remove("show");
+  $("#shade").onclick = () => closeDrawer(true);
   $("#box").addEventListener("cancel", cancelRead);
   $("#box").addEventListener("click", (e) => {
     if (e.target === $("#box")) {
@@ -1591,8 +1657,19 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
       }
     }
   });
-  root.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") host.classList.remove("show");
+  document.addEventListener("keydown", (e) => {
+    if (!drawerOpener) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeDrawer(true);
+    } else if (e.key === "Tab") {
+      const items = all("#rail button:enabled, #rail a[href]").filter(el => el.getClientRects().length);
+      const index = items.indexOf(root.activeElement);
+      if (index < 0 || (e.shiftKey ? index === 0 : index === items.length - 1)) {
+        e.preventDefault();
+        items[e.shiftKey ? items.length - 1 : 0].focus();
+      }
+    }
   });
   window.addEventListener("beforeprint", draw);
   window.addEventListener("afterprint", draw);
@@ -1610,12 +1687,16 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
       return;
     }
     if (native) library.hide();
+    if (tools[s.view]) {
+      document.title = views[s.view][0] + " · Cost Analyzer";
+      $("#studio-main").innerHTML = toolNav() + '<slot name="tools"></slot>';
+      return;
+    }
     if (unavailable) {
-      all('[data-act^="nav:"]:not([data-act="nav:history"])').forEach((el) => (el.disabled = true));
       $("#studio-main").innerHTML =
-        "<h1>Local workspace</h1>" +
+        toolNav() + "<h1>Local workspace</h1>" +
         note("Monthly usage unavailable", esc(unavailable), true) +
-        action("workbench", "server", "Open Workbench", "Review results and analysis inputs.") +
+        action("nav:results", "server", "Analysis results", "Review results and analysis inputs.") +
         action("raw", "database", "Analyze files", "Add a site model for monthly usage.") +
         card("Choose a synthetic demo", sourceList());
       document.title = "Local workspace · Cost Analyzer";
@@ -1652,7 +1733,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
       });
       trendReturn = null;
     } else {
-      $("#studio-main").innerHTML = { overview, capacity, workloads, jobs: workloads, costs, scenarios, reports, data: dataPage }[
+      $("#studio-main").innerHTML = toolNav() + { overview, capacity, workloads, jobs: workloads, costs, scenarios, reports, data: dataPage }[
         s.view
       ]();
     }
@@ -1676,9 +1757,25 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
     });
     $("#nomatch").hidden = !!visible;
   }
-  function go(key) {
+  function showLocation(hash) {
+    const tool = Object.keys(tools).find(key => tools[key] === hash);
+    const page = hash.startsWith("studio/") ? hash.slice(7) : "";
+    const key = hash === "products" ? "results" : tool || (Object.hasOwn(views, page) ? page : "overview");
+    if ($("#box").open) {
+      cancelRead();
+      $("#box").close();
+    }
+    closeDrawer();
+    go(key === "jobs" && s.source !== 3 ? "workloads" : key, false);
+  }
+  function go(key, record = true) {
+    if (record) {
+      const hash = "#" + (tools[key] || (key === "overview" ? "studio" : "studio/" + key));
+      if (location.hash !== hash) history.pushState(null, "", hash);
+    }
+    showTool(tools[key]);
     if (key !== "capacity") coverageReturn = null;
-    if (key === "scenarios" && s.source === 3 && ["capacity", "workloads", "jobs", "costs"].includes(s.view)) {
+    if (!unavailable && key === "scenarios" && s.source === 3 && ["capacity", "workloads", "jobs", "costs"].includes(s.view)) {
       // The selected hour and the full usage period can have different partition orders.
       const members = active(chosen, s.prod);
       const target = members.find((r) => r.id === s.evidenceLpar) || members[0];
@@ -1695,7 +1792,8 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
     s.view = key;
     render();
     window.scrollTo(0, 0);
-    $("#studio-main").focus({ preventScroll: true });
+    const target = key === "validation" ? document.getElementById("validation-heading") : $("#studio-main");
+    target.focus({ preventScroll: true });
   }
 
   function cleanView() {
@@ -1703,21 +1801,21 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
     cancelRead();
     watch.disconnect();
     $("#box").close();
-    host.classList.remove("show");
+    closeDrawer();
     for (const id of ["#rail", "#studio-main", "#bar", "#box", "#toast"]) $(id).replaceChildren();
   }
-  function setVisible(visible) {
-    host.hidden = !visible;
-    if (!visible) {
-      cleanView();
+  function setReport(next) {
+    runLabel = !next ? ["No analysis", "Empty"] :
+      next.demo ? ["Synthetic analysis", "Demo"] :
+      next.quick ? ["Quick analysis", "Quick"] :
+      next.fromHistory ? ["Local history", "History"] :
+      next.saved ? ["Saved report", "Saved"] : ["SMF analysis", "SMF"];
+    // Never replace the selected dashboard dataset with the bundled analysis demo.
+    if (!imported && !unavailable && (next?.demo || !next)) {
+      if (tools[s.view]) chrome();
       return;
     }
-    go(s.view);
-  }
-  function setReport(next) {
-    // Never replace Studio's selected synthetic dataset with the auto-loaded Workbench demo.
-    if (!imported && !unavailable && !next?.report && !next?.quick) return;
-    if (next?.demo && !imported && !unavailable) return;
+    const page = s.view;
     cleanView();
     triage = coverageReturn = null;
     imported = evidence = undefined;
@@ -1751,16 +1849,17 @@ function createStudio({ native, clearWorkspace, openReport, openShift }) {
       window.StudioTrends.reset();
       machines = {};
       unavailable = next?.quick
-        ? "Quick analysis has no site model. Review the capture in Workbench."
+        ? "Quick analysis has no site model. Review the capture in Analysis results."
         : next?.demo
-          ? "Workbench is showing a synthetic demo. Choose a Studio demo below."
+          ? "A synthetic demo is open in Analysis results. Choose a Studio demo below."
           : next?.report
             ? "The analysis contains no modeled usage months."
             : native ? "This tab’s workspace was cleared. Saved History remains on disk."
             : "Local files and results were cleared.";
     }
+    s.view = page;
     render();
   }
   resetSource(0);
-  return { setVisible, setReport };
+  return { showLocation, setReport };
 }

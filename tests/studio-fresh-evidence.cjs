@@ -41,7 +41,7 @@ const file = name => join(root, name);
       errors.push(request.method() + ' ' + request.url());
       return route.abort();
     });
-    const at = selector => page.locator('#studio').locator(selector);
+    const at = selector => page.locator('#studio-ui').locator(selector);
     const click = action => at('[data-act="' + action + '"]:visible').first().click();
     const text = () => at('main').innerText();
     const fits = async () => {
@@ -67,7 +67,7 @@ const file = name => join(root, name);
         await input(name).setChecked(settings.includes(name));
       await page.locator('#run-analysis').click();
       await page.locator('#source-name').filter({hasText: basename(captures[0])}).waitFor({timeout: 90000});
-      await page.locator('#open-studio').click();
+      await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
       await at('#bar').filter({hasText: 'Local report'}).waitFor();
       await fits();
     }

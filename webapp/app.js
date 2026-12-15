@@ -9,7 +9,6 @@
     for (const id of ["clear-session", "clear-saved"]) $(id).textContent = "Clear files and results from this tab";
     for (const element of document.querySelectorAll("[data-native]")) element.textContent = element.dataset.native;
   }
-  const views = {overview: "Overview", analyze: "Analyze files", costs: "Cost inputs", reports: "Reports & export"};
   const fmt = new Intl.NumberFormat("en-US", {maximumFractionDigits: 4});
   const num = n => n === null || n === undefined || n === "" ? "—" : fmt.format(Number(n));
   const stamp = hour => hour ? hour.replace("T", " ").slice(0, 16) : "—";
@@ -87,52 +86,39 @@
     progress.textContent = text;
     progress.classList.toggle("error", error);
   }
-  function navigate(name, focus = false) {
-    active = Object.hasOwn(views, name) ? name : "overview";
-    for (const panel of document.querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== active;
-    for (const button of document.querySelectorAll("[data-view]")) {
-      if (button.dataset.view === active) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
-    }
-    $("breadcrumb").textContent = views[active];
-    if (focus) { $("main").focus(); window.scrollTo(0, 0); }
+  // Keep a single live form, selection and set of preview frames across all routes.
+  const shell = document.querySelector(".shell");
+  function showTool(name) {
+    const configuration = name === "configuration";
+    active = configuration ? "analyze" : name;
+    shell.hidden = !name;
+    shell.dataset.tool = name || "";
+    for (const panel of shell.querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== active;
+    $("capture-intro").hidden = $("capture-inputs").hidden = configuration;
+    $("configuration-intro").hidden = !configuration;
+    $("analysis-form").closest("section").setAttribute("aria-labelledby", configuration ? "configuration-title" : "analyze-title");
+    if (configuration) $("framing").closest("details").open = $("pricing-details").open = true;
     if (active === "costs") renderCosts();
     if (active === "reports") openReport();
   }
   function visit(name) {
-    navigate(name, true);
-    history.replaceState(null, "", `#${name}`);
+    if (location.hash !== "#" + name) history.pushState(null, "", "#" + name);
+    followLocation();
   }
   function focusSection(id) {
     $(id).focus({preventScroll: true});
     ($(id).closest("article") || $(id)).scrollIntoView({block: "start"});
   }
   function goToProducts() {
-    navigate("overview");
-    history.replaceState(null, "", "#products");
-    focusProducts();
+    visit("products");
   }
   function focusProducts() {
     if (state?.quick) focusSection("registrations-title");
     else if (state?.report?.monthly.length) focusSection("products-title");
   }
-  function followLocation(event) {
+  function followLocation() {
     const hash = location.hash.slice(1);
-    const inStudio = !hash || hash === "studio";
-    document.querySelector(".shell").hidden = inStudio;
-    document.querySelector(".skip-link").hidden = inStudio;
-    studio.setVisible(inStudio);
-    if (inStudio) return;
-    document.title = "Cost Analyzer Workbench";
-    navigate(hash === "validation" ? "analyze" : hash);
-    if (hash === "validation") {
-      $("validation").open = true;
-      focusSection("validation-heading");
-    }
-    if (firstVisit) {
-      firstVisit = false;
-      if (hash !== "validation" && !state && !analysisBusy && (!event || hash !== "analyze")) loadDemo();
-    }
+    studio.showLocation(hash);
     if (hash === "products") focusProducts();
   }
   function selectedMonth() { return state?.report?.monthly.find(item => item.usage === $("month").value); }
@@ -259,7 +245,7 @@
     if (!month || !cpc) return;
     const product = selectedProduct(month, cpc), row = month.rows.find(item => item.cpc === cpc && item.product === product);
     currentProduct = product;
-    $("usage-selection").textContent = product === null ? "Choose a usage month, CPC and product in Overview to enable this download." :
+    $("usage-selection").textContent = product === null ? "Choose a usage month, CPC and product in Analysis results to enable this download." :
       `Usage month ${month.usage} · CPC ${cpc} · Product ${product}`;
     $("alias-download").disabled = $("product-download").disabled = product === null || $("usage-download").disabled;
     points = D.observedHours(state.report, month, cpc, product, lpar);
@@ -828,7 +814,7 @@
   }
   function savedUsageNotice({studioEvidence}, fallback) {
     return studioEvidence?.activity || studioEvidence?.billing ?
-      "Workbench shows usage only. Studio retains any optional evidence loaded in this tab." :
+      "Analysis results show usage only. Studio retains any optional evidence loaded in this tab." :
       fallback;
   }
   function renderProducts() {
@@ -1440,7 +1426,7 @@
     }
     $("jobs-scope").append(" · " + stamp(data.start) + " to " + stamp(data.end) + " (exclusive)");
     $("jobs-status").textContent = !data.mapped ?
-      "No workload map supplied. Add the Job/STC runs to WLM workload map in Analyze files to identify runs." :
+      "No workload map supplied. Add the Job/STC runs to WLM workload map in Configuration to identify runs." :
       data.jobs.length ? "Matched runs use the supplied map and corroborating writer evidence." :
       "No confirmed runs for this workload on this LPAR.";
     table($("jobs-coverage"), ["Local hour", "Selected CPT", "Selected CPS", "Unresolved CPT", "Unresolved CPS", "WLM evidence"],
@@ -1511,7 +1497,7 @@
     if (state.saved || currentProduct === null || point.value === null || !available.length) return;
     const note = $("wlm-note");
     if (!state.rollup) {
-      note.textContent = "For WLM activity, rerun Analyze files with Include WLM workloads and matching SMF 70-1 and 72-3 service records.";
+      note.textContent = "For WLM activity, rerun Analyze SMF files with Include WLM workloads and matching SMF 70-1 and 72-3 service records.";
       note.hidden = false;
       return;
     }
@@ -1529,7 +1515,7 @@
       ?.interval_windows.find(item => item.hour === point.hour)?.json;
     $("jobs-note").textContent = member ? "Select a workload to inspect its four-hour Job/STC window." :
       state.jobWindows ? "Job/STC window not prepared. Rerun with " + point.hour + " in Additional Job/STC hours." :
-      "For run details, also enable Include Job/STC peak windows in Analyze files.";
+      "For run details, also enable Include Job/STC peak windows in Configuration.";
     function workload(row) {
       if (!member || row.seconds == null) return row.name;
       const button = node("button", row.name, "link-button");
@@ -1722,12 +1708,12 @@
           setInputFiles(input, [model]);
           if (!input.files.length) throw new Error();
         } catch {
-          $("proposal-status").textContent = "This browser cannot prefill a file. Download the site model JSON and select it in Analyze files.";
+          $("proposal-status").textContent = "This browser cannot prefill a file. Download the site model JSON and select it in Configuration.";
           return;
         }
         generatedModels.add(input.files[0]);
         changedCaptureInput({target: input});
-        visit("analyze");
+        visit("configuration");
         input.closest("details").open = $("pricing-details").open = true;
         $("pricing-details").querySelector("summary").focus();
         message("Your approved site model is selected. Choose optional settings and run " + $("run-analysis").textContent + ". Changing the capture, framing or SID map clears this model.");
@@ -1833,6 +1819,58 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function setupJcl() {
+    const source = $("jcl-source"), output = $("jcl-output"), profile = $("jcl-profile");
+    const preview = $("jcl-preview"), download = $("jcl-download");
+
+    function readDsn(field) {
+      // Check ASCII before case conversion. Textareas preserve pasted line breaks for rejection.
+      const value = field.value;
+      const valid = value.length <= 44 && !/^NULLFILE$/i.test(value) &&
+        value.split(".").every(part => /^[A-Za-z@#$][A-Za-z0-9@#$-]{0,7}$/.test(part));
+      field.setAttribute("aria-invalid", String(Boolean(value) && !valid));
+      return valid ? value.toUpperCase() : "";
+    }
+
+    function update() {
+      const job = own(studioJcl, profile.value);
+      const full = profile.value === "full";
+      const types = full ? "30, 70, 72 and 89" : "70 and 89";
+      $("jcl-types").textContent = "Types " + types + " · All subtypes, systems and dates in the dump.";
+      $("jcl-subtypes").textContent = "70-1 for capacity and 89-1 for products" +
+        (full ? ", plus 72-3 for WLM and 30-2 and 30-3 for jobs and STCs" : "");
+      const input = readDsn(source), target = readDsn(output);
+      let error = "";
+      if (!job) error = "Choose an analysis.";
+      else if (source.value && !input) error = "Invalid source DSN. Check the naming rules.";
+      else if (output.value && !target) error = "Invalid output DSN. Check the naming rules.";
+      else if (!input || !target) error = "Enter both data set names to preview the job.";
+      else if (input === target) {
+        output.setAttribute("aria-invalid", "true");
+        error = "Choose a new output DSN different from the source.";
+      }
+      $("jcl-status").textContent = error || job.name;
+      download.disabled = preview.hidden = Boolean(error);
+      preview.textContent = error ? "" : job.before + input + job.middle + target + job.after;
+      return error ? null : job.name;
+    }
+
+    function reset() {
+      source.value = output.value = "";
+      profile.value = "base";
+      update();
+    }
+    source.oninput = output.oninput = profile.onchange = update;
+    $("jcl-reset").onclick = reset;
+    download.onclick = () => {
+      const name = update();
+      if (name) downloadBlob(new Blob([preview.textContent], {type: "text/plain"}), name);
+    };
+    reset();
+    return reset;
+  }
+  const resetJcl = setupJcl();
+
   function downloadProposal() {
     try {
       if ($("site-model-proposal").hidden) return;
@@ -1929,7 +1967,7 @@
     table($("contract-table"), ["Billing month", "Budget", "Actual", "Supplied projection", "Charge status", "Variance"],
       chosen ? [[chosen.month, money(chosen.budget, currency), money(chosen.actual_charge, currency), money(chosen.projected_charge, currency), chosen.status === "unknown" ? "Unavailable" : chosen.status === "actual" ? "Actual" : "Supplied projection", money(chosen.variance, currency)]] : [], "No contract rows to display.");
     $("back-to-products").hidden = !modelMonth;
-    $("product-cost-note").textContent = modelMonth ? `${titleMonth(modelMonth.usage)} · ${cpc} · selected in Overview. Monthly estimates use explicit site model tariffs${modelMonth.cost_table ? ` (${modelMonth.cost_table})` : ""}. They are not billed amounts.${inputs.model ? ` Site model file ${inputs.model}.` : ""}` : "A modeled usage run is required. Amounts do not come from SMF alone.";
+    $("product-cost-note").textContent = modelMonth ? `${titleMonth(modelMonth.usage)} · ${cpc} · selected in Analysis results. Monthly estimates use explicit site model tariffs${modelMonth.cost_table ? ` (${modelMonth.cost_table})` : ""}. They are not billed amounts.${inputs.model ? ` Site model file ${inputs.model}.` : ""}` : "A modeled usage run is required. Amounts do not come from SMF alone.";
     const productRows = (modelMonth?.rows || []).filter(row => row.cpc === cpc && row.product !== null);
     const pricingStatus = row => {
       if (!state.report.prices) return "Amounts hidden";
@@ -1948,7 +1986,7 @@
     const chosen = months.find(item => item.billing_month === billingMonth);
     $("products-billing-picker").hidden = !months.length;
     field("billing-month-products", months.map(row => [row.billing_month, row.billing_month]), billingMonth);
-    $("itemized-cost-note").textContent = detail ? `${state.demo ? "Synthetic billing example. " : ""}Contract ${detail.solution} · ${detail.currency} · source file ${state.inputs.contract_product_costs}. Billing products may differ from the products in the site model. These charges and projections are independent of the Overview usage month and CPC.` :
+    $("itemized-cost-note").textContent = detail ? `${state.demo ? "Synthetic billing example. " : ""}Contract ${detail.solution} · ${detail.currency} · source file ${state.inputs.contract_product_costs}. Billing products may differ from the products in the site model. These charges and projections are independent of the Analysis results usage month and CPC.` :
       "No visible product billing details for this run. Provide the product charge evidence CSV along with the contract and billing CSV, and enable cost amounts.";
     const labels = {reported: "Reported", reported_zero: "Reported zero", reported_credit: "Reported credit", unknown_amount: "Unknown amount", not_itemized: "Not itemized"};
     table($("itemized-cost-table"), ["Billing product", "Source", "Amount", "Evidence"], (chosen?.products || []).map(row => [row.product,
@@ -1999,6 +2037,7 @@
     const frame = $("report-frame"); frame.removeAttribute("srcdoc"); delete frame.dataset.report;
   }
   function setState(next) {
+    resetDiagnosis();
     resetScan();
     clearAssumptions();
     releaseReport(); resetProposal(); resetWlm(); resetPeakPair(); state = next;
@@ -2042,7 +2081,7 @@
     $("jump-products").hidden = !$("empty-overview").hidden;
     $("source-name").textContent = next?.name || "No analysis loaded";
     $("source-detail").textContent = next?.saved ? "Saved report · " + savedUsageNotice(next, "Usage only") + " · No SMF reprocessing" :
-      next?.demo ? "Existing Workbench fixtures · no customer data" :
+      next?.demo ? "Synthetic fixtures · no customer data" :
       !next ? "Choose your SMF files or reload the synthetic demo." :
       native && next.report ? "Modeled analysis · Local Python on this device" :
       native ? "Quick analysis · Processed in this browser" :
@@ -2051,7 +2090,7 @@
     $("usage-copy").hidden = !next?.report?.monthly.length;
     $("usage-source").textContent = next?.report ? next.name : "";
     $("empty-reports").hidden = Boolean(next?.pages);
-    $("report-status").textContent = next?.saved ? "Saved reports open in Overview without previews or a full ZIP download" : "No report ZIP yet";
+    $("report-status").textContent = next?.saved ? "Saved reports open in Analysis results without previews or a full ZIP download" : "No report ZIP yet";
     $("view-product-costs").hidden = Boolean(next?.saved);
     $("clear-saved").hidden = !next?.saved;
     studio.setReport(next);
@@ -2072,8 +2111,8 @@
   function complete(id, next) {
     if (id !== runId) return;
     stopWorker(); setBusy(false); message(""); setState(next);
-    if (!next.demo && active === "analyze" && $("studio").hidden) visit("overview");
-    if (next.guided && active === "overview" && $("studio").hidden) window.scrollTo(0, 0);
+    if (!next.demo && active === "analyze") visit("overview");
+    if (next.guided && active === "overview") window.scrollTo(0, 0);
   }
   function fail(id, error) {
     if (id !== runId) return;
@@ -2117,8 +2156,8 @@
     const total = files.reduce((sum, file) => sum + (file.data.size ?? file.data.byteLength), 0);
     worker.onmessage = async ({data}) => {
       if (id !== runId || data.id !== id) return;
-      if (data.phase === "loading") message("Starting the packaged Workbench engine in this browser…");
-      if (data.phase === "analyzing") message("Analyzing capture and building original Workbench reports…");
+      if (data.phase === "loading") message("Starting the packaged analysis engine in this browser…");
+      if (data.phase === "analyzing") message("Analyzing capture and building analysis reports…");
       if (data.phase === "reading") {
         const file = files[data.index - 1];
         const bytes = normalized ? num(data.read) + " normalized RDW bytes" : num(data.read) + " of " + num(total) + " bytes";
@@ -2156,7 +2195,7 @@
         } catch (error) { fail(id, error); }
       }
     };
-    worker.onerror = () => fail(id, new Error("The local Workbench engine could not start. Reload the page and try again."));
+    worker.onerror = () => fail(id, new Error("The local analysis engine could not start. Reload the page and try again."));
     const transfer = [...new Set([...files.filter(file => file.data instanceof Uint8Array).map(file => file.data.buffer), ...Object.values(parameters).map(bytes => bytes.buffer)])];
     worker.postMessage({id, files, parameters, options, trackProgress, bindTrace: trackProgress && next.originalRdw, label: next.name}, transfer);
   }
@@ -2326,6 +2365,84 @@
     return mapping;
   }
   const daily = DailyCoverage.view($, table, downloadBlob);
+  let diagnosticWorker;
+  const diagnoseButton = $("diagnose-smf"), cancelDiagnosis = $("diagnose-cancel");
+  const diagnosisStatus = $("diagnose-status"), diagnosisResults = $("diagnose-results");
+  function resetDiagnosis(text = "") {
+    diagnosticWorker?.terminate();
+    diagnosticWorker = null;
+    cancelDiagnosis.hidden = true;
+    diagnoseButton.disabled = chosenFiles().length !== 1;
+    diagnosisResults.replaceChildren();
+    diagnosisStatus.textContent = text;
+  }
+  function showDiagnosis(file, result) {
+    const {rows, format, blocks, spanned, blank} = result;
+    const total = rows.reduce((n, row) => n + row.bytes, 0);
+    const records = rows.reduce((n, row) => n + row.records, 0);
+    const subset = rows.reduce((n, row) => n + (["70/1","89/1"].includes(row.key) ? row.bytes : 0), 0);
+    const count = key => num(rows.find(row => row.key === key)?.records || 0);
+    const detail = file.size > SMF.MAX_BYTES ?
+      "Over 128 MiB. Choose Read large captures directly, select " + format + " and add a site model, or load a smaller RDW copy." :
+      format === "RDW" ? "Choose RDW and use Count RDW records." :
+      "Choose " + format + " for analysis or download a whole RDW copy when available.";
+    resetDiagnosis(file.name + " · " + num(file.size) + " bytes · " + format + " · " +
+      num(records) + " logical records · " + num(total) + " RDW bytes · " +
+      num(blocks) + " blocks · " + num(spanned) + " spanned records · " +
+      "70-1: " + count("70/1") + " · 89-1: " + count("89/1") + ". " + detail +
+      (blank ? " Warning: " + num(blank) + " blank timestamps." : ""));
+    const counts = node("div"), actions = node("div", null, "actions");
+    table(counts, ["SMF type", "Subtype", "Logical records", "RDW bytes"],
+      rows.map(row => [row.type, row.subtype, num(row.records), num(row.bytes)]));
+    diagnosisResults.append(actions);
+    function offer(label, size, filtered) {
+      const button = node("button", label + " · " + num(size) + " bytes", "secondary");
+      button.type = "button";
+      button.onclick = () => runDiagnosis(file, {expected: result, filtered, size});
+      actions.append(button);
+    }
+    if (format !== "RDW" && total <= SMF.MAX_BYTES) offer("Download normalized RDW", total, false);
+    if (subset && subset < total && subset <= SMF.MAX_BYTES) {
+      offer("Download only 70-1 and 89-1 as RDW", subset, true);
+      diagnosisResults.append(node("p", "The filtered copy drops every other type and subtype, including WLM and Job/STC records.", "caption"));
+    }
+    if (total > SMF.MAX_BYTES && (format !== "RDW" || subset > SMF.MAX_BYTES)) {
+      const cli = format === "RDW" ? "python filter_rdw.py INPUT --out NEW.rdw --keep 70-1 89-1" :
+        "python framing.py INPUT NEW.rdw --input-format " + format.toLowerCase();
+      diagnosisResults.append(node("p", "Full copy exceeds 128 MiB. Use a new output path with the local CLI. " + cli, "caption"));
+    }
+    diagnosisResults.append(counts);
+  }
+  function runDiagnosis(file, diagnosis) {
+    resetDiagnosis();
+    const action = diagnosis.expected ? "Preparing RDW" : "Diagnosing";
+    const progress = bytes => diagnosisStatus.textContent =
+      action + " · " + num(bytes) + " of " + num(file.size) + " bytes read";
+    progress(0);
+    diagnoseButton.disabled = true;
+    cancelDiagnosis.hidden = false;
+    const fail = text => resetDiagnosis(file.name + " · " + text);
+    try {
+      const reader = diagnosticWorker = new Worker("./scan-worker.js");
+      reader.onerror = () => {
+        if (reader === diagnosticWorker) fail("Cannot run local diagnosis. Reload Studio and retry.");
+      };
+      reader.onmessage = ({data}) => {
+        if (reader !== diagnosticWorker) return;
+        if (data.error) return fail(data.error);
+        if (data.progress) return progress(data.progress);
+        if (data.blob) {
+          downloadBlob(data.blob, diagnosis.filtered ? "only-70-1-89-1.rdw" : "normalized.rdw");
+          showDiagnosis(file, diagnosis.expected);
+          diagnosisStatus.append(" Download requested.");
+        } else showDiagnosis(file, data.result);
+      };
+      reader.postMessage({files: [file], diagnosis});
+    } catch { fail("Cannot start the local worker. Check browser support and reload Studio."); }
+  }
+  diagnoseButton.onclick = () => runDiagnosis(chosenFiles()[0], {});
+  cancelDiagnosis.onclick = () => resetDiagnosis("Diagnosis or download canceled.");
+
   let scanner = null, scannedWriters = null;
   function updateWriterTemplate() {
     const button = $("writer-template"), status = $("template-status");
@@ -2645,6 +2762,7 @@
   };
 
   function listFiles() {
+    resetDiagnosis();
     resetHashes();
     if ($("run-progress").classList.contains("error")) message("");
     resetScan();
@@ -2682,7 +2800,12 @@
   async function analyze(event) {
     event.preventDefault();
     const files = chosenFiles(), form = event.currentTarget;
-    if (!files.length) { message("Choose an SMF capture first.", true); $("smf-files").focus(); return; }
+    if (!files.length) {
+      if (shell.dataset.tool === "configuration") visit("analyze");
+      message("Choose an SMF capture first.", true);
+      $("smf-files").focus();
+      return;
+    }
     const fields = [...form.elements];
     if (!checkInputSizes()) return;
     const uploads = supportInputs();
@@ -2735,7 +2858,7 @@
     } catch (error) { fail(id, error); }
   }
 
-  for (const button of document.querySelectorAll("[data-view], [data-open]")) button.onclick = () => visit(button.dataset.view || button.dataset.open);
+  for (const button of document.querySelectorAll("[data-open]")) button.onclick = () => visit(button.dataset.open);
   window.addEventListener("hashchange", followLocation);
   $("product-query").oninput = findProducts;
   $("month").onchange = () => setCpcs($("cpc").value, currentProduct);
@@ -2773,13 +2896,13 @@
   $("billing-month-products").onchange = () => { billingMonth = $("billing-month-products").value; renderCosts(); };
   $("load-demo").onclick = loadDemo;
   $("demo-from-form").onclick = () => { visit("overview"); loadDemo(); };
-  $("add-costs").onclick = () => { visit("analyze"); $("pricing-details").open = true; $("pricing-details").querySelector("summary").focus(); };
+  $("add-costs").onclick = () => { visit("configuration"); $("pricing-details").open = true; $("pricing-details").querySelector("summary").focus(); };
   $("jump-products").onclick = goToProducts;
   $("view-product-costs").onclick = () => { visit("costs"); focusSection("product-cost-title"); };
   $("back-to-products").onclick = goToProducts;
   $("view-itemized-costs").onclick = () => focusSection("itemized-cost-title");
   $("add-model").onclick = () => {
-    visit("analyze");
+    visit("configuration");
     const input = $("analysis-form").elements.model;
     input.closest("details").open = true; input.focus();
   };
@@ -2830,7 +2953,10 @@
     }
     updatePendingInputs();
     if (!event || input?.type === "file" || input?.id === "framing") validation.clear();
-    if (event?.target.id === "framing") resetScan();
+    if (event?.target.id === "framing") {
+      resetDiagnosis();
+      resetScan();
+    }
     if ($("inspect-rmf").checked && ["mapping", "model"].includes(input?.name)) resetScan();
     if (event?.target.name === "mapping") compareWriters();
     checkInputSizes();
@@ -2961,6 +3087,7 @@
     savedReport(request);
   };
   function clearWorkspace() {
+    resetJcl();
     daily.reset(true);
     clearCoverage();
     $("digest-file").value = $("digest-expected").value = "";
@@ -2997,7 +3124,7 @@
     const id = initializeRun(request.file ? "Opening saved usage data in this browser…" : "Preparing usage-only copy…");
     try {
       worker = new Worker("./saved-worker.js");
-      worker.onerror = () => fail(id, new Error("The report reader could not start. Reload Workbench and try again."));
+      worker.onerror = () => fail(id, new Error("The report reader could not start. Reload Cost Analyzer and try again."));
       worker.onmessage = ({data}) => {
         if (id !== runId) return;
         if (data.error) return fail(id, new Error(data.error));
@@ -3026,8 +3153,7 @@
     const [path] = event.data.href.split("#");
     if (own(state?.pages, path)) { reportPage = path; $("report-page").value = path; openReport(); }
   });
-  let firstVisit = true;
-  const studio = createStudio({native,
+  const studio = createStudio({native, showTool, visit,
     openShift(report, usage, product, {hour, lpar, candidates}) {
       if (!state?.source || report !== state.report || !state.rollup || !candidates.length) return;
       const cpc = candidates[0].run.cpc;
@@ -3051,12 +3177,18 @@
     clearWorkspace,
     openReport(report, name, studioEvidence, fromHistory = false) {
       // Only replace the current workspace after the shared reader validates the file.
-      firstVisit = false;
       clearWorkspace();
       message("");
       setState({saved: true, name, report, studioEvidence, fromHistory});
-      navigate("overview");
     }
   });
+  $("studio").hidden = false;
+  document.querySelector(".skip-link").onclick = event => {
+    event.preventDefault();
+    $("studio").shadowRoot.getElementById("studio-main").focus();
+  };
+  setState(null);
   followLocation();
+  // Preserve the bundled example on direct links to the original analysis panels.
+  if (["#overview", "#products", "#reports", "#costs", "#analyze"].includes(location.hash)) loadDemo();
 })();
