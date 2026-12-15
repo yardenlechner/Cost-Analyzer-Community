@@ -164,7 +164,9 @@ async function diagnose(file, {expected, filtered, size, visit, fileBase = 0, de
   const plain = stream?.finish(), physical = blocks.finish();
   if (forceBDW && physical.failure) reject("BDW " + physical.failure);
   if (plain?.failure && physical.failure) reject("RDW/SDW " + plain.failure + " BDW " + physical.failure);
-  if (offset !== file.size) reject("Truncated record, block or descriptor at byte offset " + offset + ".");
+  if (offset !== file.size) reject(visit
+    ? `${file.name} at byte offset ${offset}: Truncated record, block or descriptor.`
+    : "Truncated record, block or descriptor at byte offset " + offset + ".");
   if (plain && !plain.failure && (!physical.failure || nested !== null))
     reject("Ambiguous framing at byte offset " + (nested ?? 0) + ". Possible BDW inside an apparent RDW. Confirm the source format.");
   const result = plain && !plain.failure ? plain : physical;

@@ -223,10 +223,21 @@ for path in sys.argv[1:]:
     await page.locator('#clear-session').click();
     assert.deepEqual(await writers(), []);
     assert.equal(await page.locator('#writer-status').innerText(), '');
+    assert.equal(await page.locator('#framing').inputValue(), 'auto');
     await scan([file(first), file(second.subarray(0, -1), 'second.rdw'), file(second.subarray(-1), 'tail')], 'File 2 · second.rdw at byte offset 2664: Truncated');
     assert.deepEqual(await rows('source-counts'), []);
     assert.equal(await page.locator('#scan-results').isHidden(), true);
     assert.deepEqual(await rows(), []);
+    const blocked = Buffer.concat([Buffer.alloc(4), first]);
+    blocked.writeUInt16BE(blocked.length);
+    await scan(file(blocked), 'Count complete · 48 records');
+    assert.deepEqual(await rows(), [['70', '1', '48']]);
+    assert.match(await page.locator('#scan-status').innerText(), /BDW/);
+    // The following raw RDW checks include synthetic headers without dates
+    // and deliberately reject the same physical block accepted by Auto.
+    await page.getByText("Framing and site inputs", {exact: true}).click();
+    await page.locator('#framing').selectOption('rdw');
+    await page.getByText("Framing and site inputs", {exact: true}).click();
     const inspect = page.locator('#inspect-rmf');
     await inspect.press('Space');
     const measurements = () => rows('measurement-table');
@@ -363,8 +374,6 @@ for path in sys.argv[1:]:
     const shortSubtype = header(110, 0x40, 18);
     await scan(file(shortSubtype), 'Short SMF header');
     assert.equal(engine.decode(shortSubtype, 'rdw').errorCount, 1);
-    const blocked = Buffer.concat([Buffer.alloc(4), first]);
-    blocked.writeUInt16BE(blocked.length);
     const unique = Buffer.alloc(4097 * 24);
     for (let i = 0; i <= 4096; i++) {
       first.copy(unique, 24 * i, 0, 24);
@@ -593,7 +602,7 @@ make_inputs(Path(sys.argv[1]), ${large ? '96,34' : '4,4'}, 5, True)`, root);
     await page.locator('#restore-inputs').click();
     assert.equal(await warning.isVisible(), false);
     await navigate('analyze');
-    await page.getByText("Framing and site inputs").click();
+    await page.getByText("Framing and site inputs", {exact: true}).click();
     await page.locator('#framing').selectOption('rdw');
     await runButton.click();
     await page.locator('#cancel-run').click();
@@ -633,7 +642,17 @@ make_inputs(Path(sys.argv[1]), ${large ? '96,34' : '4,4'}, 5, True)`, root);
     await navigate('analyze');
     await page.locator('#framing').selectOption('auto');
     const block = Buffer.concat([Buffer.from([2, 96, 0, 0]), changed25]);
+    // Make the outer frame's date valid as well as the inner record's time.
+    block.writeUInt32BE(0x0083001f, 10);
     await captures.setInputFiles([...original, file(block, 'ambiguous.bdw')]);
+    await runButton.click();
+    await page.waitForSelector('#announcement.error');
+    assert.match(await page.locator('#announcement').innerText(), /Ambiguous framing/);
+    assert.equal(await zip.getAttribute('href'), priorZip);
+    assert.equal(await warning.isVisible(), true);
+    // Explicit RDW accepts this single outer record, but trace must still
+    // refuse to attribute readings to an ambiguous source.
+    await page.locator('#framing').selectOption('rdw');
     await runButton.click();
     await page.locator('#modeled').waitFor({state: 'visible', timeout: 65000});
     await page.selectOption('#lpar', 'DEMOA1');
