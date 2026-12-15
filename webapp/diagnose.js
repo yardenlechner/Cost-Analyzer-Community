@@ -39,6 +39,15 @@ function timestamp(data, start) {
   return day >= 1 && day <= (leap ? 366 : 365);
 }
 
+// A confirmed single RDW may have a dual-valid header. Never publish a
+// block as an invented record type in a mixed capture.
+function possibleBlock(record, fileSize) {
+  if (!SMF.looksBlocked(record)) return false;
+  if (record.length !== fileSize || record.length < (SMF.hasSubtype(record) ? 24 : 18)) return true;
+  const valid = timestamp(record, 4);
+  return valid === false || (valid === null && ![30, 70, 72, 89].includes(record[5]));
+}
+
 function candidate(blocked, copy) {
   const counts = new Map(), span = new Uint8Array(65535);
   let pending = 0, origin, position, failure, spanned = 0, blocks = 0, blank = 0;
@@ -101,13 +110,13 @@ function candidate(blocked, copy) {
   return {accept, finish, get failed() { return !!failure; }};
 }
 
-async function diagnose(file, {expected, filtered, size, visit, fileBase = 0, detectOnly}) {
+async function diagnose(file, {expected, filtered, size, visit, fileBase = 0, detectOnly, forceBDW = false}) {
   if (!file.size) throw new Error("Empty file at byte offset 0. Check the transfer.");
   if (expected && !(size > 0 && size <= SMF.MAX_BYTES)) throw new Error("Download exceeds 128 MiB.");
   const output = expected && new Uint8Array(size);
   let written = 0;
-  // Only one interpretation can contribute to a successful scan. Do not
-  // publish any inventory if both candidates survive or neither validates.
+  // Explicit BDW still validates every block and SMF header. Only Auto
+  // needs to rule out a second, unblocked interpretation.
   let firstBlocked;
   const reader = blocked => candidate(blocked, (key, bytes, offset) => {
     if (visit && firstBlocked === blocked) visit(bytes, offset);
@@ -116,7 +125,7 @@ async function diagnose(file, {expected, filtered, size, visit, fileBase = 0, de
     output.set(bytes, written);
     written += bytes.length;
   });
-  const stream = reader(false), blocks = reader(true);
+  const stream = forceBDW ? null : reader(false), blocks = reader(true);
   const buffer = new Uint8Array(CHUNK + 65535);
   let read = 0, offset = 0, loss = false, nested = null;
   const reject = message => {
@@ -141,23 +150,24 @@ async function diagnose(file, {expected, filtered, size, visit, fileBase = 0, de
       if (size < 5) reject("Invalid descriptor length at byte offset " + offset + ".");
       if (read - offset < size) break;
       const frame = buffer.subarray(pos, pos + size);
-      if (nested === null && !frame[2] && !frame[3] && !stream.failed && SMF.looksBlocked(frame)) nested = offset;
-      if (!offset) firstBlocked = nested === 0;
-      stream.accept(frame, offset);
+      if (stream && nested === null && !frame[2] && !frame[3] && !stream.failed && SMF.looksBlocked(frame)) nested = offset;
+      if (!offset) firstBlocked = forceBDW || nested === 0;
+      stream?.accept(frame, offset);
       blocks.accept(frame, offset);
-      if (stream.failed && blocks.failed) break;
+      if (blocks.failed && (!stream || stream.failed)) break;
       offset += size;
     }
-    if (stream.failed && blocks.failed) break;
+    if (blocks.failed && (!stream || stream.failed)) break;
     buffer.copyWithin(0, offset - base, read - base);
     if (!detectOnly && read < file.size) self.postMessage({progress: fileBase + read});
   }
-  const plain = stream.finish(), physical = blocks.finish();
-  if (plain.failure && physical.failure) reject("RDW/SDW " + plain.failure + " BDW " + physical.failure);
+  const plain = stream?.finish(), physical = blocks.finish();
+  if (forceBDW && physical.failure) reject("BDW " + physical.failure);
+  if (plain?.failure && physical.failure) reject("RDW/SDW " + plain.failure + " BDW " + physical.failure);
   if (offset !== file.size) reject("Truncated record, block or descriptor at byte offset " + offset + ".");
-  if (!plain.failure && (!physical.failure || nested !== null))
+  if (plain && !plain.failure && (!physical.failure || nested !== null))
     reject("Ambiguous framing at byte offset " + (nested ?? 0) + ". Possible BDW inside an apparent RDW. Confirm the source format.");
-  const result = plain.failure ? physical : plain;
+  const result = plain && !plain.failure ? plain : physical;
   if (visit && firstBlocked !== (result.format === "BDW")) reject("Cannot confirm framing.");
   if (visit || detectOnly) return result.format.toLowerCase();
   if (!expected) return self.postMessage({result});

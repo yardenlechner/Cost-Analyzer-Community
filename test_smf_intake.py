@@ -84,8 +84,10 @@ class IntakeTest(unittest.TestCase):
             self.read(data[:-1])
 
     def test_transfer_hints_require_evidence(self):
-        with self.assertRaisesRegex(intake.IntakeError, "stripped RDWs.*same control connection as RETR"):
+        with self.assertRaisesRegex(intake.IntakeError, "stripped RDWs.*same control connection as RETR") as caught:
             self.read(self.row[4:] * 3)
+        for hint in ("Zowe --record", "SITE RDW", "AMATERSE UNPACK"):
+            self.assertIn(hint, str(caught.exception))
         damaged = bytearray(gzip.compress(self.row))
         damaged[-8] ^= 1
         for data, reason in [(damaged, "CRC"), (self.row + self.row[:-1], "Truncated"),
@@ -117,6 +119,10 @@ class IntakeTest(unittest.TestCase):
             self.read(frame(inner))
         self.assertEqual(self.read(frame(inner), 'bdw'),inner)
         self.assertEqual(self.read(frame(inner), 'rdw'),frame(inner))
+        for data in (self.row + frame(inner), frame(inner) + self.row):
+            for mode in ('rdw', 'sdw'):
+                with self.subTest(mode=mode), self.assertRaisesRegex(intake.IntakeError, 'Mixed'):
+                    self.read(data, mode)
 
     def test_zip_deflate_end_marker(self):
         original = archive(self.row)

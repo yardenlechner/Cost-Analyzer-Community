@@ -1,6 +1,18 @@
 /* Keep capture validation and quick decoding off the UI thread. */
 "use strict";
 importScripts("./smf-engine.js", "./site-model.js", "./daily-coverage.js", "./diagnose.js");
+// Preserve the decoder's own errors and progress for malformed descriptors.
+// A complete block can pass ordinary RDW checks, so test every whole frame.
+function rejectBlocks(bytes, name) {
+  for (let pos = 0; pos + 4 <= bytes.length;) {
+    const size = u16(bytes, pos);
+    if (size < 5 || pos + size > bytes.length || bytes[pos + 3] || bytes[pos + 2] > 3) return;
+    if (!bytes[pos + 2] && possibleBlock(bytes.subarray(pos, pos + size), bytes.length))
+      throw new Error(name + " at byte offset " + pos + ": Possible BDW block. Check the framing override.");
+    pos += size;
+  }
+}
+
 function summarizeRegistrations(products) {
   const groups = new Map();
   let registeredEntries = 0;
@@ -46,6 +58,7 @@ self.onmessage = async ({data: {files, format, mapping, modeled, direct}}) => {
       for (const entry of imported.files) {
         expanded += entry.data.byteLength;
         if (expanded > SMF.MAX_BYTES) throw new Error("Expanded capture files exceed the 128 MiB limit.");
+        if (format === "rdw" || format === "sdw") rejectBlocks(entry.data, entry.name);
         if (modeled && format !== "auto") {
           opened.push({name: entry.name, data: entry.data, format});
         } else {

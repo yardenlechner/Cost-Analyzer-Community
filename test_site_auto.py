@@ -58,6 +58,11 @@ class AutomaticStoreTest(unittest.TestCase):
         chosen = site_store.query(self.root, model)
         self.assertEqual(chosen["counts"]["intervals"], 2)
         self.assertEqual(chosen["capacity"]["peaks"][0]["peak_msu"], "70")
+        self.assertEqual(chosen["capacity"]["hours"][0]["lpar_means"], {"DEMOA2": "70"})
+        self.assertEqual(chosen["provenance"]["excluded_intervals"], {"outside model roster": 4})
+        self.assertEqual(chosen["provenance"]["outside_roster_members"], 1)
+        self.assertIn("Peaks cover only the selected roster", chosen["capacity"]["basis"])
+        self.assertEqual(chosen["provenance"]["timing_adjustments"], 2)
 
     def test_rounded_collision_fails_even_with_equal_values(self):
         self.store(self.quarters + [sample(0, 0, 10, delay=1)])

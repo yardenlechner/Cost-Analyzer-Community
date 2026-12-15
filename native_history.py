@@ -83,6 +83,13 @@ def _controls(metadata, paths, query, inspect=False):
     return inputs, controls, options
 
 
+ENGINE_UNAVAILABLE = (
+    "DuckDB is unavailable in the Python environment running Studio. "
+    "Activate the project environment, run python -m pip install -r requirements.txt "
+    "and python start.py --check-site, then restart Studio from that environment. "
+    "Inspect files remains available.")
+
+
 class History:
     def __init__(self, store=None):
         self.root = Path(store).expanduser() if store else Path.home() / ".cost-analyzer"
@@ -174,11 +181,8 @@ class History:
                 try:
                     site_store.check_history_engine()
                 except (ValueError, ImportError, OSError):
-                    return handler.respond(200, json.dumps(dict(ready=False, error=(
-                        "DuckDB is unavailable in the Python environment running Studio. "
-                        "Activate the project environment, run python -m pip install -r requirements.txt "
-                        "and python start.py --check-site, then restart Studio from that environment. "
-                        "Inspect files remains available."))).encode(), JSON)
+                    return handler.respond(200, json.dumps(
+                        dict(ready=False, error=ENGINE_UNAVAILABLE)).encode(), JSON)
                 return handler.respond(200, b'{"ready":true}', JSON)
             if self.jobs.is_symlink():
                 raise OSError
@@ -221,6 +225,11 @@ class History:
                     inputs, _, options = _controls(metadata, paths, False, inspect=True)
                     preview = site_store.inspect_inputs(inputs, **options)
                 return handler.respond(200, json.dumps(preview).encode(), JSON)
+            # Direct clients can skip GET preflight. Refuse before staging any bytes.
+            try:
+                site_store.check_history_engine()
+            except (ValueError, ImportError, OSError):
+                return handler.respond(503, ENGINE_UNAVAILABLE.encode())
             lock = self._claim()
             if lock is None:
                 return handler.respond(409, b"Another history operation is running. Try again shortly.")

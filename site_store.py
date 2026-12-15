@@ -559,7 +559,7 @@ def _prepare_intervals(work, model, phases):
     members = {(c, l) for c, lpars in model["cpcs"].items() for l in lpars}
     target = work / "weighted.csv"
     totals, excluded, shifts = Counter(), Counter(), Counter()
-    corrections = staggered = 0
+    corrections = staggered = outside_members = 0
     # Windows cannot remove intervals.csv if validation leaves the reader suspended.
     with (target.open("w", newline="", encoding="utf-8") as output,
           closing(analyze.rows(work / "intervals.csv", HEADERS["intervals"])) as rows):
@@ -567,6 +567,9 @@ def _prepare_intervals(work, model, phases):
         writer.writerow(HEADERS["intervals"])
         for member, samples in groupby(rows, key=lambda r: (r["cpc"], r["lpar"])):
             if member not in members:
+                # _select orders by CPC and LPAR, so each group is one member.
+                outside_members += 1
+                excluded["outside model roster"] += sum(1 for _ in samples)
                 continue
             previous = None
             phase = phases.get(member) if inferred else None
@@ -589,7 +592,7 @@ def _prepare_intervals(work, model, phases):
                 for offset in range(0, width, step):
                     stamp = minute + timedelta(minutes=offset)
                     writer.writerow((*member, stamp.isoformat(), row["r4ha"], seconds))
-    return target, totals, corrections, excluded, shifts, staggered
+    return target, totals, corrections, excluded, shifts, staggered, outside_members
 
 
 def query_auto(root, output=None, *, scratch=None):
@@ -633,7 +636,7 @@ def _query(root, info, parts, model, output, activity, scratch, *, phases):
                     digest.update(chunk)
                     copy.write(chunk)
             info["manual_activity_sha256"] = digest.hexdigest()
-        intervals, totals, corrections, excluded, shifts, staggered = _prepare_intervals(work, model, phases)
+        intervals, totals, corrections, excluded, shifts, staggered, outside_members = _prepare_intervals(work, model, phases)
         counts["intervals"] = sum(totals.values())
         result = analyze.run(intervals, model, activity, allow_unknown_activity=automatic,
                              include_job_scope=bool(model.get("products")))
@@ -651,6 +654,10 @@ def _query(root, info, parts, model, output, activity, scratch, *, phases):
             info["excluded_intervals"] = dict(excluded)
             details = ", ".join(f"{n} {reason}" for reason, n in sorted(excluded.items()))
             result["basis"] += f" Excluded {sum(excluded.values())} stored intervals ({details})."
+        if outside_members:
+            info["outside_roster_members"] = outside_members
+            result["basis"] += (f" The model omits {outside_members} observed CPC/LPAR member(s) in this window. "
+                                "Peaks cover only the selected roster.")
         if shifts:
             info["phase_adjustments_seconds"] = dict(shifts)
             details = ", ".join(f"{n} intervals by {shift:+d} s" for shift, n in sorted(shifts.items()))

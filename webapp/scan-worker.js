@@ -20,7 +20,7 @@ async function scan(file, buffer, counts, writers, base, visit) {
         if (size < 6) throw new Error("Invalid RDW length.");
         if (size > available - pos) break;
         const record = buffer.subarray(pos, pos + size);
-        if (!offset && SMF.looksBlocked(record)) throw new Error("Possible BDW block. Normalize blocked input first.");
+        if (possibleBlock(record, file.size)) throw new Error("Possible BDW block. Normalize blocked input first.");
         const key = countRecord(record, counts, writers);
         visit(key, record, offset);
         pos += size;
@@ -281,7 +281,7 @@ self.onmessage = async ({data: {files, subset, inspect, model, mapping, diagnosi
           await scan(file, buffer, counts, writers, read, consume);
           formats.push("rdw");
         } else {
-          const detected = await diagnose(file, {fileBase: read, visit(record, offset) {
+          const detected = await diagnose(file, {fileBase: read, forceBDW: format === "bdw", visit(record, offset) {
             consume(countRecord(record, counts, writers), record, offset);
           }});
           if (format !== "auto" && format !== detected && !(format === "sdw" && detected === "rdw"))

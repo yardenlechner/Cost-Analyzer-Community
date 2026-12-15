@@ -24,8 +24,9 @@ PROBE = 1024**2
 TYPES = (30, 70, 72, 89)
 WORD = struct.Struct(">H").unpack_from
 HEADER = struct.Struct(">BBI4s").unpack_from
-HINT = ("Check for missing RDW headers or text conversion. Transfer again in Binary mode. "
-        "For z/OS FTP, verify SITE RDW succeeded on the same control connection as RETR. Binary mode alone does not preserve RDWs.")
+HINT = ("Check for missing RDW headers or text conversion. For packed input, run AMATERSE UNPACK on z/OS first. "
+        "Download the SMF data set with Zowe --record and select Auto in History, or use z/OS FTP in Binary mode "
+        "and verify SITE RDW succeeded on the same control connection as RETR. Binary mode alone does not preserve RDWs.")
 
 
 class IntakeError(ValueError):
@@ -203,6 +204,10 @@ def _segments(source, raw, mode, stats):
         if len(frame) != size:
             raise IntakeError("Truncated record or block.")
         stats['input_bytes'] = raw.tell()
+        # A confirmed single RDW may also parse as a block. In a longer
+        # stream that interpretation can silently turn a BDW into a fake type.
+        if mode in ('rdw', 'sdw') and _nested(frame) and (offset or source.read(1)):
+            raise IntakeError("Mixed or ambiguous RDW/BDW framing. Split the input.")
         if mode == 'auto' and not blocked:
             nested = _nested(frame)
             if nested:

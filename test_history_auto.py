@@ -35,6 +35,10 @@ class HistoryAutoTest(unittest.TestCase):
             result = self.call(route)
             self.assertFalse(result["ready"])
             self.assertIn("python start.py --check-site", result["error"])
+            with patch("native_server.stage") as stage:
+                self.call(history.API, automatic(intake.SMF), 503)
+                self.call(history.API + "/query", history.frame(history.MODEL), 503)
+                stage.assert_not_called()
             preview = self.call(intake.PREVIEW, intake.request(intake.SMF))
             self.assertEqual(preview["files"][0]["supported"], 48)
             with patch.object(site_store, "_append") as append:

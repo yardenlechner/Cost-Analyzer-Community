@@ -79,3 +79,39 @@ for (const modeled of [false, true]) {
     assert.equal(result.opened, undefined);
   });
 }
+
+test("Explicit BDW resolves dual-valid headers and extracts the inner record", async () => {
+  const inner = Buffer.from(record);
+  inner.writeUInt32BE(0x0083001f, 6); // Also a valid packed date in the outer frame.
+  const files = [new File([frame(inner)], "ambiguous")];
+  for (const worker of ["scan-worker.js", "prepare-worker.js"]) {
+    const auto = await run(worker, {files});
+    assert.match(auto.error, /Ambiguous framing/);
+    const explicit = await run(worker, {files, format: "bdw"});
+    assert.equal(explicit.error, undefined);
+  }
+  const outer = await run("scan-worker.js", {files, format: "rdw"});
+  assert.equal(outer.rows[0].type, inner.length & 255);
+  assert.equal(outer.rows[0].bytes, inner.length + 4);
+  const count = await run("scan-worker.js", {files, format: "bdw"});
+  assert.equal(count.rows.length, 1);
+  assert.equal(count.rows[0].key, "70/1");
+  const subset = {keys: new Set(["70/1"]), bytes: inner.length, rows: count.rows};
+  const copy = await run("scan-worker.js", {files, format: "bdw", subset});
+  assert.deepEqual(Buffer.from(await copy.blob.arrayBuffer()), inner);
+  const mixed = [new File([frame(inner), record], "mixed")];
+  const bad = await run("scan-worker.js", {files: mixed, format: "bdw"});
+  assert.match(bad.error, /BDW.*byte offset/);
+  assert.equal(bad.rows, undefined);
+});
+
+test("Explicit RDW rejects a later block before reporting any inventory", async () => {
+  const files = [new File([record, blocked], "mixed")];
+  for (const [worker, modeled] of [["scan-worker.js", false], ["prepare-worker.js", false], ["prepare-worker.js", true]]) {
+    const result = await run(worker, {files, format: "rdw", modeled});
+    assert.match(result.error, new RegExp("byte offset " + record.length + ": Possible BDW"));
+    assert.equal(result.rows, undefined);
+    assert.equal(result.quick, undefined);
+    assert.equal(result.opened, undefined);
+  }
+});
