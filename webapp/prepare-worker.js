@@ -1,6 +1,6 @@
 /* Keep capture validation and quick decoding off the UI thread. */
 "use strict";
-importScripts("./smf-engine.js", "./site-model.js", "./daily-coverage.js");
+importScripts("./smf-engine.js", "./site-model.js", "./daily-coverage.js", "./diagnose.js");
 function summarizeRegistrations(products) {
   const groups = new Map();
   let registeredEntries = 0;
@@ -51,7 +51,10 @@ self.onmessage = async ({data: {files, format, mapping, modeled, direct}}) => {
         } else {
           let result;
           try {
-            result = SMF.decode(entry.data, format);
+            // Check all frames in each member, including blocks after a raw RDW.
+            const framing = format === "auto"
+              ? await diagnose(new Blob([entry.data]), {detectOnly: true}) : format;
+            result = SMF.decode(entry.data, framing);
           } catch (error) {
             throw new Error(`${entry.name} is not a readable SMF stream. Check the framing, transfer mode and ZIP contents. ${error.message}`);
           }

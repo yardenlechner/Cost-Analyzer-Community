@@ -6,6 +6,7 @@
   const canceled = text => native ? text + " Local Python may still be finishing the request." : text;
   const analysisWorker = () => new Worker(native ? "./native-worker.js" : "./browser-workbench-worker.js");
   if (native) {
+    $("history-intake").hidden = false;
     for (const id of ["clear-session", "clear-saved"]) $(id).textContent = "Clear files and results from this tab";
     for (const element of document.querySelectorAll("[data-native]")) element.textContent = element.dataset.native;
   }
@@ -2340,15 +2341,20 @@
     const direct = $("stream-capture").checked;
     const format = $("framing").value, fields = $("analysis-form").elements;
     const reread = fields.historical.checked || fields.derive_profiles.checked || fields.job_windows.checked;
-    const issue = native && capture + support >= 8 * 1024 ** 3 ? "The local Python request must fit within 8 GiB including metadata. Use the CLI for larger inputs." :
-      !direct ? "" :
+    const archive = chosenFiles().some(file => /\.(zip|gz|gzip)$/i.test(file.name));
+    const issue = over(support, 32) ? "Reduce model and support inputs to 32 MiB combined." :
+      native && capture + support >= 8 * 1024 ** 3 ? "The local Python request must fit within 8 GiB including metadata. Use the CLI for larger inputs." :
+      !direct ? (over(capture, 128) ? "Over 128 MiB. For one-time analysis, extract any archives, choose Read large captures directly and add a site model with explicit framing." : "") :
+      archive ? "Extract compressed files before direct reading." :
       format === "auto" ? "Select RDW, BDW or SDW framing for direct reading." :
       format !== "rdw" && reread ? "For direct BDW or SDW reading, clear historical capacity, GP profiles and Job/STC peak windows or use the CLI." :
-      !$("analysis-form").elements.model.files.length ? "Add a site model for direct reading." :
-      chosenFiles().some(file => /\.zip$/i.test(file.name)) ? "Extract ZIPs before direct reading." : "";
+      !$("analysis-form").elements.model.files.length ? "Add a site model for direct reading." : "";
+    const guidance = $("capture-guidance");
+    guidance.textContent = issue || (archive ? "Extract compressed files before counting or diagnosing. For one-time analysis, extract gzip first." : "");
+    guidance.hidden = !guidance.textContent;
     const size = direct ? `${num(capture)} bytes (direct)` : describe(capture, 128);
     $("input-sizes").textContent = `SMF captures · ${size} · Model and support files · ${describe(support, 32)} ${issue}`;
-    const allowed = !issue && (direct || !over(capture, 128)) && !over(support, 32);
+    const allowed = !issue;
     $("size-guidance").hidden = allowed;
     $("run-analysis").disabled = analysisBusy || !allowed;
     return allowed;
@@ -2384,8 +2390,7 @@
     const count = key => num(rows.find(row => row.key === key)?.records || 0);
     const detail = file.size > SMF.MAX_BYTES ?
       "Over 128 MiB. Choose Read large captures directly, select " + format + " and add a site model, or load a smaller RDW copy." :
-      format === "RDW" ? "Choose RDW and use Count RDW records." :
-      "Choose " + format + " for analysis or download a whole RDW copy when available.";
+      "Use Auto to count or analyze the original file.";
     resetDiagnosis(file.name + " · " + num(file.size) + " bytes · " + format + " · " +
       num(records) + " logical records · " + num(total) + " RDW bytes · " +
       num(blocks) + " blocks · " + num(spanned) + " spanned records · " +
@@ -2638,10 +2643,6 @@
     $("scan-rdw").click();
   };
   $("scan-rdw").onclick = () => {
-    if (["bdw", "sdw"].includes($("framing").value)) {
-      resetScan("Normalize blocked or spanned input and choose RDW framing first.");
-      return;
-    }
     resetScan();
     runScan(chosenFiles());
   };
@@ -2679,7 +2680,7 @@
           return;
         }
         const records = data.rows.reduce((sum, row) => sum + row.records, 0);
-        resetScan(`Count complete · ${num(records)} records · ${num(data.read)} bytes`);
+        resetScan(`Count complete · ${num(records)} records · ${num(data.read)} bytes · ${[...new Set(data.formats)].join(", ").toUpperCase()}`);
         scannedWriters = data.writers;
         updateWriterTemplate();
         compareWriters();
@@ -2705,7 +2706,7 @@
           if (reader !== scanner) return;
         }
       }
-      reader.postMessage({files, subset, inspect, model, mapping});
+      reader.postMessage({files, subset, inspect, model, mapping, format: $("framing").value});
     } catch (error) { fail("Could not start the RDW reader."); }
   }
   let hashWorker = null;

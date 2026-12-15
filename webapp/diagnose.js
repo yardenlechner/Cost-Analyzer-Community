@@ -1,5 +1,28 @@
-/* Loaded only in scan-worker.js. Both interpretations share outer frame boundaries. */
+/* Shared streaming SMF framing and header checks for Studio workers. */
 "use strict";
+const CHUNK = 1024 * 1024, MAX_KEYS = 4096;
+const u16 = (bytes, offset) => bytes[offset] * 256 + bytes[offset + 1];
+
+function countRecord(record, counts, writers) {
+  const type = record[5];
+  const hasSubtype = SMF.hasSubtype(record);
+  if (record.length < (hasSubtype ? 24 : 18)) throw new Error("Short SMF header.");
+  const subtype = hasSubtype ? u16(record, 22) : null;
+  const key = type + "/" + subtype;
+  if (!counts.has(key)) {
+    if (counts.size >= MAX_KEYS) throw new Error("More than 4,096 type and subtype combinations. Split the capture.");
+    counts.set(key, {type, subtype, key, records: 0, bytes: 0});
+  }
+  const row = counts.get(key);
+  row.records++;
+  row.bytes += record.length;
+  if (writers && type === 70 && subtype === 1) {
+    const sid = SMF.writerSid(record);
+    if (!writers.has(sid) && writers.size >= MAX_KEYS) throw new Error("More than 4,096 writer IDs. Split the capture.");
+    writers.set(sid, (writers.get(sid) || 0) + 1);
+  }
+  return key;
+}
 
 // Standard SMF hundredths since midnight and packed 0cyydddF date.
 // Some synthetic records leave the clock and date fields entirely blank.
@@ -27,7 +50,7 @@ function candidate(blocked, copy) {
       blank++;
     }
     const key = countRecord(bytes, counts);
-    copy(key, bytes);
+    copy(key, bytes, position);
   }
   function segment(bytes) {
     const flag = bytes[2];
@@ -78,12 +101,16 @@ function candidate(blocked, copy) {
   return {accept, finish, get failed() { return !!failure; }};
 }
 
-async function diagnose(file, {expected, filtered, size}) {
+async function diagnose(file, {expected, filtered, size, visit, fileBase = 0, detectOnly}) {
   if (!file.size) throw new Error("Empty file at byte offset 0. Check the transfer.");
   if (expected && !(size > 0 && size <= SMF.MAX_BYTES)) throw new Error("Download exceeds 128 MiB.");
   const output = expected && new Uint8Array(size);
   let written = 0;
-  const reader = blocked => candidate(blocked, (key, bytes) => {
+  // Only one interpretation can contribute to a successful scan. Do not
+  // publish any inventory if both candidates survive or neither validates.
+  let firstBlocked;
+  const reader = blocked => candidate(blocked, (key, bytes, offset) => {
+    if (visit && firstBlocked === blocked) visit(bytes, offset);
     if (!expected || (expected.format === "BDW") !== blocked) return;
     if (filtered && key !== "70/1" && key !== "89/1") return;
     output.set(bytes, written);
@@ -115,6 +142,7 @@ async function diagnose(file, {expected, filtered, size}) {
       if (read - offset < size) break;
       const frame = buffer.subarray(pos, pos + size);
       if (nested === null && !frame[2] && !frame[3] && !stream.failed && SMF.looksBlocked(frame)) nested = offset;
+      if (!offset) firstBlocked = nested === 0;
       stream.accept(frame, offset);
       blocks.accept(frame, offset);
       if (stream.failed && blocks.failed) break;
@@ -122,7 +150,7 @@ async function diagnose(file, {expected, filtered, size}) {
     }
     if (stream.failed && blocks.failed) break;
     buffer.copyWithin(0, offset - base, read - base);
-    if (read < file.size) self.postMessage({progress: read});
+    if (!detectOnly && read < file.size) self.postMessage({progress: fileBase + read});
   }
   const plain = stream.finish(), physical = blocks.finish();
   if (plain.failure && physical.failure) reject("RDW/SDW " + plain.failure + " BDW " + physical.failure);
@@ -130,6 +158,8 @@ async function diagnose(file, {expected, filtered, size}) {
   if (!plain.failure && (!physical.failure || nested !== null))
     reject("Ambiguous framing at byte offset " + (nested ?? 0) + ". Possible BDW inside an apparent RDW. Confirm the source format.");
   const result = plain.failure ? physical : plain;
+  if (visit && firstBlocked !== (result.format === "BDW")) reject("Cannot confirm framing.");
+  if (visit || detectOnly) return result.format.toLowerCase();
   if (!expected) return self.postMessage({result});
   if (written !== size || JSON.stringify(result) !== JSON.stringify(expected))
     throw new Error("Capture changed. Diagnose again.");

@@ -1,30 +1,6 @@
 /* Inventory whole unblocked records with optional RMF inspection and no capture retention. */
 "use strict";
-importScripts("./smf-engine.js", "./daily-coverage.js");
-const CHUNK = 1024 * 1024, MAX_KEYS = 4096;
-const u16 = (bytes, offset) => bytes[offset] * 256 + bytes[offset + 1];
-
-function countRecord(record, counts, writers) {
-  const type = record[5];
-  const hasSubtype = SMF.hasSubtype(record);
-  if (record.length < (hasSubtype ? 24 : 18)) throw new Error("Short SMF header.");
-  const subtype = hasSubtype ? u16(record, 22) : null;
-  const key = type + "/" + subtype;
-  if (!counts.has(key)) {
-    if (counts.size >= MAX_KEYS) throw new Error("More than 4,096 type and subtype combinations. Split the capture.");
-    counts.set(key, {type, subtype, key, records: 0, bytes: 0});
-  }
-  const row = counts.get(key);
-  row.records++;
-  row.bytes += record.length;
-  if (writers && type === 70 && subtype === 1) {
-    const sid = SMF.writerSid(record);
-    if (!writers.has(sid) && writers.size >= MAX_KEYS) throw new Error("More than 4,096 writer IDs. Split the capture.");
-    writers.set(sid, (writers.get(sid) || 0) + 1);
-  }
-  return key;
-}
-
+importScripts("./smf-engine.js", "./daily-coverage.js", "./diagnose.js");
 async function scan(file, buffer, counts, writers, base, visit) {
   let offset = 0, read = 0, remaining = 0;
   try {
@@ -260,10 +236,9 @@ function measurementCheck() {
   return {observe, finish, observe89: registrations.observe};
 }
 
-self.onmessage = async ({data: {files, subset, inspect, model, mapping, diagnosis}}) => {
+self.onmessage = async ({data: {files, subset, inspect, model, mapping, diagnosis, format}}) => {
   try {
     if (diagnosis) {
-      importScripts("./diagnose.js");
       return await diagnose(files[0], diagnosis);
     }
     // One exact-sized output buffer. Never retain views into input chunks.
@@ -282,6 +257,7 @@ self.onmessage = async ({data: {files, subset, inspect, model, mapping, diagnosi
     const buffer = new Uint8Array(CHUNK + 65535);
     const counts = new Map(), writers = new Map();
     const check = inspect && !subset ? measurementCheck() : null;
+    const formats = [];
     let read = 0, sources = new Map();
     for (const [index, file] of files.entries()) {
       function inventory(key, record, offset) {
@@ -300,7 +276,18 @@ self.onmessage = async ({data: {files, subset, inspect, model, mapping, diagnosi
         row.bytes += record.length;
       }
       try {
-        await scan(file, buffer, counts, writers, read, subset ? copy : inventory);
+        const consume = subset ? copy : inventory;
+        if (!format || format === "rdw") {
+          await scan(file, buffer, counts, writers, read, consume);
+          formats.push("rdw");
+        } else {
+          const detected = await diagnose(file, {fileBase: read, visit(record, offset) {
+            consume(countRecord(record, counts, writers), record, offset);
+          }});
+          if (format !== "auto" && format !== detected && !(format === "sdw" && detected === "rdw"))
+            throw new Error("Detected " + detected.toUpperCase() + ". Choose Auto or check the framing override.");
+          formats.push(detected);
+        }
       } catch (error) {
         throw new Error(`File ${index + 1} · ${error.message}`);
       }
@@ -316,7 +303,7 @@ self.onmessage = async ({data: {files, subset, inspect, model, mapping, diagnosi
           })) throw new Error("The capture changed. Count again.");
       self.postMessage({blob: new Blob([output], {type: "application/octet-stream"})});
     } else {
-      self.postMessage({rows, read, writers, measurements: await check?.finish(model, mapping), sources: sources && [...sources.values()]});
+      self.postMessage({rows, read, formats, writers, measurements: await check?.finish(model, mapping), sources: sources && [...sources.values()]});
     }
   } catch (error) {
     self.postMessage({error: error.message});

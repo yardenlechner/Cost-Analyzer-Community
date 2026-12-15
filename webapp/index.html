@@ -471,7 +471,7 @@
           <ol class="jcl-steps">
             <li><strong>Run the job.</strong> Paste the JCL as text into an ISPF member, adapt it for your site, review it and submit. In JES, check FILTER for RC=0000 and review the messages. Save the SYSPRINT WRITTEN counts by type.</li>
             <li><strong>Download the output.</strong> In FileZilla over approved FTP/FTPS, choose Transfer → Transfer type → Binary. Under Server → Enter custom command, send <code>SITE RDW</code>, check acceptance, then choose Download. Confirm in the log that <code>RETR</code> used the same control connection. If unsure, use a client that guarantees this. SFTP cannot send SITE RDW. Transfer an export that already includes RDW headers unchanged.</li>
-            <li><strong>Verify the capture.</strong> Select the transferred file once and choose Count RDW records. Match counts by type to WRITTEN. After analysis, check Capture readiness for <span id="jcl-subtypes"></span>.</li>
+            <li><strong>Verify the capture.</strong> Select the transferred file once and choose Count SMF records. Match counts by type to WRITTEN. After analysis, check Capture readiness for <span id="jcl-subtypes"></span>.</li>
           </ol>
           <button type="button" class="secondary" data-open="analyze">Analyze SMF files</button>
         </article>
@@ -507,7 +507,9 @@
           <div class="card-head"><div><p class="eyebrow">01 · SMF CAPTURE</p><h2>Choose the files to analyze</h2></div><span class="chip"><span data-native="Local Python">Nothing is uploaded</span></span></div>
           <label id="drop-zone" class="drop-zone" for="smf-files"><span class="drop-icon" aria-hidden="true">↑</span><strong>Choose or drop files to replace the list</strong><span>RDW, BDW, SDW or ZIP · 128 MiB total by default</span></label>
           <input id="smf-files" type="file" multiple class="file-input" aria-describedby="file-list">
-          <p class="caption">Use the same correct framing for every file. Reading BDW as SDW can silently skip records.</p>
+          <p class="caption">Auto checks each file for RDW, BDW or SDW. A manual framing choice applies to every file.</p>
+          <p class="caption" id="history-intake" hidden><a href="#studio/history">Open History</a> for large captures, gzip or ZIP. Select the files there, leave framing on Auto and choose Inspect files to check counts without saving records.</p>
+          <p class="caption" id="capture-guidance" role="status" hidden></p>
           <p id="no-captures" class="caption">No files selected.</p>
           <ol id="file-list" class="caption" aria-label="SMF files in processing order"></ol>
           <details id="source-hashes">
@@ -531,10 +533,10 @@
           <div class="actions">
             <button type="button" class="secondary" id="add-captures">Add files</button>
             <button type="button" class="secondary" id="daily-check" disabled>Check daily coverage</button>
-            <button type="button" class="secondary" id="scan-rdw" disabled>Count RDW records</button>
+            <button type="button" class="secondary" id="scan-rdw" disabled>Count SMF records</button>
             <button type="button" class="secondary" id="cancel-scan" hidden>Cancel count</button>
           </div>
-          <p class="caption">Whole, unblocked RDW only, including captures over 128 MiB. Extract ZIPs or normalize BDW and SDW first. Counts reflect headers only. A record can contain multiple samples or registrations.</p>
+          <p class="caption">Count logical records in raw RDW, BDW or SDW captures of any size. Extract compressed files before counting here. Counts reflect headers only. A record can contain multiple samples or registrations.</p>
           <p class="caption" id="scan-status" role="status"></p>
           <div id="daily-intake">
             <section id="daily-coverage-panel" hidden aria-labelledby="daily-title">
