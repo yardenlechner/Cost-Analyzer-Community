@@ -232,6 +232,7 @@ function expectedUsage({hours, missing, monthly}) {
     await openTool(page, 'reports');
     const frame = page.frameLocator('#report-frame');
     await frame.getByRole('heading', {name: 'Capacity overview'}).waitFor();
+    await page.locator('#report-frame').scrollIntoViewIfNeeded();
     await frame.getByRole('link', {name: /Contract and consumption/}).click();
     await frame.getByRole('heading', {name: /Contract and consumption/}).waitFor();
     const download = (await Promise.all([page.waitForEvent('download'), page.getByRole('link', {name: 'Download report ZIP'}).click()]))[0];
