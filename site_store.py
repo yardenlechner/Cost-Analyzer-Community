@@ -531,10 +531,11 @@ def _prepare_intervals(work, model, phases):
     target = work / "weighted.csv"
     totals, excluded, shifts = Counter(), Counter(), Counter()
     corrections = 0
-    with target.open("w", newline="", encoding="utf-8") as output:
+    # Windows cannot remove intervals.csv if validation leaves the reader suspended.
+    with (target.open("w", newline="", encoding="utf-8") as output,
+          closing(analyze.rows(work / "intervals.csv", HEADERS["intervals"])) as rows):
         writer = csv.writer(output)
         writer.writerow(HEADERS["intervals"])
-        rows = analyze.rows(work / "intervals.csv", HEADERS["intervals"])
         for member, samples in groupby(rows, key=lambda r: (r["cpc"], r["lpar"])):
             if member not in members:
                 continue

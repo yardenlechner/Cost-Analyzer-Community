@@ -1,9 +1,11 @@
 """Synthetic store checks for observed membership, nominal timing and gaps."""
 from datetime import datetime, timedelta
 from importlib.util import find_spec
+from inspect import GEN_CLOSED, getgeneratorstate
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import make_demo
 import site_store
@@ -59,8 +61,18 @@ class AutomaticStoreTest(unittest.TestCase):
 
     def test_rounded_collision_fails_even_with_equal_values(self):
         self.store(self.quarters + [sample(0, 0, 10, delay=1)])
-        with self.assertRaisesRegex(ValueError, "overlapping"):
-            site_store.query_auto(self.root)
+        # Keep the reader alive to ensure cleanup does not depend on GC.
+        readers = []
+        original = site_store.analyze.rows
+
+        def track(*args, **kwargs):
+            readers.append(original(*args, **kwargs))
+            return readers[-1]
+
+        with patch.object(site_store.analyze, "rows", track):
+            with self.assertRaisesRegex(ValueError, "overlapping"):
+                site_store.query_auto(self.root)
+        self.assertEqual(getgeneratorstate(readers[-1]), GEN_CLOSED)
 
     def test_off_grid_and_partial_retained_but_unavailable(self):
         self.store([sample(0, 0, 10, delay=3), sample(0, 15, 20, duration="1457000")])
