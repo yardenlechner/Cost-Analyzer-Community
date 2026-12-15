@@ -152,6 +152,18 @@ async function session(browser, store, test) {
       assert.match(await at('main').innerText(), /Saved History stays on disk/);
     });
 
+    await session(browser, join(trial, 'scoped'), async ({complete, submit}) => {
+      const model = join(trial, 'scoped.json');
+      writeFileSync(model, JSON.stringify({start: '2025-01-10T08:00:00', end: '2025-01-10T12:00:00',
+        interval_minutes: 15, cpcs: {'CPC-A': ['DEMOA1', 'DEMOA2']}}));
+      await submit({files: join(project, 'examples', 'synthetic70.rdw'),
+        mapping: join(project, 'examples', 'synthetic70-map.csv'), model});
+      const text = await complete.first().innerText();
+      assert.match(text, /16 outside model roster/);
+      assert.match(text, /Peaks cover only the selected roster/);
+      assert.doesNotMatch(text, /Automatic capacity analysis/);
+    });
+
     const [files, largeModel, largeMap] = inputs(join(trial, 'large'), 'benchmark');
     assert.ok(statSync(files).size > 128 * 1024 * 1024);
     await session(browser, join(trial, 'separate'), async ({at, submit, trends}) => {

@@ -307,9 +307,9 @@ class History:
                     if report is None:
                         job.update(status="complete", phase="Imported")
                         return
-                    job["basis"] = report["capacity"].get("basis", "")
                 else:
                     report = site_store.query(self.root, scratch=scratch, **controls)
+                job["basis"] = report["capacity"].get("basis", "")
                 job["partialCoverage"] = any(
                     row["observed"] < row["expected"] for month in report["monthly"]
                     for row in month["rows"] if row["product"] is None)

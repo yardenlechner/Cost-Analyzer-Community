@@ -141,6 +141,7 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
         <p class="small">${counts}${job.duplicates ? " · " + fmt(Number(job.duplicates)) + " duplicate files" : ""}</p></div>
       ${job.intake?.encoding ? `<p class="small">EBCDIC · ${esc(job.intake.warning || String(job.intake.encoding).toUpperCase())}</p>` : ""}
       ${job.autoAnalyze ? `<p class="small">Automatic capacity analysis · ${stored ? "No usable SMF 70-1 capacity found. Records saved." : esc(job.basis || "Based on saved SMF 70-1 records.")}</p>` : ""}
+      ${!job.autoAnalyze && job.basis ? `<p class="small">${esc(job.basis)}</p>` : ""}
       ${job.excludedSplits ? `<p>The library has excluded ${fmt(Number(job.excludedSplits))} SMF 70 records from incomplete RMF splits. Check coverage and supply complete captures if needed.</p>` : ""}
       ${job.partialCoverage ? "<p>Partial monthly coverage. Observed peaks may be lower than the full month’s peaks.</p>" : ""}
       ${running ? '<progress aria-label="Processing" ' + (job.totalBytes && job.bytes < job.totalBytes ?

@@ -49,12 +49,14 @@ class HistoryAutoTest(unittest.TestCase):
             self.assertNotIn("sensitive detail", self.call(route)["error"])
         self.assertFalse(self.store.exists())
 
+    @patch.object(site_store, "check_history_engine", new=lambda: None)
     def test_auto_validation(self):
         self.login()
         self.call(history.API, automatic(intake.SMF, history.MODEL), 400)
         self.call(intake.PREVIEW, automatic(intake.SMF), 400)
         self.call(history.API + "/query", automatic(intake.SMF), 400)
 
+    @patch.object(site_store, "check_history_engine", new=lambda: None)
     def test_retry_during_polling_and_recovery(self):
         self.login()
         replace = Path.replace
