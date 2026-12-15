@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from native_server import MAX_BODY, MAX_HISTORY_BODY
 import site_store
+import smf_intake
 import test_native_history as history
 
 PREVIEW = history.API + "/inspect"
@@ -91,6 +92,37 @@ class PreviewTest(unittest.TestCase):
 
 @unittest.skipUnless(DUCKDB, "requires DuckDB")
 class StreamStoreTest(unittest.TestCase):
+    def test_second_input_error_omits_path(self):
+        with TemporaryDirectory() as directory:
+            bad = Path(directory) / "private-name.bin"
+            bad.write_bytes(SMF[1][:-3])
+            inputs = [history.EX / "synthetic70.rdw", bad]
+            for action in (lambda: site_store.inspect_inputs(inputs),
+                           lambda: site_store.ingest(directory, inputs, framing="auto")):
+                with self.assertRaisesRegex(smf_intake.IntakeError, "^Input 2, byte offset") as error:
+                    action()
+                self.assertNotIn(bad.name, str(error.exception))
+                self.assertNotIn(directory, str(error.exception))
+
+    def test_unsubtyped_payload_is_not_a_subtype(self):
+        with TemporaryDirectory() as directory:
+            capture = Path(directory) / "daily.rdw"
+            header = bytearray(history.RDW[:22])
+            header[:2] = (24).to_bytes(2, "big")
+            header[4:6] = bytes((0, 255))
+            unknown = b"".join(header + n.to_bytes(2, "big") for n in (1, 2, 2, 3))
+            header[4] = 0x40
+            capture.write_bytes(history.RDW + unknown + header + bytes((0, 7)))
+            preview, = site_store.inspect_inputs([capture])["files"]
+            self.assertEqual(preview["types"], {"70-1": 48, "255": 4, "255-7": 1})
+            info = site_store.ingest(Path(directory) / "store", [capture],
+                                     history.EX / "synthetic70-map.csv", framing="auto")
+            entry, = info["sources"]
+            self.assertEqual(entry["physical_by_type"][-2:], [
+                dict(type=255, subtype=None, records=4), dict(type=255, subtype=7, records=1)])
+            self.assertEqual(info["unique_by_type"][-2:], [
+                dict(type=255, subtype=None, records=3), dict(type=255, subtype=7, records=1)])
+
     def test_cli_blocked_gzip_and_atomic_failure(self):
         with TemporaryDirectory() as directory:
             root = Path(directory) / "archive"

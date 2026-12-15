@@ -87,6 +87,27 @@ class IntakeTest(unittest.TestCase):
         self.assertEqual(self.read(frame(inner), 'bdw'),inner)
         self.assertEqual(self.read(frame(inner), 'rdw'),frame(inner))
 
+    def test_zip_deflate_end_marker(self):
+        original = archive(self.row)
+        directory = original.index(b'PK\x01\x02')
+        compressed = struct.unpack_from('<I', original, 18)[0]
+        no_final = bytearray(original)
+        no_final[directory-compressed] &= 0xfe  # clear BFINAL
+        with self.assertRaisesRegex(intake.IntakeError, "DEFLATE"):
+            self.read(no_final)
+        for delta in (-1, 1):
+            # Missing final DEFLATE byte or bytes after the end marker.
+            # Both variants still yield the full payload and its expected CRC.
+            data = bytearray(original)
+            data[directory + min(0, delta):directory] = b'x' if delta > 0 else b''
+            new_directory = directory + delta
+            struct.pack_into('<I', data, 18, compressed + delta)
+            struct.pack_into('<I', data, new_directory + 20, compressed + delta)
+            struct.pack_into('<I', data, data.index(b'PK\x05\x06') + 16, new_directory)
+            with self.subTest(delta=delta), self.assertRaisesRegex(intake.IntakeError, "DEFLATE"):
+                self.read(data)
+        self.assertEqual(self.read(archive(self.row * 2048)), self.row * 2048)
+
     def test_zip_false_size_and_crc(self):
         data = bytearray(archive(self.row*2))
         pos = data.index(b'PK\x01\x02')

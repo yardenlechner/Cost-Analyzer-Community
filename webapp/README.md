@@ -52,7 +52,7 @@ Select a peak and use **Peak hours** to review every tie or **Site hour** to che
 
 ### Illustrative costs
 
-In **Portfolio demo**, select **Measure → Illustrative USD** for complete usage months. Studio multiplies each product’s peak by an example rate and sums the amounts for the whole CPC. These rates never apply to local reports. For your own pricing inputs, use **Workbench → Cost inputs**.
+In **Portfolio demo**, select **Measure → Illustrative USD** for complete usage months. Studio multiplies each product’s peak by an example rate and sums the amounts for the whole CPC. These rates never apply to local reports. Enter your own pricing inputs under **Configuration → Optional cost inputs and analysis settings**. Review available pricing evidence under **Configuration → Costs and sources**.
 
 Use the Studio menu to switch between **Analysis results**, **Configuration**, **Validation** and **Reports**. On a phone, open **More**. **Data sources → Clear local workspace** removes loaded files and results from the browser.
 

@@ -143,6 +143,14 @@ def _members(raw, stats):
                 checked.file_size += 1
                 with archive.open(checked) as source:
                     yield source
+                    if entry.compress_type == zipfile.ZIP_DEFLATED:
+                        # ZipExtFile accepts exhausted compressed input as EOF even
+                        # without the last DEFLATE block. Neither CRC nor length
+                        # catches this. Fail closed if the runtime hides zlib state.
+                        decoder = getattr(source, '_decompressor', None)
+                        if (not getattr(decoder, 'eof', False) or decoder.unused_data
+                                or getattr(source, '_compress_left', None) != 0):
+                            raise IntakeError("Incomplete or trailing ZIP DEFLATE data.")
                     if source.tell() != entry.file_size:
                         raise IntakeError("ZIP member length mismatch.")
     else:

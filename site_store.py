@@ -44,15 +44,24 @@ def intake_options(framing, encoding):
                 warning=AUTO_WARNING if encoding == "auto" else "")
 
 
+@contextmanager
+def _input_number(number):
+    try:
+        yield
+    except smf_intake.IntakeError as exc:
+        raise smf_intake.IntakeError(f"Input {number}, {exc}") from None
+
+
 def inspect_inputs(inputs, framing="auto", encoding="auto"):
     summary = intake_options(framing, encoding)
     files = []
     combinations = 0
-    for path in inputs:
+    for number, path in enumerate(inputs, 1):
         stats = {}
         probe = smf_encoding.Probe()
-        for record in smf_intake.stream(path, framing=framing, stats=stats):
-            probe.observe(record)
+        with _input_number(number):
+            for record in smf_intake.stream(path, framing=framing, stats=stats):
+                probe.observe(record)
         combinations += len(stats["types"])
         if combinations > 65536:
             raise smf_intake.IntakeError("Too many SMF type combinations for one preview. Select fewer files.")
@@ -188,7 +197,11 @@ def _append(db, path, mapping, writers, progress, options):
             counts["physical_input_records"] += 1
             if number % 10000 == 0:
                 emit("reading")
-            key = record[5], int.from_bytes(record[22:24], "big") if len(record) >= 24 else None
+            if options:
+                # Unsubtyped records can carry arbitrary payload in bytes 22:24.
+                key = smf_intake._header(record)[:2]
+            else:
+                key = record[5], int.from_bytes(record[22:24], "big") if len(record) >= 24 else None
             physical[key] += 1
             if not db.execute("INSERT OR IGNORE INTO seen VALUES (?)", (sha256(record).digest(),)).rowcount:
                 counts["overlapping_duplicate_records"] += 1
@@ -317,8 +330,9 @@ def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=N
                     stream = stack.enter_context((work / (family + ".csv")).open("w", newline="", encoding="utf-8"))
                     writers[family] = csv.writer(stream)
                     writers[family].writerow(fields)
-                for path in inputs:
-                    rows.update(_append(db, Path(path), identity, writers, progress, options))
+                for number, path in enumerate(inputs, 1):
+                    with _input_number(number):
+                        rows.update(_append(db, Path(path), identity, writers, progress, options))
             if not rows["physical_input_records"]:
                 raise ValueError("supply at least one RDW input")
             if any(rows[family] for family in HEADERS):
