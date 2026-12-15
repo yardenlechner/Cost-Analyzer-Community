@@ -418,6 +418,12 @@ def _nearest(t):
     return (t + timedelta(seconds=29)).replace(second=0, microsecond=0)
 
 
+def _staggered(actual, width):
+    minute = _nearest(actual)
+    return (width == 30 and minute.minute in (15, 45)
+            and abs((minute - actual).total_seconds()) <= 2)
+
+
 def _infer(root, parts):
     files = [str(root / path) for path, family, _ in parts if family == "intervals"]
     if not files:
@@ -426,6 +432,7 @@ def _infer(root, parts):
     start = end = None
     step = 60
     phases = {}
+    staggered_last = None
     with _engine() as engine:
         rows = engine.execute("""
             SELECT cpc, lpar, local_start, duration_seconds
@@ -440,12 +447,20 @@ def _infer(root, parts):
             # least three adjacent pairs. Isolated samples are checked again below.
             offsets = set()
             pairs = 0
-            previous = None
+            previous = previous_staggered = None
             for _, _, actual, seconds in samples:
                 minute = _nearest(actual)
                 start = minute if start is None else min(start, minute)
                 end = minute if end is None else max(end, minute)
                 width = _minutes(seconds)
+                if _staggered(actual, width):
+                    if previous_staggered == minute:
+                        # The last occupied quarter can fall in the next hour.
+                        last = minute + timedelta(minutes=15)
+                        staggered_last = max(staggered_last or last, last)
+                    previous_staggered = minute + timedelta(minutes=30)
+                else:
+                    previous_staggered = None
                 if width is None:
                     previous = None
                     continue
@@ -462,6 +477,8 @@ def _infer(root, parts):
                 if 2 < abs(shift) <= 29:
                     phases[member] = (width, shift)
 
+    if step == 15 and staggered_last:
+        end = max(end, staggered_last)
     start = start.replace(minute=0)
     end = end.replace(minute=0) + timedelta(hours=1)
     slots = (end - start) // timedelta(minutes=step)
@@ -476,7 +493,7 @@ def _measurements(rows):
         yield actual, _minutes(row["duration_seconds"]), row
 
 
-def _classify(rows, phase):
+def _classify(rows, phase, auto_step):
     """Check adjacent measurements within a single, chronologically sorted writer."""
     samples = _measurements(rows)
     prior = None
@@ -489,6 +506,11 @@ def _classify(rows, phase):
         reason = None
         if width is None:
             reason = "partial or unsupported duration"
+        elif auto_step == 15 and _staggered(actual, width):
+            if not any(peer and _staggered(*peer[:2])
+                       and abs(_nearest(peer[0]) - minute) == timedelta(minutes=30)
+                       for peer in (prior, following)):
+                reason = "off-grid start"
         elif minute.minute % width or abs(shift) > 2:
             if phase != (width, shift) or not any(
                     peer and peer[1] == width and abs(peer[0] - actual) == timedelta(minutes=width)
@@ -498,8 +520,8 @@ def _classify(rows, phase):
         prior, current = current, following
 
 
-def _accepted(rows, member, phase, inferred, excluded):
-    samples = _classify(rows, phase)
+def _accepted(rows, member, phase, auto_step, excluded):
+    samples = _classify(rows, phase, auto_step)
     current = next(samples, None)
     excluded_until = None
     tolerance = timedelta(seconds=2.1)
@@ -507,7 +529,7 @@ def _accepted(rows, member, phase, inferred, excluded):
         following = next(samples, None)
         actual, minute, width, shift, row, reason = current
         if reason:
-            if not inferred:
+            if auto_step is None:
                 raise ValueError(f"partial or variable interval or unexpected interval start {actual} for {member}")
             excluded[reason] += 1
             until = actual + timedelta(seconds=float(row["duration_seconds"]))
@@ -530,7 +552,7 @@ def _prepare_intervals(work, model, phases):
     members = {(c, l) for c, lpars in model["cpcs"].items() for l in lpars}
     target = work / "weighted.csv"
     totals, excluded, shifts = Counter(), Counter(), Counter()
-    corrections = 0
+    corrections = staggered = 0
     # Windows cannot remove intervals.csv if validation leaves the reader suspended.
     with (target.open("w", newline="", encoding="utf-8") as output,
           closing(analyze.rows(work / "intervals.csv", HEADERS["intervals"])) as rows):
@@ -541,13 +563,15 @@ def _prepare_intervals(work, model, phases):
                 continue
             previous = None
             phase = phases.get(member) if inferred else None
-            for minute, width, shift, row in _accepted(samples, member, phase, inferred, excluded):
+            for minute, width, shift, row in _accepted(samples, member, phase, step if inferred else None, excluded):
                 if width % step or (not inferred and width != step):
                     raise ValueError(f"partial or variable interval for {member}")
                 if previous and minute < previous:
                     raise ValueError(f"overlapping intervals for {member} at {minute}")
                 previous = minute + timedelta(minutes=width)
                 totals[width] += 1
+                if minute.minute % width:
+                    staggered += 1
                 duration = Decimal(row["duration_seconds"])
                 if abs(shift) > 2:
                     shifts[shift] += 1
@@ -558,7 +582,7 @@ def _prepare_intervals(work, model, phases):
                 for offset in range(0, width, step):
                     stamp = minute + timedelta(minutes=offset)
                     writer.writerow((*member, stamp.isoformat(), row["r4ha"], seconds))
-    return target, totals, corrections, excluded, shifts
+    return target, totals, corrections, excluded, shifts, staggered
 
 
 def query_auto(root, output=None, *, scratch=None):
@@ -602,7 +626,7 @@ def _query(root, info, parts, model, output, activity, scratch, *, phases):
                     digest.update(chunk)
                     copy.write(chunk)
             info["manual_activity_sha256"] = digest.hexdigest()
-        intervals, totals, corrections, excluded, shifts = _prepare_intervals(work, model, phases)
+        intervals, totals, corrections, excluded, shifts, staggered = _prepare_intervals(work, model, phases)
         counts["intervals"] = sum(totals.values())
         result = analyze.run(intervals, model, activity, allow_unknown_activity=automatic,
                              include_job_scope=bool(model.get("products")))
@@ -611,6 +635,11 @@ def _query(root, info, parts, model, output, activity, scratch, *, phases):
             info["interval_counts_by_minutes"] = dict(sorted(totals.items()))
             result["basis"] += (" Automatic capacity analysis uses observed LPARs only. "
                                 "Unseen partitions may be missing. Hourly means weight LAC by nominal duration.")
+        if staggered:
+            info["staggered_intervals"] = staggered
+            result["basis"] += (f" Exploratory weighting used {staggered} staggered 30-minute intervals "
+                                "on the observed 15-minute grid. Each covered quarter uses the same reading. "
+                                "These are approximate hours, unsuitable for billing.")
         if excluded:
             info["excluded_intervals"] = dict(excluded)
             details = ", ".join(f"{n} {reason}" for reason, n in sorted(excluded.items()))

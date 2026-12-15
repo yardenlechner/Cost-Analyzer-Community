@@ -147,3 +147,23 @@ class AutomaticStoreTest(unittest.TestCase):
         output = self.folder / "report"
         self.assertIsNone(site_store.query_auto(self.root, output))
         self.assertFalse(output.exists())
+
+    def test_staggered_half_hours_require_quarter_grid_and_peer(self):
+        self.store([sample(0, m, v, duration="3000000")
+                    for m, v in [(15, 10), (45, 20), (75, 30), (105, 40)]])
+        self.assertEqual(site_store.query_auto(self.root)["counts"]["intervals"], 0)
+        self.store([sample(1, m, 15) for m in range(0, 120, 15)])
+        report = site_store.query_auto(self.root)
+        self.assertEqual(report["provenance"]["staggered_intervals"], 4)
+        self.assertIn("4 staggered", report["capacity"]["basis"])
+        self.assertEqual(report["counts"]["intervals"], 12)
+        self.assertEqual([h["complete"] for h in report["capacity"]["hours"]], [False, True, False])
+        self.assertEqual(report["capacity"]["peaks"][0]["peak_msu"], "45")
+        with self.assertRaisesRegex(ValueError, "unexpected interval"):
+            site_store.query(self.root, report["model"])
+        self.store([sample(0, 195, 999, duration="3000000")])
+        self.assertEqual(site_store.query_auto(self.root)["provenance"]["excluded_intervals"],
+                         {"off-grid start": 1})
+        self.store([sample(0, 60, 999)])
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            site_store.query_auto(self.root)
