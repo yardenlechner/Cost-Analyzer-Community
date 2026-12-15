@@ -120,9 +120,9 @@ async function diagnose(file, {expected, filtered, size, visit, fileBase = 0, de
   const buffer = new Uint8Array(CHUNK + 65535);
   let read = 0, offset = 0, loss = false, nested = null;
   const reject = message => {
-    const hint = loss ? " Possible missing record descriptors. Boundaries cannot be safely reconstructed." : "";
-    throw new Error(message + hint + " Check the source and transfer again in Binary mode. " +
-      "For z/OS FTP, verify SITE RDW succeeded in the same session and connection as RETR (including FileZilla).");
+    if (offset !== 0 || !loss) throw new Error(message);
+    throw new Error(message + " Possible missing record descriptors. Boundaries cannot be safely reconstructed. " +
+      "Use Binary mode and verify SITE RDW succeeded on the same control connection as RETR (including FileZilla).");
   };
   while (read < file.size) {
     const end = Math.min(read + CHUNK, file.size);

@@ -33,8 +33,8 @@ print(json.dumps([blocked, archive, model, mapping, activity], default=str))
 `, directory], {cwd: project}));
 }
 
-async function session(browser, store, files) {
-  const server = spawn(python, [join(project, 'start.py'), '--port', '0', '--no-browser', '--store', store],
+async function session(browser, store, files, noDuckDB = false) {
+  const server = spawn(python, [...(noDuckDB ? ['-S'] : []), join(project, 'start.py'), '--port', '0', '--no-browser', '--store', store],
     {cwd: tmpdir(), stdio: ['ignore', 'pipe', 'inherit']});
   let page;
   try {
@@ -70,7 +70,7 @@ async function session(browser, store, files) {
         at('#history-inspect').click()
       ]);
       assert.equal(response.status(), status, await response.text());
-      await at('#history-scan').filter({hasText: status === 200 ? /complete/ : /binary transfer/}).waitFor();
+      await at('#history-scan').filter({hasText: status === 200 ? /complete/ : /byte offset/}).waitFor();
     }
     async function fits() {
       assert.ok(await at('#site-history').evaluate(el =>
@@ -78,6 +78,8 @@ async function session(browser, store, files) {
     }
     await pick.setInputFiles({name: 'broken.rdw', mimeType: 'application/octet-stream', buffer: Buffer.from([0, 60, 0, 0, 1])});
     await inspect(422);
+    assert.match(await at('#history-scan').innerText(), /Truncated/);
+    assert.doesNotMatch(await at('#history-scan').innerText(), /SITE RDW|binary transfer/i);
     assert.ok(await report.isHidden());
     await pick.setInputFiles([blocked, archive]);
     await inspect();
@@ -86,6 +88,25 @@ async function session(browser, store, files) {
       assert.ok(preview.includes(detail), preview);
     }
     assert.equal(await consent.isChecked(), false);
+    assert.equal(await at('#history-only').isChecked(), false);
+    if (noDuckDB) {
+      const posts = [];
+      page.on('request', request => {
+        if (request.method() === 'POST') posts.push(request.url());
+      });
+      await consent.check();
+      const [ready] = await Promise.all([
+        page.waitForResponse(r => r.url() === origin + '/api/history/preflight'),
+        at('#history-submit').click()
+      ]);
+      assert.equal((await ready.json()).ready, false);
+      await at('#history-message').filter({hasText: /DuckDB.*python start.py --check-site/}).waitFor();
+      assert.ok(await at('#history-inspect').isEnabled());
+      assert.ok(await at('#history-submit').isEnabled());
+      assert.deepEqual(posts, []);
+      assert.deepEqual(errors, []);
+      return;
+    }
     await fits();
     await page.setViewportSize({width: 375, height: 812});
     await fits();
@@ -104,6 +125,7 @@ async function session(browser, store, files) {
     assert.deepEqual((await listing.json()).jobs, []);
     await at('#history-empty').waitFor();
     await at('#history-mapping').setInputFiles(mapping);
+    await at('#history-only').check();
     await consent.check();
     await at('#history-submit').click();
     const saved = at('#history-jobs [data-status=complete]');
@@ -133,7 +155,9 @@ async function session(browser, store, files) {
   try {
     browser = await chromium.launch({executablePath: process.env.COST_ANALYZER_TEST_BROWSER,
       headless: true, args: ['--no-proxy-server']});
-    await session(browser, join(trial, 'store'), inputs(trial));
+    const files = inputs(trial);
+    await session(browser, join(trial, 'without-duckdb'), files, true);
+    await session(browser, join(trial, 'store'), files);
     console.log('Studio intake passed inspection, overrides, recovery, archive import and deferred analysis.');
   } finally {
     if (browser) await browser.close();

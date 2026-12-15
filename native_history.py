@@ -170,6 +170,16 @@ class History:
         route = handler.route()
         match = re.fullmatch(r"/api/history/(" + JOB_ID + r")(/capacity)?", route)
         try:
+            if route == "/api/history/preflight":
+                try:
+                    site_store.check_history_engine()
+                except (ValueError, ImportError, OSError):
+                    return handler.respond(200, json.dumps(dict(ready=False, error=(
+                        "DuckDB is unavailable in the Python environment running Studio. "
+                        "Activate the project environment, run python -m pip install -r requirements.txt "
+                        "and python start.py --check-site, then restart Studio from that environment. "
+                        "Inspect files remains available."))).encode(), JSON)
+                return handler.respond(200, b'{"ready":true}', JSON)
             if self.jobs.is_symlink():
                 raise OSError
             if route == "/api/history":

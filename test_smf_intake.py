@@ -64,6 +64,37 @@ class IntakeTest(unittest.TestCase):
         self.assertEqual(self.stats['start'], '2025-01-10T08:15:00.00')
         self.assertEqual(self.stats['end'], self.stats['start'])
 
+    def test_zosmf_record_mode(self):
+        rows = [row for name in ('synthetic70', 'evidence89')
+                for row in intake.stream(ROOT / f'examples/{name}.rdw')]
+        data = b''.join(struct.pack('>I', len(row)-4) + row[4:] for row in rows)
+        for body in (data, gzip.compress(data), archive(data)):
+            self.assertEqual(self.read(body), b''.join(rows))
+            self.assertEqual(self.stats['format'], 'z/OSMF record')
+            self.assertEqual(self.stats['types'], {'70-1': 48, '89-1': 12})
+            self.assertEqual(self.stats['expanded'], len(data))
+        for mode in ('rdw', 'sdw', 'bdw'):
+            with self.assertRaises(intake.IntakeError):
+                self.read(data, mode)
+        for bad in (data[:-1], data+b'x', data+self.row, self.row+data,
+                    bytes(4), struct.pack('>I', 65532), data+struct.pack('>I', 14)+bytes(14)):
+            with self.subTest(size=len(bad)), self.assertRaises(intake.IntakeError):
+                self.read(bad)
+        with self.assertRaisesRegex(intake.IntakeError, '59 verified'):
+            self.read(data[:-1])
+
+    def test_transfer_hints_require_evidence(self):
+        with self.assertRaisesRegex(intake.IntakeError, "stripped RDWs.*same control connection as RETR"):
+            self.read(self.row[4:] * 3)
+        damaged = bytearray(gzip.compress(self.row))
+        damaged[-8] ^= 1
+        for data, reason in [(damaged, "CRC"), (self.row + self.row[:-1], "Truncated"),
+                             (self.row[:-1], "Truncated")]:
+            with self.subTest(reason=reason), self.assertRaises(intake.IntakeError) as caught:
+                self.read(data)
+            self.assertIn(reason, str(caught.exception))
+            self.assertNotIn("SITE RDW", str(caught.exception))
+
     def test_corrupt(self):
         data = bytearray(archive(self.row))
         data[data.index(b'PK\x01\x02')+16] ^= 1

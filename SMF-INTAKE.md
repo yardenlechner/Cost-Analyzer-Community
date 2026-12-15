@@ -2,6 +2,8 @@
 
 [Start local Studio](SITE-INSTALL.md) with `python start.py --store ../site-history`. Use a private directory for one site, SID map and EBCDIC code page. Sign in at the printed loopback address and open **History** or **Data sources → Import SMF in History**. The browser-only edition has no History. One-time **Analyze SMF files** uses a separate route with an 8 GiB native request ceiling and its own input limits.
 
+History checks DuckDB in the running Studio process before uploading an import or query. If the check fails, **Inspect files** still works. Activate the project environment and run `python -m pip install -r requirements.txt` using your approved package source. Verify with `python start.py --check-site` and restart Studio from the same environment and store. On Windows you can use the full path to the environment’s `Scripts\python.exe` for every command to avoid accidentally launching a different interpreter.
+
 ## Check a delivery
 
 1. Choose files of any name or choose a folder. Folder selection includes subfolders and filters for `.smf`, `.rdw`, `.bdw`, `.sdw`, `.gz` and `.zip`. Check the count and total size.
@@ -10,6 +12,12 @@
 4. In **Advanced settings & transfer tips**, override framing only if confirmed at the source. Auto checks each stream separately. **Auto (CP037)** always decodes as CP037. Suggestions use sampled names from up to 256 relevant records per file. Common identifiers can look identical under multiple code pages. Confirm the source encoding before selecting CP037, CP500, CP1047, CP424 or CP1140. Overrides cover the entire selection.
 5. If native identities are insufficient, supply a UTF-8 CSV with header `sid,cpc,lpar` and one row per 70-1 writer SID. Reuse the same mapping on every import, including a consistent choice to omit it. Confirm local storage and choose **Import and analyze**. Leave the model blank for automatic capacity analysis. To save records without analysis, check **Import only**. Manual hourly activity requires a model.
 6. Follow **Saved results**. **Imported** means records are ready for **Use saved records only** with a model. **Complete** lets you open a result. If only analysis failed, correct the model or activity and query again. A failed import leaves the previous committed snapshot available.
+
+## Preserve boundaries during transfer
+
+For a variable-length SMF data set, use Zowe CLI download **record mode** (`--record`) where supported. z/OSMF supplies a four-byte big-endian payload length before each record, excluding the prefix itself. History **Auto** and `site_store.py ingest --framing auto` accept this stream and normalize each verified record to RDW. Select the file directly or use a supported folder extension such as `.smf`. A truncated payload or a framing change within a stream invalidates the import. Do not force RDW for this format or use the browser-only raw counter.
+
+Zowe `--binary` can concatenate data-set records without length prefixes. It is suitable for copying a byte stream that already contains descriptors, such as a previously framed USS file. For FTP, select binary mode and verify `SITE RDW` succeeded on the same control connection as `RETR`. A missing boundary cannot be inferred safely by changing the file extension. For AMATERSE output, run AMATERSE UNPACK on z/OS first and transfer the resulting SMF data set with boundaries preserved. Native TRS decoding is unavailable.
 
 ## Automatic capacity analysis
 

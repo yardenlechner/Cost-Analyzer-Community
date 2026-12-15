@@ -78,7 +78,7 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
   const form = page.querySelector("form"), inputs = form.querySelector("fieldset");
   const message = field("message"), jobs = field("jobs"), load = field("load");
   const reuse = field("reuse"), only = field("only"), upload = field("upload");
-  let captures = [], timer, listing, opening, inspecting;
+  let captures = [], timer, listing, opening, inspecting, preflight;
   const report = field("report"), scan = field("scan");
   const size = n => n < 1024 ? fmt(n) + " B" : n < 1048576 ? fmt(n / 1024) + " KiB" : n < 1024 ** 3 ? fmt(n / 1048576) + " MiB" : fmt(n / 1024 ** 3) + " GiB";
   const date = job => job.created ? new Date(job.created).toLocaleString() : "Unknown date";
@@ -236,7 +236,7 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
     event.preventDefault();
     if (field("consent").checked) send(false);
   };
-  function send(inspect) {
+  async function send(inspect) {
     if (inputs.disabled) return;
     if (inspect) {
       report.hidden = true;
@@ -282,6 +282,27 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
       status.textContent = "This request exceeds 64 GiB. Import the captures in smaller batches.";
       return;
     }
+    if (!inspect) {
+      const request = preflight = new AbortController();
+      inputs.disabled = true;
+      status.textContent = "Checking DuckDB in local Python…";
+      try {
+        const check = await get("/preflight", request.signal);
+        if (request.signal.aborted) return;
+        if (check.ready !== true) {
+          status.textContent = check.error || "History is unavailable. Check the local Python session.";
+          return;
+        }
+      } catch {
+        if (!request.signal.aborted) status.textContent = "Cannot check History. Check the local session and retry.";
+        return;
+      } finally {
+        if (preflight === request) {
+          preflight = null;
+          inputs.disabled = false;
+        }
+      }
+    }
     const xhr = new XMLHttpRequest();
     if (inspect) {
       inspecting = xhr;
@@ -316,8 +337,7 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
             scan.textContent = "Cannot read inspection results. Check the local session and retry.";
           }
         } else {
-          scan.textContent = (error || "Inspection interrupted. Check the local session and retry.") +
-            (xhr.status === 422 ? " Check framing and use a binary transfer with record descriptors intact." : "");
+          scan.textContent = error || "Inspection interrupted. Check the local session and retry.";
         }
         return;
       }
@@ -339,6 +359,11 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
     listing?.abort();
     opening?.abort();
     inspecting?.abort();
+    if (preflight) {
+      preflight.abort();
+      preflight = null;
+      inputs.disabled = false;
+    }
     form.reset();
     invalidate();
     jobs.replaceChildren();

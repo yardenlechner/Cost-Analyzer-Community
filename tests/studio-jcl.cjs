@@ -66,7 +66,7 @@ const file = name => join(root, name);
       await generate();
       await empty();
       const guidance = await page.locator('[data-panel=jcl]').innerText();
-      for (const pattern of [/FileZilla/i, /SITE RDW/i, /binary/i, /RETR/, /Count RDW records/, /WRITTEN/])
+      for (const pattern of [/FileZilla/i, /SITE RDW/i, /binary/i, /RETR/, /Count SMF records/, /WRITTEN/])
         assert.match(guidance, pattern);
       await page.waitForLoadState('networkidle');
       // Navigation can reload the Studio logo. No other requests are needed.

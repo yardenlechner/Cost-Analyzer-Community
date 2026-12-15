@@ -26,6 +26,25 @@ class HistoryAutoTest(unittest.TestCase):
     login = history.HistoryTests.login
     import_job = intake.PreviewTest.import_job
 
+    def test_preflight_is_authenticated_read_only_and_optional_for_inspection(self):
+        route = history.API + "/preflight"
+        self.call(route, expected=401)
+        self.login()
+        self.call(route, expected=403, Origin="null")
+        with patch.dict("sys.modules", {"duckdb": None}):
+            result = self.call(route)
+            self.assertFalse(result["ready"])
+            self.assertIn("python start.py --check-site", result["error"])
+            preview = self.call(intake.PREVIEW, intake.request(intake.SMF))
+            self.assertEqual(preview["files"][0]["supported"], 48)
+            with patch.object(site_store, "_append") as append:
+                with self.assertRaisesRegex(ValueError, "install duckdb"):
+                    site_store.ingest(self.store, [Path("unused")])
+                append.assert_not_called()
+        with patch.object(site_store, "check_history_engine", side_effect=OSError("sensitive detail")):
+            self.assertNotIn("sensitive detail", self.call(route)["error"])
+        self.assertFalse(self.store.exists())
+
     def test_auto_validation(self):
         self.login()
         self.call(history.API, automatic(intake.SMF, history.MODEL), 400)
@@ -88,6 +107,7 @@ class HistoryAutoTest(unittest.TestCase):
     @unittest.skipUnless(find_spec("duckdb"), "requires DuckDB")
     def test_automatic_capacity(self):
         self.login()
+        self.assertEqual(self.call(history.API + "/preflight"), {"ready": True})
         job = self.import_job(automatic(intake.SMF, history.MAP))
         self.assertEqual(job["phase"], "Complete", job)
         self.assertTrue(job["partialCoverage"])

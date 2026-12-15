@@ -102,6 +102,12 @@ def _engine():
         raise ValueError(f"site store Parquet error: {exc}") from exc
 
 
+def check_history_engine():
+    """Probe the running interpreter without opening a store or reading any capture."""
+    with _engine() as engine:
+        engine.execute("SELECT 1").fetchone()
+
+
 def _root(path):
     path = Path(path).resolve()
     # DuckDB expands globs even when the filename is a bound parameter.
@@ -336,6 +342,7 @@ def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=N
     if framing is not None or encoding is not None:
         options = intake_options("auto" if framing is None else framing,
                                  "auto" if encoding is None else encoding)
+    check_history_engine()
     codepage = options["encoding"] if options else "cp037"
     root = _root(root)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
