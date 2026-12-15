@@ -24,8 +24,9 @@ PROBE = 1024**2
 TYPES = (30, 70, 72, 89)
 WORD = struct.Struct(">H").unpack_from
 HEADER = struct.Struct(">BBI4s").unpack_from
-HINT = ("Check for missing RDW headers or text conversion. Transfer again in Binary mode. "
-        "For z/OS FTP, verify SITE RDW succeeded on the same connection as RETR.")
+HINT = ("Check for missing RDW headers or text conversion. For packed input, run AMATERSE UNPACK on z/OS first. "
+        "Download the SMF data set with Zowe --record and select Auto in History, or use z/OS FTP in Binary mode "
+        "and verify SITE RDW succeeded on the same control connection as RETR. Binary mode alone does not preserve RDWs.")
 
 
 class IntakeError(ValueError):
@@ -184,7 +185,17 @@ def _segments(source, raw, mode, stats):
         if len(desc) != 4:
             raise IntakeError("Truncated descriptor.")
         size = WORD(desc)[0]
-        if size < 5 or desc[2] > 3 or desc[3]:
+        # A zero first halfword is impossible for RDW, SDW and BDW.
+        # Lock the framing per member, never resynchronize after a bad prefix.
+        if mode == 'auto' and offset == 0 and size == 0:
+            mode = 'zosmf'
+        if mode == 'zosmf':
+            length = int.from_bytes(desc, 'big')
+            if not 1 <= length <= 65531:
+                raise IntakeError("Invalid z/OSMF record length or mixed framing.")
+            size = length + 4
+            desc = struct.pack('>Hxx', size)
+        elif size < 5 or desc[2] > 3 or desc[3]:
             raise IntakeError("Invalid descriptor length or flags.")
         stats['expanded'] += size
         if stats['expanded'] > MAX_EXPANDED:
@@ -193,6 +204,10 @@ def _segments(source, raw, mode, stats):
         if len(frame) != size:
             raise IntakeError("Truncated record or block.")
         stats['input_bytes'] = raw.tell()
+        # A confirmed single RDW may also parse as a block. In a longer
+        # stream that interpretation can silently turn a BDW into a fake type.
+        if mode in ('rdw', 'sdw') and _nested(frame) and (offset or source.read(1)):
+            raise IntakeError("Mixed or ambiguous RDW/BDW framing. Split the input.")
         if mode == 'auto' and not blocked:
             nested = _nested(frame)
             if nested:
@@ -216,23 +231,23 @@ def _segments(source, raw, mode, stats):
                 length = WORD(frame, pos)[0]
                 if length < 5 or pos + length > size:
                     raise IntakeError("Invalid segment length at block boundary.")
-                yield frame[pos:pos+length], True
+                yield frame[pos:pos+length], 'BDW'
                 pos += length
         else:
             if mode == 'rdw' and desc[2]:
                 raise IntakeError("Segment flag in RDW. Check for SDW framing.")
-            yield frame, False
+            yield frame, 'z/OSMF record' if mode == 'zosmf' else 'RDW'
         offset += size
 
 
 def _records(source, raw, mode, stats):
     pending = None
-    for segment, blocked in _segments(source, raw, mode, stats):
+    for segment, layout in _segments(source, raw, mode, stats):
         flag = segment[2]
         if flag < 2 and pending is not None:
             raise IntakeError("New record before the last segment.")
         if flag == 0:
-            yield segment, blocked, False
+            yield segment, layout, False
         elif flag == 1:
             origin = stats['offset']
             pending = bytearray(segment)
@@ -245,7 +260,7 @@ def _records(source, raw, mode, stats):
             if flag == 2:
                 stats['offset'] = origin
                 pending[:4] = struct.pack('>Hxx', len(pending))
-                yield bytes(pending), blocked, True
+                yield bytes(pending), layout, True
                 pending = None
     if pending is not None:
         stats['offset'] = origin
@@ -267,7 +282,7 @@ def stream(path, *, framing='auto', stats=None):
         with open(path, 'rb', buffering=256*1024) as raw, closing(_members(raw, stats)) as members:
             for source in members:
                 spanned = False
-                for row, blocked, span in _records(source, raw, framing, stats):
+                for row, layout, span in _records(source, raw, framing, stats):
                     kind, subtype, stamp = _header(row)
                     key = str(kind) if subtype is None else f'{kind}-{subtype}'
                     if len(counts) >= MAX_KEYS and key not in counts:
@@ -282,7 +297,7 @@ def stream(path, *, framing='auto', stats=None):
                     stats['spanned'] += span
                     stats['bytes'] += len(row)
                     spanned |= span
-                    fmt = 'BDW' if blocked else 'SDW' if spanned else 'RDW'
+                    fmt = 'SDW' if layout == 'RDW' and spanned else layout
                     stats['format'] = 'Mixed' if len(formats) > 1 or (formats and fmt not in formats) else fmt
                     yield row
                 formats.add(fmt)
@@ -298,12 +313,12 @@ def stream(path, *, framing='auto', stats=None):
                     candidates = candidate_offsets(probe.read(PROBE))
                 if candidates:
                     evidence = (f" Possible stripped RDWs. Found {len(candidates)} plausible SMF "
-                                "header(s) in the first MiB. Boundaries uncertain, no recovery applied.")
+                                "header(s) in the first MiB. Boundaries uncertain, no recovery applied. " + HINT)
             except OSError:
                 pass
         member = f"ZIP member {stats['member']}, " if stats['compression']=='zip' else ''
         raise IntakeError(f"{member}byte offset {stats['offset']}, {stats['records']} verified "
-                          f"records before failure. {reason}{evidence} {HINT}") from None
+                          f"records before failure. {reason}{evidence}") from None
     finally:
         stats.update(start=_stamp(first), end=_stamp(last))
 

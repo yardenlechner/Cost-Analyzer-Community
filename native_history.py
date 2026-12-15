@@ -8,7 +8,7 @@ import re
 import shutil
 from tempfile import TemporaryDirectory
 import threading
-from time import monotonic
+from time import monotonic, sleep
 from uuid import uuid4
 
 import site_store
@@ -17,16 +17,31 @@ from smf_intake import IntakeError
 
 JOB_ID = r"[0-9a-f]{32}"
 JSON = "application/json"
+# Windows readers can block replacement until the last open handle closes.
+# Share this across History instances. Never hold it during fsync or backoff.
+_metadata_lock = threading.Lock()
 
 
 def _save(path, obj):
     # The store has a single writer. Readers always see the previous or next version.
     temp = path.with_suffix(".tmp")
-    with temp.open("w", encoding="utf-8") as stream:
-        json.dump(obj, stream, allow_nan=False)
-        stream.flush()
-        os.fsync(stream.fileno())
-    temp.replace(path)
+    try:
+        with temp.open("w", encoding="utf-8") as stream:
+            json.dump(obj, stream, allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        retries = 7
+        for attempt in range(retries + 1):
+            try:
+                with _metadata_lock:
+                    temp.replace(path)
+                return
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32, 33) or attempt == retries:
+                    raise
+                sleep(.01 * 2**attempt)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def _digest(path):
@@ -38,7 +53,7 @@ def _digest(path):
 
 
 def _controls(metadata, paths, query, inspect=False):
-    if metadata.keys() - {"files", "intake"} or (query and "intake" in metadata):
+    if metadata.keys() - {"files", "intake", "autoAnalyze"} or (query and "intake" in metadata):
         raise ValueError
     options = metadata.get("intake", {})
     if not isinstance(options, dict) or options.keys() - {"framing", "encoding"}:
@@ -57,12 +72,22 @@ def _controls(metadata, paths, query, inspect=False):
             raise ValueError
     if inspect and controls:
         raise ValueError
+    if "autoAnalyze" in metadata and (inspect or query or type(metadata["autoAnalyze"]) is not bool
+                                      or (metadata["autoAnalyze"] and "model" in controls)):
+        raise ValueError
     if inspect or "intake" in metadata:
         options = {"framing": "auto", "encoding": "auto"} | options
         site_store.intake_options(**options)
     if not (inputs or query) or ("model" not in controls and (not options or "activity" in controls)):
         raise ValueError
     return inputs, controls, options
+
+
+ENGINE_UNAVAILABLE = (
+    "DuckDB is unavailable in the Python environment running Studio. "
+    "Activate the project environment, run python -m pip install -r requirements.txt "
+    "and python start.py --check-site, then restart Studio from that environment. "
+    "Inspect files remains available.")
 
 
 class History:
@@ -130,7 +155,9 @@ class History:
         if not path.is_file() or path.is_symlink():
             return None
         try:
-            job = json.loads(path.read_text(encoding="utf-8"))
+            with _metadata_lock:
+                data = path.read_text(encoding="utf-8")
+            job = json.loads(data)
             if (isinstance(job, dict) and job.get("id") == identifier
                     and isinstance(job.get("created"), str)
                     and job.get("status") in ("running", "complete", "failed")):
@@ -150,6 +177,13 @@ class History:
         route = handler.route()
         match = re.fullmatch(r"/api/history/(" + JOB_ID + r")(/capacity)?", route)
         try:
+            if route == "/api/history/preflight":
+                try:
+                    site_store.check_history_engine()
+                except (ValueError, ImportError, OSError):
+                    return handler.respond(200, json.dumps(
+                        dict(ready=False, error=ENGINE_UNAVAILABLE)).encode(), JSON)
+                return handler.respond(200, b'{"ready":true}', JSON)
             if self.jobs.is_symlink():
                 raise OSError
             if route == "/api/history":
@@ -191,6 +225,11 @@ class History:
                     inputs, _, options = _controls(metadata, paths, False, inspect=True)
                     preview = site_store.inspect_inputs(inputs, **options)
                 return handler.respond(200, json.dumps(preview).encode(), JSON)
+            # Direct clients can skip GET preflight. Refuse before staging any bytes.
+            try:
+                site_store.check_history_engine()
+            except (ValueError, ImportError, OSError):
+                return handler.respond(503, ENGINE_UNAVAILABLE.encode())
             lock = self._claim()
             if lock is None:
                 return handler.respond(409, b"Another history operation is running. Try again shortly.")
@@ -203,6 +242,8 @@ class History:
                        records=0, duplicates=0, error="", imported=False)
             if options:
                 job["intake"] = site_store.intake_options(**options)
+            if metadata.get("autoAnalyze"):
+                job["autoAnalyze"] = True
             _save(self.jobs / (job["id"] + ".json"), job)
             worker = threading.Thread(target=self._run, args=(job.copy(), inputs, controls, options, lock),
                                       daemon=False)
@@ -252,21 +293,36 @@ class History:
                 (self.upload / (".owner-" + job["id"])).touch(exist_ok=False)
                 scratch.mkdir(mode=0o700)
                 if inputs:
-                    site_store.ingest(self.root, inputs, mapping=controls.pop("mapping", None),
-                                      progress=progress, scratch=scratch, **options)
-                    if "model" not in controls:
-                        job.update(imported=True, status="complete", phase="Imported")
+                    inventory = site_store.ingest(self.root, inputs, mapping=controls.pop("mapping", None),
+                                                  progress=progress, scratch=scratch, **options)
+                    job["imported"] = True
+                    job["excludedSplits"] = inventory["counts"].get("incomplete_split_records", 0)
+                    if "model" not in controls and not job.get("autoAnalyze"):
+                        job.update(status="complete", phase="Imported")
                         return
-                    job.update(imported=True, phase="Querying")
+                    job.update(phase="Querying")
                     _save(path, job)
-                report = site_store.query(self.root, scratch=scratch, **controls)
+                if job.get("autoAnalyze"):
+                    report = site_store.query_auto(self.root, None, scratch=scratch)
+                    if report is None:
+                        job.update(status="complete", phase="Imported")
+                        return
+                else:
+                    report = site_store.query(self.root, scratch=scratch, **controls)
+                job["basis"] = report["capacity"].get("basis", "")
+                job["partialCoverage"] = any(
+                    row["observed"] < row["expected"] for month in report["monthly"]
+                    for row in month["rows"] if row["product"] is None)
+                job["excludedSplits"] = report["provenance"]["counts"].get("incomplete_split_records", 0)
                 job.update(phase="Saving")
                 _save(path, job)
                 capacity = self.jobs / (job["id"] + ".capacity.json")
                 _save(capacity, dict(report["capacity"], monthly=report["monthly"]))
                 job.update(status="complete", phase="Complete", sha256=_digest(capacity))
             except Exception as exc:
-                if job["imported"]:
+                if job["imported"] and job.get("autoAnalyze"):
+                    message = "Records saved. Automatic analysis failed. Check coverage and try a site model."
+                elif job["imported"]:
                     message = "Import committed. Check model and activity, then query saved data again."
                 elif isinstance(exc, IntakeError):
                     message = str(exc)

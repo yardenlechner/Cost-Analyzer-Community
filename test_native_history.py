@@ -81,6 +81,7 @@ class HistoryTests(unittest.TestCase):
         self.assertFalse((self.jobs / ".upload").exists())
         return job
 
+    @patch.object(site_store, "check_history_engine", new=lambda: None)
     def test_boundary_and_interruption(self):
         self.call(expected=401)
         self.call(body=frame(), expected=401)
@@ -123,6 +124,7 @@ class HistoryTests(unittest.TestCase):
         self.call(expected=500)
         self.assertEqual((unknown / "manual.csv").read_bytes(), b"keep")
 
+    @patch.object(site_store, "check_history_engine", new=lambda: None)
     def test_concurrent_import(self):
         started, release = threading.Event(), threading.Event()
 
@@ -205,6 +207,11 @@ native_history.History(sys.argv[1]).post(request, len(body), stage)
         self.assertFalse(failed["imported"])
         failed = self.run_job(("smf", RDW), MAP, ("model", b"bad"), failure=True)
         self.assertTrue(failed["imported"])
+        restricted = json.loads(MODEL[1])
+        restricted["cpcs"].pop("CPC-B")
+        scoped = self.run_job(("model", json.dumps(restricted).encode()), query=True)
+        self.assertIn("16 outside model roster", scoped["basis"])
+        self.assertIn("Peaks cover only the selected roster", scoped["basis"])
         saved = self.run_job(MODEL, query=True)
         endpoint = API + "/" + saved["id"] + "/capacity"
         report = self.call(endpoint)

@@ -3,7 +3,10 @@ import argparse
 from collections import Counter
 from contextlib import closing, contextmanager, ExitStack
 import csv
-from datetime import timedelta
+from datetime import datetime, timedelta
+from decimal import Decimal
+from itertools import groupby
+from math import gcd
 from hashlib import sha256
 import json
 import os
@@ -77,6 +80,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS scope (metadata TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sources (digest TEXT PRIMARY KEY, metadata TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS seen (digest BLOB PRIMARY KEY) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS unresolved (digest BLOB PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS writers (
     cpc TEXT, lpar TEXT, start TEXT, origin TEXT, PRIMARY KEY(cpc,lpar,start)
 ) WITHOUT ROWID;
@@ -96,6 +100,12 @@ def _engine():
             yield engine
     except duckdb.Error as exc:
         raise ValueError(f"site store Parquet error: {exc}") from exc
+
+
+def check_history_engine():
+    """Probe the running interpreter without opening a store or reading any capture."""
+    with _engine() as engine:
+        engine.execute("SELECT 1").fetchone()
 
 
 def _root(path):
@@ -126,6 +136,11 @@ def _inventory(db):
         counts.update(entry["counts"])
         for item in entry["unique_by_type"]:
             by_type[item["type"], item["subtype"]] += item["records"]
+    # Source counts describe the original import. Complete replays can resolve
+    # earlier fragments. Older catalogs have only the source metadata.
+    if "incomplete_split_records" in counts and db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='unresolved'").fetchone():
+        counts["incomplete_split_records"] = db.execute("SELECT count(*) FROM unresolved").fetchone()[0]
     return dict(info, counts=dict(counts), sources=sources, unique_by_type=tally(by_type))
 
 
@@ -143,10 +158,10 @@ def inventory(root):
     return _snapshot(_root(root))[0]
 
 
-def _decode(record, mapping, db, origin):
+def _decode(record, assembler, db, origin):
     kind = record[5]
     if kind == 70:
-        sample = smf70.parse_record(record, mapping)
+        sample = assembler.feed(record)
         if sample:
             key = sample.cpc, sample.lpar, sample.start.isoformat()
             try:
@@ -175,6 +190,7 @@ def _append(db, path, mapping, writers, progress, options):
     size = 0
     counts = Counter(records_read=0, physical_input_records=0, overlapping_duplicate_records=0)
     physical, unique = Counter(), Counter()
+    assembler = smf70.SampleAssembler(mapping)
 
     def emit(stage):
         nonlocal reported
@@ -203,18 +219,29 @@ def _append(db, path, mapping, writers, progress, options):
             else:
                 key = record[5], int.from_bytes(record[22:24], "big") if len(record) >= 24 else None
             physical[key] += 1
-            if not db.execute("INSERT OR IGNORE INTO seen VALUES (?)", (sha256(record).digest(),)).rowcount:
+            identity = sha256(record).digest()
+            if db.execute("INSERT OR IGNORE INTO seen VALUES (?)", (identity,)).rowcount:
+                unique[key] += 1
+                counts["records_read"] += 1
+            else:
                 counts["overlapping_duplicate_records"] += 1
-                continue
-            unique[key] += 1
-            counts["records_read"] += 1
+                # Retry a quarantined piece once per stream, preserving distinct counts.
+                if key != (70, 1) or not db.execute(
+                        "DELETE FROM unresolved WHERE digest=?", (identity,)).rowcount:
+                    continue
             origin = f"{path.name} record {number}"
             try:
-                for family, row in _decode(record, mapping, db, origin):
+                for family, row in _decode(record, assembler, db, origin):
                     writers[family].writerow(row)
                     counts[family] += 1
             except (ValueError, IndexError) as exc:
                 raise ValueError(f"{origin}: {exc}") from exc
+    # Excluded fragments must not block a subsequent complete capture.
+    for pending in assembler.pending_records():
+        db.execute("INSERT INTO unresolved VALUES (?)", (sha256(pending).digest(),))
+    incomplete = assembler.finish()
+    if incomplete:
+        counts["incomplete_split_records"] = incomplete
     if not size:
         raise ValueError(f"{path.name}: empty input")
     entry = dict(name=path.name, bytes=size, sha256=digest.hexdigest(), counts=dict(counts),
@@ -281,8 +308,14 @@ def _publish(db, root, work, rows):
     _sync(root)
 
 
-# Only these audited decoder sets (LF / CRLF) changed from data.decode("cp037")
-# to smf_encoding.decode(data). Any further decoder edits require a fresh review.
+# Reviewed LF and CRLF sets. Earlier decoders rejected split 70-1 outright,
+# so committed intervals only used the unchanged unsplit field interpretation.
+_PRE_SPLIT = {
+    "d49f90ee07f57d84e119ab9706ee29155fd5ef6237ae86293b6768fb234f2b54":
+        "c073ef76a1cfe0d952893852100407ac835cf43199dd4bccc540df6b04a41e3d",
+    "e066740edc9d628873a6bb2e58a4f862fe7514c11735630e2ef03aa7d7bcec28":
+        "e773458ecc6d27321722c50bec2e5670ff3835f8469097810b7126b3b31de858",
+}
 _LEGACY_UPGRADE = {
     "877721206b1abe4205f899bd0aa221f9cb5e601c66420b66c3e4d943eb78d434":
         "d49f90ee07f57d84e119ab9706ee29155fd5ef6237ae86293b6768fb234f2b54",
@@ -292,10 +325,15 @@ _LEGACY_UPGRADE = {
 
 
 def _upgradeable(old, scope):
-    if scope["encoding"] != "cp037" or set(old) != {"version", "mapping_sha256", "decoders"}:
+    if set(old) == {"version", "mapping_sha256", "decoders"}:
+        old = dict(old, encoding="cp037")
+        previous = _LEGACY_UPGRADE.get(_fingerprint(old["decoders"]))
+    elif set(old) == set(scope):
+        previous = _fingerprint(old["decoders"])
+    else:
         return False
-    return (old["version"] == scope["version"] and old["mapping_sha256"] == scope["mapping_sha256"]
-            and _LEGACY_UPGRADE.get(_fingerprint(old["decoders"])) == _fingerprint(scope["decoders"]))
+    return (dict(old, decoders=scope["decoders"]) == scope
+            and _PRE_SPLIT.get(previous) == _fingerprint(scope["decoders"]))
 
 
 def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=None, encoding=None):
@@ -304,6 +342,7 @@ def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=N
     if framing is not None or encoding is not None:
         options = intake_options("auto" if framing is None else framing,
                                  "auto" if encoding is None else encoding)
+    check_history_engine()
     codepage = options["encoding"] if options else "cp037"
     root = _root(root)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -342,11 +381,13 @@ def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=N
         return _inventory(db)
 
 
-def _select(root, parts, work, model):
+def _select(root, parts, work, model, inferred=False):
     start, end = (licensing.local_time(model[k]) for k in ("start", "end"))
     if start >= end or any(t.minute or t.second or t.microsecond for t in (start, end)):
         raise ValueError("use increasing local whole-hour boundaries")
-    first, last = start.isoformat()[:7], (end - timedelta(hours=1)).isoformat()[:7]
+    # Include the previous partition when a nominal midnight start is early.
+    early = timedelta(seconds=29 if inferred else 2)
+    first, last = (start - early).isoformat()[:7], (end - early).isoformat()[:7]
     counts = {}
     with _engine() as engine:
         for family, fields in HEADERS.items():
@@ -358,7 +399,11 @@ def _select(root, parts, work, model):
                     (work / (family + ".csv")).write_text(",".join(fields) + "\n", encoding="utf-8")
                 continue
             source = "FROM read_parquet(?, hive_partitioning=false) WHERE local_start >= ? AND local_start < ?"
-            params = [files, start, end]
+            if family == "intervals":
+                source += " ORDER BY cpc, lpar, local_start"
+                params = [files, start - early, end - early]
+            else:
+                params = [files, start, end]
             if export:
                 sql = f"COPY (SELECT * EXCLUDE (local_start) {source}) TO ? (FORMAT CSV, HEADER)"
                 params.append(str(work / (family + ".csv")))
@@ -368,19 +413,217 @@ def _select(root, parts, work, model):
     return counts
 
 
+def _minutes(seconds):
+    measured = analyze.amount(seconds)
+    minutes = round(measured / 60)
+    if not minutes or 60 % minutes or abs(measured - minutes * 60) > Decimal("2.1"):
+        return None
+    return minutes
+
+
+def _nearest(t):
+    return (t + timedelta(seconds=29)).replace(second=0, microsecond=0)
+
+
+def _staggered(actual, width):
+    minute = _nearest(actual)
+    return (width == 30 and minute.minute in (15, 45)
+            and abs((minute - actual).total_seconds()) <= 2)
+
+
+def _infer(root, parts):
+    files = [str(root / path) for path, family, _ in parts if family == "intervals"]
+    if not files:
+        return None
+    roster = {}
+    start = end = None
+    step = 60
+    phases = {}
+    staggered_last = None
+    with _engine() as engine:
+        rows = engine.execute("""
+            SELECT cpc, lpar, local_start, duration_seconds
+            FROM read_parquet(?, hive_partitioning=false)
+            ORDER BY cpc, lpar, local_start
+        """, [files])
+        records = (row for batch in iter(lambda: rows.fetchmany(4096), []) for row in batch)
+        for member, samples in groupby(records, key=lambda row: row[:2]):
+            cpc, lpar = member
+            roster.setdefault(cpc, []).append(lpar)
+            # Require a single repeatable clock phase and cadence, with at
+            # least three adjacent pairs. Isolated samples are checked again below.
+            offsets = set()
+            pairs = 0
+            previous = previous_staggered = None
+            for _, _, actual, seconds in samples:
+                minute = _nearest(actual)
+                start = minute if start is None else min(start, minute)
+                end = minute if end is None else max(end, minute)
+                width = _minutes(seconds)
+                if _staggered(actual, width):
+                    if previous_staggered == minute:
+                        # The last occupied quarter can fall in the next hour.
+                        last = minute + timedelta(minutes=15)
+                        staggered_last = max(staggered_last or last, last)
+                    previous_staggered = minute + timedelta(minutes=30)
+                else:
+                    previous_staggered = None
+                if width is None:
+                    previous = None
+                    continue
+                step = gcd(step, width)
+                shift = int((minute - actual).total_seconds())
+                offsets.add((width, shift))
+                if minute.minute % width:
+                    offsets.add(None)
+                if previous == actual:
+                    pairs += 1
+                previous = actual + timedelta(minutes=width)
+            if len(offsets) == 1 and pairs >= 3:
+                width, shift = offsets.pop()
+                if 2 < abs(shift) <= 29:
+                    phases[member] = (width, shift)
+
+    if step == 15 and staggered_last:
+        end = max(end, staggered_last)
+    start = start.replace(minute=0)
+    end = end.replace(minute=0) + timedelta(hours=1)
+    slots = (end - start) // timedelta(minutes=step)
+    if end - start > timedelta(days=3 * 366) or slots * sum(map(len, roster.values())) > 2_000_000:
+        raise ValueError("automatic analysis window too large, supply a model with a narrower range or roster")
+    return dict(start=start.isoformat(), end=end.isoformat(), interval_minutes=step, cpcs=roster), phases
+
+
+def _measurements(rows):
+    for row in rows:
+        actual = datetime.fromisoformat(row["timestamp"])
+        yield actual, _minutes(row["duration_seconds"]), row
+
+
+def _classify(rows, phase, auto_step):
+    """Check adjacent measurements within a single, chronologically sorted writer."""
+    samples = _measurements(rows)
+    prior = None
+    current = next(samples, None)
+    while current:
+        following = next(samples, None)
+        actual, width, row = current
+        minute = _nearest(actual)
+        shift = int((minute - actual).total_seconds())
+        reason = None
+        if width is None:
+            reason = "partial or unsupported duration"
+        elif auto_step == 15 and _staggered(actual, width):
+            if not any(peer and _staggered(*peer[:2])
+                       and abs(_nearest(peer[0]) - minute) == timedelta(minutes=30)
+                       for peer in (prior, following)):
+                reason = "off-grid start"
+        elif minute.minute % width or abs(shift) > 2:
+            if phase != (width, shift) or not any(
+                    peer and peer[1] == width and abs(peer[0] - actual) == timedelta(minutes=width)
+                    for peer in (prior, following)):
+                reason = "off-grid start"
+        yield actual, minute, width, shift, row, reason
+        prior, current = current, following
+
+
+def _accepted(rows, member, phase, auto_step, excluded):
+    samples = _classify(rows, phase, auto_step)
+    current = next(samples, None)
+    excluded_until = None
+    tolerance = timedelta(seconds=2.1)
+    while current:
+        following = next(samples, None)
+        actual, minute, width, shift, row, reason = current
+        if reason:
+            if auto_step is None:
+                raise ValueError(f"partial or variable interval or unexpected interval start {actual} for {member}")
+            excluded[reason] += 1
+            until = actual + timedelta(seconds=float(row["duration_seconds"]))
+            excluded_until = max(excluded_until or until, until)
+        elif ((excluded_until and excluded_until > actual + tolerance) or
+              (following and following[-1] and following[0] < actual + timedelta(minutes=width) - tolerance)):
+            # Discarding a partial record must not hide conflicting coverage.
+            excluded["overlapping measurement"] += 1
+        else:
+            yield minute, width, shift, row
+        current = following
+
+
+def _prepare_intervals(work, model, phases):
+    """Project observed spans onto equal weights for analyze.run, only in scratch."""
+    inferred = phases is not None
+    step = model["interval_minutes"]
+    if type(step) is not int or step < 1 or 60 % step:
+        raise ValueError("interval_minutes must divide 60")
+    members = {(c, l) for c, lpars in model["cpcs"].items() for l in lpars}
+    target = work / "weighted.csv"
+    totals, excluded, shifts = Counter(), Counter(), Counter()
+    corrections = staggered = outside_members = 0
+    # Windows cannot remove intervals.csv if validation leaves the reader suspended.
+    with (target.open("w", newline="", encoding="utf-8") as output,
+          closing(analyze.rows(work / "intervals.csv", HEADERS["intervals"])) as rows):
+        writer = csv.writer(output)
+        writer.writerow(HEADERS["intervals"])
+        for member, samples in groupby(rows, key=lambda r: (r["cpc"], r["lpar"])):
+            if member not in members:
+                # _select orders by CPC and LPAR, so each group is one member.
+                outside_members += 1
+                excluded["outside model roster"] += sum(1 for _ in samples)
+                continue
+            previous = None
+            phase = phases.get(member) if inferred else None
+            for minute, width, shift, row in _accepted(samples, member, phase, step if inferred else None, excluded):
+                if width % step or (not inferred and width != step):
+                    raise ValueError(f"partial or variable interval for {member}")
+                if previous and minute < previous:
+                    raise ValueError(f"overlapping intervals for {member} at {minute}")
+                previous = minute + timedelta(minutes=width)
+                totals[width] += 1
+                if minute.minute % width:
+                    staggered += 1
+                duration = Decimal(row["duration_seconds"])
+                if abs(shift) > 2:
+                    shifts[shift] += 1
+                elif shift or abs(duration - width * 60) >= 1:
+                    corrections += 1
+                # Retain the standard analyzer's subsecond adjustment diagnostics.
+                seconds = duration if width == step and abs(duration - width * 60) < 1 else step * 60
+                for offset in range(0, width, step):
+                    stamp = minute + timedelta(minutes=offset)
+                    writer.writerow((*member, stamp.isoformat(), row["r4ha"], seconds))
+    return target, totals, corrections, excluded, shifts, staggered, outside_members
+
+
+def query_auto(root, output=None, *, scratch=None):
+    """Analyze the observed roster in one committed snapshot, or return None without 70-1."""
+    root = _root(root)
+    info, parts = _snapshot(root)
+    inferred = _infer(root, parts)
+    if inferred is None:
+        return None
+    model, phases = inferred
+    return _query(root, info, parts, model, output, None, scratch, phases=phases)
+
+
 def query(root, model, output=None, *, activity=None, scratch=None):
     """Analyze a half-open local model window, optionally publishing a new report directory."""
     root = _root(root)
     info, parts = _snapshot(root)
     if not isinstance(model, dict):
         _, model, _ = model_commands.load(Path(model))
+    return _query(root, info, parts, model, output, activity, scratch, phases=None)
+
+
+def _query(root, info, parts, model, output, activity, scratch, *, phases):
+    inferred = phases is not None
     info["model_sha256"] = _fingerprint(model)
     automatic = any("activity" in spec for spec in model.get("products", {}).values())
     if automatic and activity is not None:
         raise ValueError("manual and derived activity cannot be combined")
     with TemporaryDirectory(dir=scratch or root) as temp:
         work = Path(temp)
-        counts = _select(root, parts, work, model)
+        counts = _select(root, parts, work, model, inferred)
         if automatic:
             activity = work / "activity.csv"
             counts["licensing_evidence"] = licensing.derive_activity(
@@ -393,8 +636,39 @@ def query(root, model, output=None, *, activity=None, scratch=None):
                     digest.update(chunk)
                     copy.write(chunk)
             info["manual_activity_sha256"] = digest.hexdigest()
-        result = analyze.run(work / "intervals.csv", model, activity, allow_unknown_activity=automatic,
+        intervals, totals, corrections, excluded, shifts, staggered, outside_members = _prepare_intervals(work, model, phases)
+        counts["intervals"] = sum(totals.values())
+        result = analyze.run(intervals, model, activity, allow_unknown_activity=automatic,
                              include_job_scope=bool(model.get("products")))
+        if inferred:
+            info["inferred_model"] = True
+            info["interval_counts_by_minutes"] = dict(sorted(totals.items()))
+            result["basis"] += (" Automatic capacity analysis uses observed LPARs only. "
+                                "Unseen partitions may be missing. Hourly means weight LAC by nominal duration.")
+        if staggered:
+            info["staggered_intervals"] = staggered
+            result["basis"] += (f" Exploratory weighting used {staggered} staggered 30-minute intervals "
+                                "on the observed 15-minute grid. Each covered quarter uses the same reading. "
+                                "These are approximate hours, unsuitable for billing.")
+        if excluded:
+            info["excluded_intervals"] = dict(excluded)
+            details = ", ".join(f"{n} {reason}" for reason, n in sorted(excluded.items()))
+            result["basis"] += f" Excluded {sum(excluded.values())} stored intervals ({details})."
+        if outside_members:
+            info["outside_roster_members"] = outside_members
+            result["basis"] += (f" The model omits {outside_members} observed CPC/LPAR member(s) in this window. "
+                                "Peaks cover only the selected roster.")
+        if shifts:
+            info["phase_adjustments_seconds"] = dict(shifts)
+            details = ", ".join(f"{n} intervals by {shift:+d} s" for shift, n in sorted(shifts.items()))
+            result["basis"] += (f" Exploratory clock alignment shifted {details} to nominal boundaries. "
+                                "These are approximate hours, unsuitable for billing.")
+        if inferred and not any(h["complete"] for h in result["hours"]):
+            result["basis"] += " No complete CPC hours available."
+        if corrections:
+            info["timing_adjustments"] = corrections
+            result["basis"] += (f" Aligned {corrections} intervals to nominal timing "
+                                "(start tolerance 2 s, duration tolerance 2.1 s).")
         if "usage_period" in model:
             result["usage_period"] = Policy(model).mode
         result["group_peaks"] = licensing.aggregate_groups(result, model)

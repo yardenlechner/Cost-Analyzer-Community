@@ -51,6 +51,8 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
             <label>SID to CPC / LPAR map (CSV, optional)
               <input id="history-mapping" type="file" accept=".csv">
               <small>Use the same map for every import in this store.</small></label>
+            <label class="history-check"><input id="history-only" type="checkbox">Import only · skip analysis</label>
+            <p class="small" id="history-auto">Without a site model, Studio estimates capacity from the SMF 70-1 records in the library. Review coverage before using peaks. Product analysis requires a model.</p>
           </div>
           <label><span id="history-label"></span><input id="history-model" type="file" accept=".json"></label>
           <label>Hourly product activity (CSV, if required by model)<input id="history-activity" type="file" accept=".csv"></label>
@@ -75,18 +77,21 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
   const field = id => page.querySelector("#history-" + id);
   const form = page.querySelector("form"), inputs = form.querySelector("fieldset");
   const message = field("message"), jobs = field("jobs"), load = field("load");
-  const reuse = field("reuse"), upload = field("upload");
-  let captures = [], timer, listing, opening, inspecting;
+  const reuse = field("reuse"), only = field("only"), upload = field("upload");
+  let captures = [], timer, listing, opening, inspecting, preflight;
   const report = field("report"), scan = field("scan");
   const size = n => n < 1024 ? fmt(n) + " B" : n < 1048576 ? fmt(n / 1024) + " KiB" : n < 1024 ** 3 ? fmt(n / 1048576) + " MiB" : fmt(n / 1024 ** 3) + " GiB";
   const date = job => job.created ? new Date(job.created).toLocaleString() : "Unknown date";
 
   function analysis() {
     const model = field("model");
-    model.required = reuse.checked || !!field("activity").files.length;
-    field("label").textContent = model.required ? "Site model (JSON, required)" : "Site model (JSON, optional) · add to analyze now";
+    const skip = !reuse.checked && only.checked;
+    model.disabled = field("activity").disabled = skip;
+    model.required = !skip && (reuse.checked || !!field("activity").files.length);
+    field("auto").hidden = skip || model.required || !!model.files.length;
+    field("label").textContent = model.required ? "Site model (JSON, required)" : "Site model (JSON, optional)";
     field("submit").textContent = reuse.checked ? "Analyze saved records" :
-      model.files.length || model.required ? "Import and analyze" : "Import records";
+      skip ? "Import records" : "Import and analyze";
   }
 
   function selection() {
@@ -120,7 +125,7 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
   };
   field("files").onchange = field("folder").onchange = reuse.onchange =
     field("framing").onchange = field("encoding").onchange = invalidate;
-  field("model").onchange = field("activity").onchange = analysis;
+  only.onchange = field("model").onchange = field("activity").onchange = analysis;
 
   function entry(job) {
     const running = job.status === "running", complete = job.status === "complete";
@@ -135,6 +140,10 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
       <div><b>${job.files ? (job.status === "failed" && !job.imported ? "Import failed" : "Import") : "New query"}${running ? " · " + esc(job.phase) : ""}</b>
         <p class="small">${counts}${job.duplicates ? " · " + fmt(Number(job.duplicates)) + " duplicate files" : ""}</p></div>
       ${job.intake?.encoding ? `<p class="small">EBCDIC · ${esc(job.intake.warning || String(job.intake.encoding).toUpperCase())}</p>` : ""}
+      ${job.autoAnalyze ? `<p class="small">Automatic capacity analysis · ${stored ? "No usable SMF 70-1 capacity found. Records saved." : esc(job.basis || "Based on saved SMF 70-1 records.")}</p>` : ""}
+      ${!job.autoAnalyze && job.basis ? `<p class="small">${esc(job.basis)}</p>` : ""}
+      ${job.excludedSplits ? `<p>The library has excluded ${fmt(Number(job.excludedSplits))} SMF 70 records from incomplete RMF splits. Check coverage and supply complete captures if needed.</p>` : ""}
+      ${job.partialCoverage ? "<p>Partial monthly coverage. Observed peaks may be lower than the full month’s peaks.</p>" : ""}
       ${running ? '<progress aria-label="Processing" ' + (job.totalBytes && job.bytes < job.totalBytes ?
         `value="${Number(job.bytes)}" max="${Number(job.totalBytes)}"` : "") + '></progress>' :
         stored ? '<p>Choose “Use saved records only” and add a site model to analyze the library.</p>' :
@@ -218,7 +227,7 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
         </article>`).join("")}</div>
       <p>Inspection checks headers. Import verifies record contents.
         ${!files.some(file => file.supported) ? "Choose captures with SMF 70-1, 30-2, 30-3, 72-3 or 89-1 to import." :
-          has("70-1") ? "Add a site model for capacity analysis now or import records for later." :
+          has("70-1") ? "Import and analyze can estimate capacity without a site model." :
           "Include SMF 70-1 in the library for capacity analysis."}</p>`;
     report.hidden = false;
   }
@@ -228,7 +237,7 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
     event.preventDefault();
     if (field("consent").checked) send(false);
   };
-  function send(inspect) {
+  async function send(inspect) {
     if (inputs.disabled) return;
     if (inspect) {
       report.hidden = true;
@@ -252,8 +261,10 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
     }
     if (!inspect) {
       if (!reuse.checked) add("mapping", field("mapping").files[0]);
-      add("model", field("model").files[0]);
-      add("activity", field("activity").files[0]);
+      if (reuse.checked || !only.checked) {
+        add("model", field("model").files[0]);
+        add("activity", field("activity").files[0]);
+      }
     }
     if (files.length > 4096 || files.some(file => file.key !== "smf" && file.size > 16 * 1024 ** 2)) {
       status.textContent = "Choose up to 4,096 files in total. Each model or CSV must fit within 16 MiB.";
@@ -262,13 +273,36 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
     const intake = reuse.checked ? undefined : {
       framing: field("framing").value, encoding: field("encoding").value
     };
-    const header = new TextEncoder().encode(JSON.stringify({files, intake}));
+    const descriptor = {files, intake};
+    if (!inspect && !reuse.checked && !only.checked && !field("model").files.length) descriptor.autoAnalyze = true;
+    const header = new TextEncoder().encode(JSON.stringify(descriptor));
     const prefix = new DataView(new ArrayBuffer(4));
     prefix.setUint32(0, header.length);
     const body = new Blob([prefix, header, ...parts], {type: "application/octet-stream"});
     if (body.size > 64 * 1024 ** 3) {
       status.textContent = "This request exceeds 64 GiB. Import the captures in smaller batches.";
       return;
+    }
+    if (!inspect) {
+      const request = preflight = new AbortController();
+      inputs.disabled = true;
+      status.textContent = "Checking DuckDB in local Python…";
+      try {
+        const check = await get("/preflight", request.signal);
+        if (request.signal.aborted) return;
+        if (check.ready !== true) {
+          status.textContent = check.error || "History is unavailable. Check the local Python session.";
+          return;
+        }
+      } catch {
+        if (!request.signal.aborted) status.textContent = "Cannot check History. Check the local session and retry.";
+        return;
+      } finally {
+        if (preflight === request) {
+          preflight = null;
+          inputs.disabled = false;
+        }
+      }
     }
     const xhr = new XMLHttpRequest();
     if (inspect) {
@@ -304,8 +338,7 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
             scan.textContent = "Cannot read inspection results. Check the local session and retry.";
           }
         } else {
-          scan.textContent = (error || "Inspection interrupted. Check the local session and retry.") +
-            (xhr.status === 422 ? " Check framing and use a binary transfer with record descriptors intact." : "");
+          scan.textContent = error || "Inspection interrupted. Check the local session and retry.";
         }
         return;
       }
@@ -327,6 +360,11 @@ function SiteHistory({esc, ic, badge, fmt, open}) {
     listing?.abort();
     opening?.abort();
     inspecting?.abort();
+    if (preflight) {
+      preflight.abort();
+      preflight = null;
+      inputs.disabled = false;
+    }
     form.reset();
     invalidate();
     jobs.replaceChildren();

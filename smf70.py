@@ -5,10 +5,9 @@ RMF product section, CPU control section, and PR/SM partition data section.
 https://www.ibm.com/docs/en/zos/3.1.0?topic=records-record-type-70-x46-rmf-processor-activity
 https://www.ibm.com/docs/en/zos/3.2.0?topic=mapping-rmf-product-section
 
-Supports single-segment and unbroken RMF records. Supply binary transfers
-with RDWs retained and block descriptors removed. Does not reassemble VBS,
-GRBSMFR zero-length RDWs or RMF application-level split records. Local
-interval starts have no UTC offset in the CSV; retain separate files across
+iter_samples assembles RMF 70-1 pieces within a single input. Supply binary transfers
+with RDWs retained and block descriptors removed. Does not reassemble VBS
+or GRBSMFR zero-length RDWs. Local interval starts have no UTC offset in the CSV; retain separate files across
 ambiguous clock changes unless explicitly normalized. CLI emits raw LAC;
 WLA is informational, not a group or individual capping implementation.
 """
@@ -121,6 +120,10 @@ def parse_record(record, mapping=None):
     may provide site aliases. Without mapping, the writer partition number
     and unique CPC configuration identity must both be present.
     """
+    return _parse_record(record, mapping, None)
+
+
+def _parse_record(record, mapping, assembler):
     if len(record) < 6 or int.from_bytes(record[:2], 'big') != len(record):
         raise RecordError('invalid RDW length')
     if record[2:4] != b'\x00\x00':
@@ -136,33 +139,141 @@ def parse_record(record, mapping=None):
     sections = _sections(record)
     product = _single(record, sections[0], 76, 'RMF product section')
     if int.from_bytes(product[74:76], 'big'):
-        raise RecordError('split RMF record requires reassembly')
+        if assembler is None:
+            raise RecordError('split RMF record requires reassembly')
+        return assembler._piece(record, sections, product)
     cpu = _single(record, sections[1], 40, 'CPU control section')
+    parts = _partitions(record, sections[4], product[50]) if mapping is None and len(sections) > 4 else []
+    return _sample(_text(record[14:18]), product, cpu, parts, mapping)
+
+
+def _partitions(record, triplet, writer):
+    offset, size, n = triplet
+    if n and size < 9:
+        raise RecordError('PR/SM partition section is too short')
+    parts = []
+    for i in range(n):
+        p = offset + i * size
+        if record[p + 8] == writer:
+            name = _text(record[p:p + 8])
+            if name and name != 'PHYSICAL':
+                parts.append(name)
+    return parts
+
+
+def _sample(sid, product, cpu, parts, mapping):
     if not cpu[5] & 0x10:
         raise RecordError('unsupported legacy SMF70LAC semantics (SMF70STF bit 3 is off)')
     start, duration = _timing(product)
-    sid = _text(record[14:18])
     if mapping is not None:
         if sid not in mapping:
             raise RecordError(f'no supplied identity mapping for SID {sid!r}')
         cpc, lpar = mapping[sid]
     else:
         cpc = _machine(cpu)
-        parts = []
-        if len(sections) > 4:
-            offset, size, n = sections[4]
-            if n and size < 9:
-                raise RecordError('PR/SM partition section is too short')
-            for i in range(n):
-                p = offset + i * size
-                if record[p + 8] == product[50]:
-                    name = _text(record[p:p + 8])
-                    if name and name != 'PHYSICAL':
-                        parts.append(name)
         if not cpc or len(parts) != 1:
             raise RecordError(f'cannot identify CPC and writer LPAR uniquely for SID {sid!r}; supply --map')
         lpar = parts[0]
     return Sample(sid, cpc, lpar, start, duration, int.from_bytes(cpu[36:40], 'big'), int.from_bytes(cpu[32:36], 'big'))
+
+
+def _reassembly(product, sections):
+    offset, length, flag = struct.unpack_from('>IHH', product, 68)
+    if flag != 1 or offset < 76 or length < 16 or offset + length > len(product):
+        raise RecordError('invalid split RMF reassembly area')
+    total, seq, first, stride, count = struct.unpack_from('>HHIHH', product, offset)
+    if (total < 2 or not 1 <= seq <= total or first < 16 or stride < 4
+            or count != len(sections) or first + count * stride > length):
+        raise RecordError('invalid split RMF reassembly header')
+    blocks = []
+    for i, (_, size, n) in enumerate(sections):
+        original, pos = struct.unpack_from('>HH', product, offset + first + i * stride)
+        # SMF70RPP zero means this copy does not contribute to the logical record.
+        if pos and (not n or pos + n - 1 > original):
+            raise RecordError('invalid split RMF section position')
+        blocks.append((original, pos))
+    return total, seq, offset, blocks
+
+
+class SampleAssembler:
+    """Decode one stream. Only complete groups yield a sample."""
+
+    def __init__(self, mapping=None):
+        self.mapping = mapping
+        self._groups = {}
+        self._bytes = 0
+
+    def feed(self, record):
+        return _parse_record(record, self.mapping, self)
+
+    def pending_records(self):
+        for group in self._groups.values():
+            yield from group.values()
+
+    def finish(self):
+        """Discard dangling groups and return their physical record count."""
+        count = sum(map(len, self._groups.values()))
+        self._groups.clear()
+        self._bytes = 0
+        return count
+
+    def _piece(self, record, sections, product):
+        total, seq, offset, blocks = _reassembly(product, sections)
+        _timing(product)
+        key = bytes(record[14:18]), bytes(product[:offset])
+        group = self._groups.setdefault(key, {})
+        if seq in group:
+            raise RecordError('duplicate split RMF sequence number')
+        self._bytes += len(record)
+        if self._bytes > 64 * 1024 * 1024:
+            raise RecordError('unresolved split RMF records exceed 64 MiB')
+        group[seq] = bytes(record)
+        if len(group) < total:
+            return None
+        del self._groups[key]
+        self._bytes -= sum(map(len, group.values()))
+
+        # Check the original section ranges without constructing an oversized RDW.
+        ranges = [[] for _ in sections]
+        counts = [original for original, _ in blocks]
+        repeated = {}
+        cpu, parts = None, []
+        for piece in group.values():
+            table = _sections(piece)
+            info = _single(piece, table[0], 76, 'RMF product section')
+            expected, _, _, entries = _reassembly(info, table)
+            if expected != total or counts != [original for original, _ in entries]:
+                raise RecordError('inconsistent split RMF group')
+            for i, (_, pos) in enumerate(entries):
+                if not pos:
+                    continue
+                start, size, n = table[i]
+                # RMF may repeat complete sections (including CPU control)
+                # while splitting other section arrays. Product equality is
+                # already enforced by the key up to the reassembly area.
+                if n == counts[i]:
+                    payload = info[:offset] if i == 0 else piece[start:start + size * n]
+                    if i in repeated:
+                        if repeated[i] != payload:
+                            raise RecordError('conflicting repeated split RMF section')
+                        continue
+                    repeated[i] = payload
+                ranges[i].append((pos, size, n))
+                if i == 1:
+                    cpu = _single(piece, table[i], 40, 'CPU control section')
+                elif i == 4 and self.mapping is None:
+                    parts.extend(_partitions(piece, table[i], product[50]))
+        for original, spans in zip(counts, ranges):
+            next_pos = 1
+            for pos, size, n in sorted(spans):
+                if pos != next_pos or size != spans[0][1]:
+                    raise RecordError('overlapping, missing or inconsistent split RMF sections')
+                next_pos += n
+            if next_pos != original + 1:
+                raise RecordError('missing split RMF sections')
+        if counts[1] != 1 or cpu is None:
+            raise RecordError('missing or repeated split RMF CPU control section')
+        return _sample(_text(key[0]), product, cpu, parts, self.mapping)
 
 
 class _MeteredCapture(FileIO):
@@ -206,14 +317,18 @@ def iter_records(stream):
 def iter_samples(stream, mapping=None):
     """Yield 70-1 samples from a binary stream with errors localized by offset."""
     offset = 0
+    assembler = SampleAssembler(mapping)
     for record in iter_records(stream):
         try:
-            sample = parse_record(record, mapping)
+            sample = assembler.feed(record)
         except RecordError as exc:
             raise RecordError(f'offset {offset}: {exc}') from exc
         if sample is not None:
             yield sample
         offset += len(record)
+    pending = assembler.finish()
+    if pending:
+        raise RecordError(f'offset {offset}: incomplete split RMF group ({pending} unresolved pieces)')
 
 
 def _read_mapping(handle):

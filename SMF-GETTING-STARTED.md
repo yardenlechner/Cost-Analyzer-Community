@@ -64,7 +64,9 @@ For raw captures, select files with the same record layout. Under **Framing and 
 
 Choosing SDW for a BDW file can silently skip records. ZIP compression preserves the underlying layout. For example, you can load a Deflate-compressed ZIP containing `.rdw` files.
 
-**To check record counts**, extract any ZIP first. For BDW or SDW, make an RDW copy under a new name with `python3 framing.py input.bdw check.rdw --input-format bdw` or `python3 framing.py input.sdw check.rdw --input-format sdw`. Select only the complete RDW files, set **Capture framing** to **RDW · unblocked** and click **Count RDW records**. For analysis, keep just those RDW files and that setting, or reselect only the originals and restore their original framing.
+**To check record counts**, use **History → Inspect files** with Auto for binary, ZIP or gzip deliveries. For one-time counts, select raw RDW, BDW or SDW files and choose **Count SMF records**. Always compare the logical count with the source report.
+
+**For automatic capacity analysis**, open **History**, select the original files, leave Auto and the model field unchanged, confirm local storage and choose **Import and analyze**. Review the observed roster and missing hours. See [the assumptions and limits](SMF-INTAKE.md#automatic-capacity-analysis).
 
 Compare the totals by type with the output counts for the same source. Check the subtypes in step 1 separately. The counter reads headers only. A single 89-1 record can contain zero or more registrations. If records are missing or you see a length error, check the filter, connection and framing before continuing.
 

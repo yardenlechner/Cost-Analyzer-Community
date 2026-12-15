@@ -91,7 +91,7 @@ const file = name => join(root, name);
         [Buffer.alloc(0), /Empty/],
         [Buffer.from('504b0304','hex'), /ZIP/],
         [usage.subarray(0,-1), /Truncated.*offset 2664/],
-        [cpu.subarray(4), /missing record descriptors.*Binary.*SITE RDW.*RETR/],
+        [cpu.subarray(4), /missing record descriptors.*Binary.*SITE RDW.*same control connection.*RETR/],
         [frame(cpu, 1), /Incomplete final/],
         [frame(cpu, 3), /Continuation/],
         [frame(cpu.subarray(0, 200)), /offset 4.*block boundary/],
@@ -99,6 +99,7 @@ const file = name => join(root, name);
       ]) {
         await pick(input);
         await check(pattern);
+        if (/Truncated.*offset 2664/.test(await status.innerText())) assert.doesNotMatch(await status.innerText(), /SITE RDW/);
         assert.equal(await results.textContent(), '');
       }
       if (viewport.width > 400) {
