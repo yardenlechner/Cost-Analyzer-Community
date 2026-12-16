@@ -374,7 +374,8 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   });
   function chrome() {
     const fromBottom = drawerOpener?.closest(".bottombar");
-    const current = toolGroups.find(keys => keys.includes(s.view))?.[0] || s.view;
+    const current = native && s.view === "raw" ? "history" :
+      toolGroups.find(keys => keys.includes(s.view))?.[0] || s.view;
     const nav = (key, label) =>
       `<button class="navbtn" data-act="nav:${key}" title="${views[key][0]}" aria-label="${views[key][0]}" ${current === key ? 'aria-current="page"' : ""}>${ic(views[key][1])}<span>${label || views[key][0]}</span></button>`;
     $("#rail").innerHTML =

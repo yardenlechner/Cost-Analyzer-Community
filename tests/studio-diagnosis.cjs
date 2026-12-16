@@ -38,9 +38,9 @@ const file = name => join(root, name);
       await page.getByLabel('Access code').fill(code);
       await page.getByRole('button', {name: 'Sign in'}).click();
       const studio = page.locator('#studio-ui');
-      if (viewport.width === 390) await studio.getByRole('button', {name: 'More', exact: true}).click();
-      await studio.locator('#rail [data-act="nav:data"]').click();
-      await studio.locator('.tool-nav').getByRole('button', {name: 'Analyze SMF files', exact: true}).click();
+      await studio.locator('main [data-act="nav:history"]').click();
+      await studio.locator('#history-advanced summary').click();
+      await studio.locator('#history-once').click();
       await page.waitForLoadState('networkidle');
       page.on('request', request => {
         if (!request.url().startsWith(origin + '/') || request.method() !== 'GET' ||
