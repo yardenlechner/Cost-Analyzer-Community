@@ -103,6 +103,59 @@ class IntakeTest(unittest.TestCase):
         self.assertEqual(self.read(archive(data, self.row)), expected+self.row)
         self.assertEqual(self.stats['format'], 'Mixed')
 
+    def type30_payload(self, start):
+        # Build with RDW-relative positions, then remove the descriptor.
+        row = bytearray(start + 62)
+        row[4:6] = bytes([64, 30])
+        row[6:18] = self.row[6:18]
+        struct.pack_into('>H', row, 22, 2)
+        struct.pack_into('>IHH', row, 24, start, 38, 1)
+        struct.pack_into('>IHH', row, 32, start+38, 24, 1)
+        if start in (219, 228):
+            struct.pack_into('>IHHI', row, 192, 4096, 16, 0, 2)
+            struct.pack_into('>IHHI', row, 204, 4096, 16, 0, 3)
+        if start == 228:
+            struct.pack_into('>IHH', row, 220, 4096, 16, 0)
+        row[-24:] = self.row[4:28]
+        return bytes(row[4:])
+
+    def test_stripped_type30_directories(self):
+        rows = [self.type30_payload(start) for start in (228, 192, 219)]
+        for start in (219, 228):
+            payload = bytearray(self.type30_payload(start))
+            for pos, count in ((192, 2), (204, 1), (220, 1)):
+                if pos < start:
+                    struct.pack_into('>IHH', payload, pos-4, len(payload)+4, 10, count)
+                    payload.extend(bytes(10 * count))
+            rows.append(bytes(payload))
+        rows.append(self.row[4:])
+        data = b''.join(rows)
+        expected = b''.join(map(frame, rows))
+        for body in (gzip.compress(data), archive(data), data):
+            self.assertEqual(self.read(body), expected)
+            self.assertEqual(self.stats['records'], len(rows))
+        output = self.path.with_suffix('.rdw')
+        self.assertEqual(intake.restore(self.path, output, hashlib.sha256(expected).hexdigest()), len(rows))
+        self.assertEqual(output.read_bytes(), expected)
+
+    def test_stripped_type30_invalid_directory(self):
+        payload = self.type30_payload(228)
+        for data in (self.type30_payload(224), payload[:223], payload[:-1]):
+            with self.assertRaises(intake.IntakeError):
+                self.read(data)
+        bad = bytearray(payload)
+        struct.pack_into('>IHH', bad, 220-4, len(payload)+4, 10, 2)
+        with self.assertRaisesRegex(intake.IntakeError, "container"):
+            self.read(bad + bytes(20))
+        # Extensions outside the record, missing or repeated subsystem,
+        # overlap and a gap with an otherwise exact record length.
+        for pos, value in ((198, 1), (210, 1), (226, 1),
+                           (30, 0), (30, 2), (28, 39), (28, 37)):
+            bad = bytearray(payload)
+            struct.pack_into('>H', bad, pos-4, value)
+            with self.subTest(pos=pos, value=value), self.assertRaises(intake.IntakeError):
+                self.read(bad)
+
     def test_stripped_rejects_damage(self):
         raw = self.row[4:]
         for mode in ('rdw', 'sdw', 'bdw'):

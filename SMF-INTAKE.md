@@ -54,6 +54,8 @@ Prefer a [fresh binary transfer](SMF-GETTING-STARTED.md). Verify that the z/OS F
 
 History **Auto** and `site_store.py ingest --framing auto` can read a binary transfer with the RDWs removed, including gzip and ZIP members. Look for **Stripped RDW (inferred)**. Each member must consist entirely of supported layouts (dump records 2 and 3, 30 subtypes 1–5, 70-1/2, 72-3 and 89-1/2). The reader uses fixed dump header lengths and internal section directories from byte zero through EOF. An unknown layout, inconsistent section boundaries or trailing bytes invalidate the import. It never searches ahead for the next header.
 
+For Type 30, the [IBM section directory](https://www.ibm.com/docs/en/zos/3.1.0?topic=rm-headerself-defining-section-17) must place the subsystem at offset 192, 219 or 228 (versions 1–3), counting the missing four-byte RDW. Active sections must be contiguous. Versions 2 and 3 include crypto and NNPI counter entries. Version 3 also allows one container section. Entries with a zero count and counts for subsequent records do not contribute to the current record length.
+
 The reconstructed stream contains whole logical records. Original blocks and physical spans cannot be recovered. Inference cannot detect all changes to payload bytes or missing whole records. Compare against a trusted original whenever possible.
 
 For an uncompressed binary copy with RDWs stripped, inspect possible header offsets in the first MiB. These guesses cannot establish boundaries.
