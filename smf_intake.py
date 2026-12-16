@@ -327,7 +327,7 @@ def _nested(frame):
 
 # Offsets include the missing RDW. The type 30 directory also contains
 # continuation counters, so it cannot be walked at a constant stride.
-_SUBTYPES = {30: (1, 2, 3, 4, 5, 6), 70: (1, 2), 72: (3,), 89: (1, 2)}
+_SUBTYPES = {30: (1, 2, 3, 4, 5, 6), 70: (1, 2), 72: (3,), 89: (1, 2), 113: (1, 2)}
 _TYPE30 = (*range(24, 104, 8), 112, 120, 128, 140, 152, 164, 176, 184)
 # SMF30SOF for versions 1–4. Skip counts for subsequent records.
 _TYPE30_DIRECTORIES = {
@@ -344,7 +344,20 @@ def _stripped_header(prefix):
     flags, kind = prefix[:2]
     if kind in (2, 3):
         return not flags & 64
-    return kind in TYPES and (flags & 64 or (kind == 30 and flags == 0))
+    return kind in _SUBTYPES and (flags & 64 or (kind == 30 and flags == 0))
+
+
+def _type113_end(payload):
+    """IBM SMF113SDL and SOF/IOF/DOF triplets. Return the RDW-inclusive end."""
+    if len(payload) < 48 or WORD(payload, 22)[0] != 24:
+        raise IntakeError("Invalid type 113 directory. Expected SMF113SDL=24.")
+    end = 52
+    for pos in (28, 36, 44):
+        offset, size, count = struct.unpack_from('>IHH', payload, pos-4)
+        if offset != end or not size or count != 1 or offset + size > 65535:
+            raise IntakeError(f"Unsupported type 113 section at triplet {pos}.")
+        end += size
+    return end
 
 
 class _Probe:
@@ -400,6 +413,13 @@ def _inferred_payload(source, prefix, *, strict=False):
         raise IntakeError("Short self-defining header.")
     if subtype not in _SUBTYPES.get(kind, ()):
         raise IntakeError("Unsupported stripped SMF layout. " + HINT)
+    if kind == 113:
+        header = prefix + source.read(24)
+        size = _type113_end(header) - 52
+        tail = source.read(size)
+        if len(tail) != size:
+            raise IntakeError("Truncated type 113 section.")
+        return header + tail
     if kind in (70, 72):
         count = WORD(prefix, 20)[0]
         header_end = 28 + count * 8
@@ -579,8 +599,15 @@ def directory_label(row, kind, subtype):
     """Use the same directory recognition for inventory and metric eligibility."""
     if kind in (2, 3):
         return "dump" if subtype is None and len(row) == 18 else None
-    if kind not in TYPES or subtype not in _SUBTYPES[kind]:
+    if subtype not in _SUBTYPES.get(kind, ()):
         return None
+    if kind == 113:
+        try:
+            if _type113_end(row[4:52]) == len(row):
+                return "113 SDL 24"
+        except IntakeError:
+            pass
+        return "113 unknown directory"
     if kind == 30:
         offset = int.from_bytes(row[24:28], 'big')
         label = _DIRECTORY_VERSIONS.get(offset, '30 unknown directory') if offset <= len(row) else '30 unknown directory'

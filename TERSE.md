@@ -1,13 +1,14 @@
 # Reading TERSE files offline
 
-Transfer the compressed sequential data set in binary mode. Keep its FB 1024 records intact and omit transport headers. Avoid character conversion, newline insertion and record trimming. Run `python smf_intake.py capture.trs --inspect` and verify the completed summary. The decoder requires only the Python standard library.
+Transfer the compressed sequential data set in binary mode. Keep its FB 1024 records intact. History Auto and the Python reader accept plain sequential data or a transport RDW on each complete FB 1024 record. Avoid character conversion, newline insertion and record trimming. Run `python smf_intake.py capture.trs --inspect` and verify the completed summary. The decoder requires only the Python standard library.
 
 ## Supported data
 
 - Sequential PACK (version 2) and SPACK (version 5) with a 12-byte header and a declared record length of 1 through 65,535. The recognized DCB flag bytes are 0C, 14 and 1C, with block sizes 1–32,760. Header matches remain provisional through end-of-stream.
+- For RDW-wrapped input, each descriptor must be `04 04 00 00` (1,028 bytes including the descriptor), followed by exactly 1,024 compressed bytes. The reader removes those descriptors before decompression. A short block, missing descriptor or segment flag invalidates the wrapper. These outer descriptors describe compressed records and supply no SMF record boundaries.
 - Variable records, including VBS encoded as logical records. Each record mark ends a record. The payload must fit the declared length. A final nonempty record may end at the TERSE end code. The reader prepends a four-byte RDW with the total length, up to 65,535 bytes. The original physical blocks and segment boundaries cannot be recovered from logical record marks.
 - Fixed records pass through as decompressed bytes. SMF intake must still recognize the framing.
-- The reader requires a 12-bit zero end code. It accepts a compact stream ending there or the remainder of the final 1,024-byte block, which can contain nonzero padding. It rejects extra blocks, undefined SPACK references, oversized phrases above 65,535 symbols and incomplete fixed records.
+- The reader requires a 12-bit zero end code. For plain input it accepts a compact stream ending there or the remainder of the final 1,024-byte block, which can contain nonzero padding. It rejects extra blocks, undefined SPACK references, oversized phrases above 65,535 symbols and incomplete fixed records.
 
 Native binary SPACK (signature 01 89 69 A5), PDS and PDSE archives, encrypted data and arbitrary text exports are outside this reader's scope. For unsupported formats use AMATERSE UNPACK on z/OS and transfer the sequential SMF output with RDWs. TERSE has no end-to-end integrity check here. Compare record counts and hashes with a trusted source when available.
 
@@ -36,7 +37,7 @@ with open("capture.trs", "rb") as packed, open_terse(packed) as decoded:
         consume(chunk)
 ```
 
-The buffered reader is forward-only. The caller owns the source, enforces total output limits and must consume through EOF before committing results. Discard partial output on any failure, including `TerseError`. Header detection with `compression(prefix)` returns `PACK`, `SPACK` or `None`. Pass at least 12 bytes. Header recognition alone cannot verify the file.
+The buffered reader is forward-only. The caller owns the source, enforces total output limits and must consume through EOF before committing results. Discard partial output on any failure, including `TerseError`. Header detection with `compression(prefix)` returns `PACK`, `SPACK` or `None`. Pass at least 12 bytes for plain input or 16 bytes including the first transport RDW. Header recognition alone cannot verify the file.
 
 ## Verification
 
@@ -44,7 +45,7 @@ Run `python -m unittest test_terse_smf`. Synthetic cases include dictionary reus
 
 The reference run passed eight PACK and eight SPACK cases. For example, the upstream VB.FIELDS.C PACK blob `1c7c5c5843e9ff0a27644a08a652ef96a366dede` and SPACK blob `748283cea61e715db06c1198b94ef6b28bc850fd` both decode to ZOSBINARY blob `c10d57cd04d0029fb2bc3cc12789c9824120bcd4`. These independent byte comparisons cover the decoder, not an SMF host round trip.
 
-Five sequential PACK samples matched framed SMF counterparts after normalization to ordered RDWs. A trial sequential SPACK sample also matched two uncompressed counterparts byte for byte in record order. Independent job output is still needed to confirm host UNPACK provenance. Long records and the alternate 14 header are exercised synthetically. Native binary SPACK requires external recovery.
+Long records and the alternate 14 header are exercised synthetically. Native binary SPACK requires external recovery.
 
 ## Attribution and changes
 

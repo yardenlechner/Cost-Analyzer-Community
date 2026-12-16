@@ -31,7 +31,8 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
               <input id="history-folder" type="file" webkitdirectory multiple hidden>
               <p id="history-count" role="status" class="small"></p>
               <p class="small">Drop files here to replace the selection. Auto checks each member for framing. RDW, BDW, SDW, gzip, ZIP and supported TERSE PACK / SPACK files · up to 64 GiB per request.</p>
-              <p class="small">Folder search includes .smf, .rdw, .bdw, .sdw, .gz, .gzip, .zip, .trs and .terse in subfolders.</p>
+              <p class="small">Folder search includes .raw, .lengths, .normalized.sha256, .smf, .rdw, .bdw, .sdw, .gz, .gzip, .zip, .trs and .terse in subfolders.</p>
+              <p class="small">For verified recovery in Auto, select matching .raw, .lengths and .normalized.sha256 files together. Use trusted lengths including the RDW and the original RDW digest. Each lengths file can be up to 16 MiB.</p>
               <div class="cluster">
                 <button type="button" class="btn" id="history-inspect">${ic("search")}Inspect files</button>
                 <p class="small grow">Optional scan · no model needed. Nothing saved. Import reads files again.</p>
@@ -103,15 +104,16 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
     model.disabled = field("activity").disabled = skip;
     model.required = !skip && !!field("activity").files.length;
     field("auto").hidden = skip || model.required || !!model.files.length;
-    field("once").disabled = skip;
+    field("once").disabled = skip || captures.some(sidecar);
     field("label").textContent = model.required ? "Site model (JSON, required)" : "Site model (JSON, optional)";
     field("submit").textContent = reuse.checked ? "Analyze saved records" :
       skip ? "Import records" : "Import and analyze";
   }
 
+  const sidecar = file => /\.(lengths|normalized\.sha256)$/i.test(file.name);
   function selection() {
     const folder = Array.from(field("folder").files);
-    const raw = folder.filter(f => /\.(rdw|smf|bdw|sdw|gz|gzip|zip|trs|terse)$/i.test(f.name));
+    const raw = folder.filter(f => /\.(raw|lengths|normalized\.sha256|rdw|smf|bdw|sdw|gz|gzip|zip|trs|terse)$/i.test(f.name));
     captures = [...field("files").files, ...raw];
     field("count").textContent = fmt(captures.length) + (captures.length === 1 ? " file selected · " : " files selected · ") +
       size(captures.reduce((total, f) => total + f.size, 0)) +
@@ -120,7 +122,8 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
     field("clear").hidden = !captures.length && !folder.length;
     field("picker").hidden = field("transfer").hidden = field("settings").hidden = reuse.checked;
     field("inspect").disabled = !captures.length;
-    field("handoff").textContent = captures.length ?
+    field("handoff").textContent = captures.some(sidecar) ?
+      "Verified recovery is available in History only." : captures.length ?
       "Replaces one-time files, framing, model and CSV inputs with this selection. Check other options before running. The History code page does not transfer." :
       "Opens your current one-time inputs in this tab.";
     const encoding = field("encoding").value, framing = field("framing").value;
@@ -180,6 +183,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
       <div class="head"><h3>${esc(date(job))}</h3>${status}</div>
       <div><b>${job.files ? (job.status === "failed" && !job.imported ? "Import failed" : "Import") : "New query"}${running ? " · " + esc(job.phase) : ""}</b>
         <p class="small">${counts}${job.duplicates ? " · " + fmt(Number(job.duplicates)) + " duplicate files" : ""}</p></div>
+      ${job.restored ? `<p>Verified RDW recovery · ${fmt(Number(job.restored))}</p>` : ""}
       ${job.intake?.encoding ? `<p class="small">EBCDIC · ${esc(job.intake.warning || String(job.intake.encoding).toUpperCase())}</p>` : ""}
       ${job.inputs?.length || job.inputsTruncated ? `<details><summary>Imported files and members</summary>
         <p class="small">Observed counts all records in this upload. Decoded counts records producing new rows after duplicate removal. Split SMF 70 records count at completion.</p>
@@ -293,7 +297,8 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
     }).join("");
   }
   function showScan({files, encoding, warning}) {
-    if (!files.length || files.length !== captures.length || files.some(file =>
+    const sources = captures.filter(file => !sidecar(file));
+    if (!files.length || files.length !== sources.length || files.some(file =>
       !file.complete || !file.members?.length || file.members.length !== file.member_count || file.members.some(member => !member.complete)))
       throw new Error("Incomplete inspection");
     const has = type => files.some(file => file.types[type] > 0);
@@ -318,7 +323,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
         Sampled names can be ambiguous. Confirm the source code page before switching in Advanced settings.</p>
       <div class="history-files stack">${files.map((file, index) => `
         <article>
-          <b>File ${index + 1} · ${esc(captures[index].name)}</b> · ${esc(file.format)} · ${file.compression === "none" ? "uncompressed" : esc(file.compression)}
+          <b>File ${index + 1} · ${esc(sources[index].name)}</b> · ${file.restored ? "Verified RDW recovery · " : ""}${esc(file.format)} · ${file.compression === "none" ? "uncompressed" : esc(file.compression)}
           <p>${fmt(file.records)} ${file.records === 1 ? "record" : "records"} · ${fmt(file.supported)} supported · ${fmt(file.spanned)} spanned</p>
           <p>${file.start ? local(file.start) + " – " + local(file.end || file.start) + " · site local" : "Dates unavailable"}</p>
           <div class="cluster">${Object.entries(file.types).map(([type, count]) =>
@@ -361,7 +366,21 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
       parts.push(file);
     }
     if (!reuse.checked) {
-      for (const file of captures) add("smf", file);
+      // Pair within a directory locally. Only anonymous group numbers and suffixes leave the picker.
+      const groups = new Map(), recover = captures.some(sidecar);
+      for (const file of captures) {
+        add("smf", file);
+        const suffix = recover && file.name.match(/\.(raw|lengths|normalized\.sha256)$/i);
+        if (suffix) {
+          if (!suffix.index) {
+            status.textContent = "Recovery files need a shared name before the extension.";
+            return;
+          }
+          const stem = (file.webkitRelativePath || file.name).slice(0, -suffix[0].length);
+          if (!groups.has(stem)) groups.set(stem, groups.size);
+          files[files.length - 1].name = groups.get(stem) + suffix[0].toLowerCase();
+        }
+      }
     }
     if (!inspect) {
       if (!reuse.checked) add("mapping", field("mapping").files[0]);
