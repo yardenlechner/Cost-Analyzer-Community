@@ -40,15 +40,15 @@ Check the protocol in **Site Manager** and the commands sent under **View → Me
 2. Once connected, choose **Server → Enter custom command…** and enter just `SITE RDW`. Check the log for the server's acceptance. A successful reply changes a setting on the current connection. **You still need to download the file.**
 3. Select the output data set and choose **Download**. Verify in the log that the binary transfer succeeded. FileZilla may open another connection for the transfer. If you cannot confirm that `SITE RDW` applied to the control connection that issued `RETR`, use an approved client that can send both commands over the same control connection. Check the counts in step 4.
 
-**SFTP** does not support `SITE RDW`. Ask for a binary export that already includes record headers and transfer it unchanged. If the headers were stripped, download a fresh export from the source. Renaming the file or putting it in a ZIP cannot restore them.
+**SFTP** does not support `SITE RDW`. Ask for a binary export that already includes record headers and transfer it unchanged. If the headers were stripped, download a fresh export from the source. Renaming the file or putting it in a ZIP cannot restore them. For [supported stripped layouts](SMF-INTAKE.md#missing-record-descriptors), check inference against a trusted source. For unsupported packed files use [AMATERSE UNPACK](TERSE.md#external-recovery-on-zos) with a new destination.
 
 ## 4. Load and check the file in Studio
 
 [Launch local Studio](README.md#run-local-studio) with `python start.py`. Enter the temporary code from the terminal. On a phone, open **More** to reach the menu. The [browser edition](webapp/README.md) uses **Analyze in browser** where this guide says **Analyze locally**.
 
-To keep records for later queries, choose [**History → Inspect files**](SMF-INTAKE.md). Inspection scans raw, gzip or ZIP inputs without saving a catalog entry. Check the framing and record counts before importing.
+To keep records for later queries, choose [**Load SMF files → Inspect files**](SMF-INTAKE.md). Inspection scans raw, gzip, ZIP or supported [TERSE](TERSE.md) inputs without saving a catalog entry. Check the framing and record counts before importing.
 
-For a one-time analysis, choose **Data sources → Analyze SMF files** for raw captures. For an existing report ZIP or usage-only JSON, use **Analysis results → Open saved report**.
+For a one-time analysis, choose **Load SMF files → Advanced settings → One-time analysis** for raw captures. For an existing report ZIP or usage-only JSON, use **Analysis results → Open saved report**.
 
 Select one extracted capture and choose **Diagnose SMF file**. This local check reads the entire file in chunks and tests RDW, SDW and conventional BDW framing. It needs no model. Compare counts with the dump report. If the result is ambiguous or truncated, check the reported offset and verify your transfer. Counts alone cannot establish completeness or validate payloads.
 
@@ -64,15 +64,15 @@ For raw captures, select files with the same record layout. Under **Framing and 
 
 Choosing SDW for a BDW file can silently skip records. ZIP compression preserves the underlying layout. For example, you can load a Deflate-compressed ZIP containing `.rdw` files.
 
-**To check record counts**, use **History → Inspect files** with Auto for binary, ZIP or gzip deliveries. For one-time counts, select raw RDW, BDW or SDW files and choose **Count SMF records**. Always compare the logical count with the source report.
+**To check record counts**, use **History → Inspect files** with Auto for binary, ZIP, gzip or supported TERSE deliveries. For one-time counts, select raw RDW, BDW or SDW files and choose **Count SMF records**. Always compare the logical count with the source report.
 
 **For automatic capacity analysis**, open **History**, select the original files, leave Auto and the model field unchanged, confirm local storage and choose **Import and analyze**. Review the observed roster and missing hours. See [the assumptions and limits](SMF-INTAKE.md#automatic-capacity-analysis).
 
-Compare the totals by type with the output counts for the same source. Check the subtypes in step 1 separately. The counter reads headers only. A single 89-1 record can contain zero or more registrations. If records are missing or you see a length error, check the filter, connection and framing before continuing.
+Compare the totals by type with the output counts for the same source. Check the subtypes in step 1 separately. The one-time counter reads headers only. A single 89-1 record can contain zero or more registrations. If records are missing or you see a length error, check the filter, connection and framing before continuing.
 
 ## 5. Analyze the capture and check coverage
 
-If you already have a model, select it under **Site model (JSON)**, add any required SID map or **Product activity (CSV)** and choose **Analyze locally**. Otherwise, follow the four steps in **Analyze SMF files**.
+If you already have a model, select it under **Site model (JSON)**, add any required SID map or **Product activity (CSV)** and choose **Analyze locally**. Otherwise, follow the four steps in **One-time analysis**.
 
 1. **Choose files.** Use the files and framing from step 4. Leave **Site model (JSON)** blank. To map system IDs (SIDs), use **SID → CPC / LPAR map (CSV)** to attach a UTF-8 file with the header `sid,cpc,lpar` and one row per SID from your site records.
 2. **Check readiness.** Click **Analyze locally**. In **Analysis results → Capture readiness**, open a row for next steps. **Missing** means no headers for that subtype. **No rows** means records were present but yielded no entries for that measure. For example, an empty 89-1 record can document recording coverage without a product registration. For **Check errors**, verify framing and record layout. Even **Decoded** data can have gaps. Use **Change inputs** to correct the selection and analyze again.

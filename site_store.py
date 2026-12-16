@@ -35,7 +35,7 @@ import smf_encoding
 import smf_intake
 
 
-FRAMINGS = ("auto", "rdw", "bdw", "sdw")
+FRAMINGS = smf_intake.FRAMINGS
 ENCODINGS = ("auto", *smf_encoding.ENCODINGS)
 MAX_TERMINATIONS = 5000
 SUPPORTED = {"70-1", "30-2", "30-3", "30-4", "30-5", "72-3", "89-1"}
@@ -57,22 +57,115 @@ def _input_number(number):
         raise smf_intake.IntakeError(f"Input {number}, {exc}") from None
 
 
+def _label(key):
+    kind, subtype = key
+    return str(kind) if subtype is None else f"{kind}-{subtype}"
+
+
+def _decode_reason(error):
+    # Never echo identifiers, paths, or raw decoder exceptions into Studio.
+    reason = str(error)
+    if reason.startswith(("cannot identify CPC", "no supplied identity")):
+        return "Writer identity unavailable. Supply a complete SID map."
+    if reason.startswith("conflicting SMF 70-1"):
+        return "Conflicting SMF 70-1 writer. Check duplicate intervals and the SID map."
+    if isinstance(error, UnicodeError):
+        return "Text decoding failed. Check the selected code page."
+    if reason.startswith("unsupported legacy SMF70LAC"):
+        return "Unsupported legacy LAC semantics. Supply current RMF 70-1 data."
+    if "reassembly" in reason or "split RMF" in reason:
+        return "Cannot assemble the RMF record. Supply complete logical records."
+    return "Unsupported or malformed record layout. Check the directory and section bounds."
+
+
+def _metrics():
+    return dict(decoded=Counter(), rows=Counter(), issues={})
+
+
+def _measure(metrics, label, rows, issue=None):
+    if rows:
+        metrics["decoded"][label] += 1
+        metrics["rows"][label] += rows
+    if issue:
+        metrics["issues"].setdefault(label, issue)
+
+
+def _summarize_members(stats, metrics):
+    combined = _metrics()
+    for member in stats["members"]:
+        data = metrics[member["member"]]
+        member.update(data)
+        combined["decoded"].update(data["decoded"])
+        combined["rows"].update(data["rows"])
+        for label, issue in data["issues"].items():
+            combined["issues"].setdefault(label, issue)
+    if stats.get("incomplete_split_records"):
+        combined["issues"].setdefault("70-1", "Incomplete RMF splits in this input.")
+    stats.update(combined)
+    for item in [stats, *stats["members"]]:
+        item["supported"] = sum(item["types"].get(key, 0) for key in SUPPORTED)
+        item["unsupported"] = {k: v for k, v in item["types"].items() if k not in SUPPORTED}
+
+
 def inspect_inputs(inputs, framing="auto", encoding="auto"):
+    """Dry-run supported decoders without creating a store or assuming a SID map."""
     summary = intake_options(framing, encoding)
     files = []
-    combinations = 0
+    combinations = expanded = 0
     for number, path in enumerate(inputs, 1):
-        stats = {}
+        stats, metrics = {}, {}
         probe = smf_encoding.Probe()
-        with _input_number(number):
-            for record in smf_intake.stream(path, framing=framing, stats=stats):
+        assembler = smf70.SampleAssembler()
+        with _input_number(number), smf_encoding.use(summary["encoding"]):
+            for record in smf_intake.stream(path, framing=framing, stats=stats, expanded_before=expanded):
                 probe.observe(record)
-        combinations += len(stats["types"])
+                member = stats["member"]
+                if member not in metrics:
+                    metrics[member] = _metrics()
+                key = smf_intake._header(record)[:2]
+                label = _label(key)
+                if label not in SUPPORTED:
+                    continue
+                try:
+                    rows, issue = _process_record(record, key, assembler)
+                except (ValueError, IndexError, ArithmeticError) as exc:
+                    rows, issue = 0, _decode_reason(exc)
+                if issue:
+                    issue = f"Byte offset {stats['offset']}. {issue}"
+                _measure(metrics[member], label, rows, issue)
+        incomplete = assembler.finish()
+        if incomplete:
+            stats["incomplete_split_records"] = incomplete
+        expanded += stats["expanded"]
+        combinations += sum(len(item["types"]) for item in stats["members"])
         if combinations > 65536:
             raise smf_intake.IntakeError("Too many SMF type combinations for one preview. Select fewer files.")
-        supported = sum(stats["types"].get(key, 0) for key in SUPPORTED)
-        files.append(dict(stats, supported=supported, **probe.result()))
+        _summarize_members(stats, metrics)
+        files.append(dict(stats, **probe.result()))
     return dict(summary, files=files)
+
+
+def _process_record(record, key, assembler, db=None, origin=None, writers=None, counts=None):
+    """Apply the same field checks in a dry run and when writing the archive."""
+    if key in ((30, 4), (30, 5)):
+        if _record_termination(db, record, key[1]):
+            return 1, None
+        return 0, "Ending identification unavailable. Check the identification section and timestamp."
+    produced, issue = 0, None
+    for family, row in _decode(record, assembler, db, origin):
+        if writers is not None:
+            writers[family].writerow(row)
+            counts[family] += 1
+        produced += 1
+        if family == "workloads":
+            if row[smf72.COLUMNS.index("tcb_su")] is None or row[smf72.COLUMNS.index("srb_su")] is None:
+                issue = "Period decoded but service units unavailable. Check RMF activity flags."
+        elif family == "jobs":
+            if row[smf30.FIELDS.index("step_cpu_seconds")] is None or row[smf30.FIELDS.index("step_srb_seconds")] is None:
+                issue = "Job decoded but a CPU timer is unavailable. Check timer flags."
+    if not produced and key in ((30, 2), (30, 3)):
+        issue = "No processor accounting section. Check for continuation records."
+    return produced, issue
 
 
 VERSION = "site-parquet-1"
@@ -135,20 +228,47 @@ def _inventory(db):
     if info["version"] != VERSION:
         raise ValueError("unsupported site store version")
     counts = Counter(dict.fromkeys(HEADERS, 0))
-    by_type = Counter()
+    by_type, physical, jobs = Counter(), Counter(), Counter()
+    uncounted = set()
     sources = []
     for (metadata,) in db.execute("SELECT metadata FROM sources ORDER BY rowid"):
         entry = json.loads(metadata)
         sources.append(entry)
         counts.update(entry["counts"])
+        jobs.update(entry.get("job_rows", {}))
+        for item in entry["physical_by_type"]:
+            physical[item["type"], item["subtype"]] += item["records"]
         for item in entry["unique_by_type"]:
+            if "job_rows" not in entry and item["type"] == 30 and item["subtype"] in (2, 3):
+                uncounted.add(item["subtype"])
             by_type[item["type"], item["subtype"]] += item["records"]
     # Source counts describe the original import. Complete replays can resolve
     # earlier fragments. Older catalogs have only the source metadata.
     if "incomplete_split_records" in counts and db.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='unresolved'").fetchone():
         counts["incomplete_split_records"] = db.execute("SELECT count(*) FROM unresolved").fetchone()[0]
-    return dict(info, counts=dict(counts), sources=sources, unique_by_type=tally(by_type))
+    endings = {}
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='terminations'").fetchone():
+        endings = dict(db.execute("SELECT subtype, count(*) FROM terminations GROUP BY subtype"))
+    # Physical input includes overlapping captures, while decoding is per
+    # unique contribution. Multiple split pieces give one capacity interval.
+    stages = []
+    for row in tally(physical):
+        kind, subtype = key = row["type"], row["subtype"]
+        decoded = stored = 0
+        if key == (70, 1):
+            decoded = by_type[key] - counts["incomplete_split_records"]
+            stored = counts["intervals"]
+        elif key in ((72, 3), (89, 1)):
+            decoded = by_type[key]
+            stored = counts["workloads" if kind == 72 else "registrations"]
+        elif kind == 30 and subtype in (4, 5):
+            decoded = stored = endings.get(subtype, 0)
+        elif kind == 30 and subtype in (2, 3):
+            decoded = stored = None if subtype in uncounted else jobs[_label(key)]
+        stages.append(dict(type=kind, subtype=subtype, observed=row["records"],
+                           decoded=decoded, stored=stored, selected=None, displayed=None))
+    return dict(info, counts=dict(counts), sources=sources, unique_by_type=tally(by_type), stages=stages)
 
 
 def _read_terminations(db, info, window):
@@ -156,6 +276,7 @@ def _read_terminations(db, info, window):
     observed = sum(row["records"] for row in info["unique_by_type"]
                    if row["type"] == 30 and row["subtype"] in (4, 5))
     available = selected = 0
+    selected_by_type = {}
     rows = []
     # Catalogs written before ending details were retained have inventory only.
     if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='terminations'").fetchone():
@@ -164,12 +285,14 @@ def _read_terminations(db, info, window):
         if window:
             where = " WHERE stamp >= ? AND stamp < ?"
             bounds = tuple(licensing.local_time(window[key]).isoformat() for key in ("start", "end"))
-            selected = db.execute("SELECT count(*) FROM terminations" + where, bounds).fetchone()[0]
+        selected_by_type = dict(db.execute(
+            "SELECT subtype, count(*) FROM terminations" + where + " GROUP BY subtype", bounds))
+        selected = sum(selected_by_type.values())
         cursor = db.execute("SELECT stamp, sid, job, job_id, step, subtype FROM terminations" +
                             where + " ORDER BY stamp, rowid LIMIT ?", (*bounds, MAX_TERMINATIONS))
         fields = [field[0] for field in cursor.description]
         rows = [dict(zip(fields, row)) for row in cursor]
-    return dict(terminations=rows, terminationsTruncated=selected > len(rows),
+    return dict(terminationSelection=selected_by_type, terminations=rows, terminationsTruncated=selected > len(rows),
                 terminationInventory=observed, terminationAvailable=available, terminationCount=selected)
 
 
@@ -227,8 +350,10 @@ def _record_termination(db, record, subtype):
         # Keep the record in inventory even when it has no usable identification.
         return
     if sid and (job or job_id):
-        db.execute("INSERT INTO terminations VALUES (?,?,?,?,?,?)",
-                   (stamp, sid, job, job_id, step, subtype))
+        if db is not None:
+            db.execute("INSERT INTO terminations VALUES (?,?,?,?,?,?)",
+                       (stamp, sid, job, job_id, step, subtype))
+        return True
 
 
 def _decode(record, assembler, db, origin):
@@ -238,7 +363,8 @@ def _decode(record, assembler, db, origin):
         if sample:
             key = sample.cpc, sample.lpar, sample.start.isoformat()
             try:
-                db.execute("INSERT INTO writers VALUES (?,?,?,?)", (*key, origin))
+                if db is not None:
+                    db.execute("INSERT INTO writers VALUES (?,?,?,?)", (*key, origin))
             except sqlite3.IntegrityError as exc:
                 first = db.execute("SELECT origin FROM writers WHERE cpc=? AND lpar=? AND start=?", key)
                 raise ValueError(f"conflicting SMF 70-1 writer {key}, first at {first.fetchone()[0]}") from exc
@@ -256,14 +382,14 @@ def _decode(record, assembler, db, origin):
             yield "registrations", row
 
 
-def _append(db, path, mapping, writers, progress, options):
-    stats = {}
+def _append(db, path, mapping, writers, progress, options, expanded_before):
+    stats, metrics = {}, {}
     input_size = path.stat().st_size
     reported = 0
     digest = sha256()
     size = 0
     counts = Counter(records_read=0, physical_input_records=0, overlapping_duplicate_records=0)
-    physical, unique = Counter(), Counter()
+    physical, unique, job_rows = Counter(), Counter(), Counter()
     assembler = smf70.SampleAssembler(mapping)
 
     def emit(stage):
@@ -277,7 +403,7 @@ def _append(db, path, mapping, writers, progress, options):
     emit("input")
     with ExitStack() as stack:
         if options:
-            records = smf_intake.stream(path, framing=options["framing"], stats=stats)
+            records = smf_intake.stream(path, framing=options["framing"], stats=stats, expanded_before=expanded_before)
             stack.enter_context(closing(records))
         else:
             records = smf70.iter_records(stack.enter_context(path.open("rb")))
@@ -292,6 +418,8 @@ def _append(db, path, mapping, writers, progress, options):
                 key = smf_intake._header(record)[:2]
             else:
                 key = record[5], int.from_bytes(record[22:24], "big") if len(record) >= 24 else None
+            if options and stats["member"] not in metrics:
+                metrics[stats["member"]] = _metrics()
             physical[key] += 1
             identity = sha256(record).digest()
             if db.execute("INSERT OR IGNORE INTO seen VALUES (?)", (identity,)).rowcount:
@@ -305,13 +433,20 @@ def _append(db, path, mapping, writers, progress, options):
                     continue
             origin = f"{path.name} record {number}"
             try:
-                if key in ((30, 4), (30, 5)):
-                    _record_termination(db, record, key[1])
-                    continue
-                for family, row in _decode(record, assembler, db, origin):
-                    writers[family].writerow(row)
-                    counts[family] += 1
-            except (ValueError, IndexError) as exc:
+                produced, issue = _process_record(record, key, assembler, db, origin, writers, counts)
+                if options:
+                    _measure(metrics[stats["member"]], _label(key), produced, issue)
+                if key in ((30, 2), (30, 3)):
+                    job_rows[_label(key)] += produced
+            except (ValueError, IndexError, ArithmeticError) as exc:
+                if options:
+                    member = f"ZIP member {stats['member']}, " if stats["compression"] == "zip" else ""
+                    unread = stats.get("unread")
+                    remainder = "unknown" if unread is None else f"{unread} bytes"
+                    raise smf_intake.IntakeError(
+                        f"{member}byte offset {stats['offset']}, {number} verified framed records. "
+                        f"SMF {_label(key)} decode failed. {_decode_reason(exc)} "
+                        f"Unverified remainder from this record: {remainder}. Import rolled back.") from None
                 raise ValueError(f"{origin}: {exc}") from exc
     # Excluded fragments must not block a subsequent complete capture.
     for pending in assembler.pending_records():
@@ -319,17 +454,19 @@ def _append(db, path, mapping, writers, progress, options):
     incomplete = assembler.finish()
     if incomplete:
         counts["incomplete_split_records"] = incomplete
+        stats["incomplete_split_records"] = incomplete
     if not size:
         raise ValueError(f"{path.name}: empty input")
     entry = dict(name=path.name, bytes=size, sha256=digest.hexdigest(), counts=dict(counts),
-                 physical_by_type=tally(physical), unique_by_type=tally(unique))
+                 physical_by_type=tally(physical), unique_by_type=tally(unique), job_rows=dict(job_rows))
     if options:
         # Source identity covers normalized RDWs so wrappers do not defeat replay detection.
+        _summarize_members(stats, metrics)
         entry["intake"] = dict(options, **stats)
     added = db.execute("INSERT OR IGNORE INTO sources VALUES (?,?)",
                        (entry["sha256"], json.dumps(entry))).rowcount
     emit("staged" if added else "duplicate")
-    return counts
+    return counts, stats
 
 
 def _sync(path):
@@ -413,7 +550,7 @@ def _upgradeable(old, scope):
             and _PRE_SPLIT.get(previous) == _fingerprint(scope["decoders"]))
 
 
-def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=None, encoding=None):
+def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=None, encoding=None, on_input=None):
     """Commit the entire iterable atomically. Call progress(event) during staging."""
     options = None
     if framing is not None or encoding is not None:
@@ -446,14 +583,24 @@ def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=N
                     stream = stack.enter_context((work / (family + ".csv")).open("w", newline="", encoding="utf-8"))
                     writers[family] = csv.writer(stream)
                     writers[family].writerow((*fields, "gp_seconds") if family == "workloads" else fields)
+                expanded = 0
                 for number, path in enumerate(inputs, 1):
                     with _input_number(number):
-                        rows.update(_append(db, Path(path), identity, writers, progress, options))
+                        counts, stats = _append(db, Path(path), identity, writers, progress, options, expanded)
+                        rows.update(counts)
+                        if options:
+                            expanded += stats["expanded"]
+                            if on_input:
+                                on_input(stats)
             if not rows["physical_input_records"]:
                 raise ValueError("supply at least one RDW input")
             if any(rows[family] for family in HEADERS):
                 _publish(db, root, work, rows)
             elif not previous and not db.execute("SELECT 1 FROM terminations LIMIT 1").fetchone():
+                if options:
+                    raise smf_intake.IntakeError(
+                        "No supported rows found. Inspect each input for unsupported types, missing sections "
+                        "or incomplete 70-1 splits. Supply complete 70-1, 72-3, 30-2/3/4/5 or 89-1 data.")
                 raise ValueError("no supported rows found")
         return _inventory(db)
 
@@ -674,6 +821,53 @@ def _prepare_intervals(work, model, phases):
     return target, totals, corrections, excluded, shifts, staggered, outside_members
 
 
+def _activity_coverage(report, endings, window=None):
+    """Displayed counts are source rows represented in the returned report."""
+    activity = report["historyActivity"]
+    terminations = endings.pop("terminationSelection")
+    activity.update(endings)
+    displayed = Counter(row["subtype"] for row in endings["terminations"])
+    info = report["provenance"]
+    stages = []
+    workload = None
+    for source in info["stages"]:
+        stage = source.copy()
+        stages.append(stage)
+        kind, subtype = key = source["type"], source["subtype"]
+        if key == (70, 1):
+            accepted = report.get("counts", {}).get("intervals", 0)
+            excluded = sum(info.get("excluded_intervals", {}).values())
+            stage.update(selected=accepted + excluded, displayed=accepted)
+        elif key in ((72, 3), (89, 1)):
+            family = "workloads" if kind == 72 else "products"
+            stage.update(selected=activity["counts"][family],
+                         displayed=sum(row["rows"] for row in activity[family]))
+            if kind == 72:
+                workload = stage
+        elif kind == 30 and subtype in (2, 3):
+            stage.update(selected=activity["jobSelection"][str(subtype)],
+                         displayed=activity["jobDisplay"][str(subtype)])
+            if not window and stage["stored"] is None:
+                stage["decoded"] = stage["stored"] = stage["selected"]
+        elif kind == 30 and subtype in (4, 5):
+            stage.update(selected=terminations.get(subtype, 0), displayed=displayed[subtype])
+        else:
+            stage.update(selected=0, displayed=0)
+    activity["stages"] = stages
+    reason = ""
+    if workload is None:
+        reason = ("No SMF 72-3 records in saved History. Import an RMF workload activity "
+                  "extract containing 72-3 for the same systems and hours.")
+    elif not workload["stored"]:
+        reason = "SMF 72-3 observed without saved class periods. Inspect and re-export complete records."
+    elif not workload["selected"] and window:
+        reason = (f"No SMF 72-3 periods start in the local window [{window['start']}, {window['end']}). "
+                  "Widen the model window or run automatic analysis on saved History.")
+    elif not workload["displayed"]:
+        reason = "No SMF 72-3 periods reached the hourly view. Check the window and query saved History again."
+    activity["workloadReason"] = reason
+
+
 def query_auto(root, output=None, *, scratch=None, summarize=None):
     """Analyze the observed roster. Studio may request activity even without 70-1."""
     root = _root(root)
@@ -690,7 +884,7 @@ def query_auto(root, output=None, *, scratch=None, summarize=None):
     if summarize:
         # Automatic queries cover the full capture, including activity outside 70-1 coverage.
         report["historyActivity"] = summarize(root, parts)
-        report["historyActivity"].update(endings)
+        _activity_coverage(report, endings)
     return report
 
 
@@ -704,7 +898,7 @@ def query(root, model, output=None, *, activity=None, scratch=None, summarize=No
     report = _query(root, info, parts, model, output, activity, scratch, phases=None)
     if summarize:
         report["historyActivity"] = summarize(root, parts, model["start"], model["end"])
-        report["historyActivity"].update(endings)
+        _activity_coverage(report, endings, model)
     return report
 
 
@@ -790,7 +984,8 @@ def main():
     add.add_argument("store")
     add.add_argument("inputs", nargs="+")
     add.add_argument("--map")
-    add.add_argument("--framing", choices=FRAMINGS, help="Stream RDW, blocked or spanned input, including gzip/zip")
+    add.add_argument("--framing", choices=FRAMINGS, default="auto",
+                     help="Auto-detect each member by default, or force a framing.")
     add.add_argument("--encoding", choices=ENCODINGS, help=AUTO_WARNING)
     commands.add_parser("inventory").add_argument("store")
     run = commands.add_parser("query")

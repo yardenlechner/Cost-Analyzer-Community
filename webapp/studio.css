@@ -2069,3 +2069,11 @@ dialog .head h2 {
 }
 #site-history form .stack { gap: 10px; }
 #history-settings { color: var(--muted); font-weight: 400; }
+.history-stages .cluster, .history-member {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.history-stages .cluster { gap: 4px 12px; }
+.history-stages summary { cursor: pointer; }

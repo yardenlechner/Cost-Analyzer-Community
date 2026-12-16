@@ -16,11 +16,16 @@ import gzip, json, struct, sys, zipfile
 from pathlib import Path
 from examples.make_late_input_demo import write
 from smf70 import iter_records
+from test_terse_smf import _file
 
 base = Path(sys.argv[1])
 capture, _, _, model, mapping, activity = write(base)
 with capture.open("rb") as stream:
     records = list(iter_records(stream))
+folder = base / "delivery"
+folder.mkdir()
+(folder / "file.TRS").write_bytes(_file(2, [*(b + 1 for b in records[0][4:]), 257]))
+(folder / "note.txt").write_text("exclude")
 def frame(payload, flag=0):
     return struct.pack(">HBB", len(payload)+4, flag, 0) + payload
 blocked = base / "blocked.gz"
@@ -29,7 +34,7 @@ archive = base / "spans.zip"
 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
     for n in [1, 3]:
         z.writestr(str(n), b"".join(frame(r[4:64], 1) + frame(r[64:], 2) for r in records[n::4]))
-print(json.dumps([blocked, archive, model, mapping, activity], default=str))
+print(json.dumps([blocked, archive, model, mapping, activity, folder], default=str))
 `, directory], {cwd: project}));
 }
 
@@ -60,7 +65,7 @@ async function session(browser, store, files, noDuckDB = false) {
     await at('#rail [data-act="nav:data"]').click();
     await at('main [data-act="nav:history"]').click();
     await at('#history-empty').waitFor();
-    const [blocked, archive, model, mapping, activity] = files;
+    const [blocked, archive, model, mapping, activity, folder] = files;
     const report = at('#history-report');
     const consent = at('#history-consent');
     const pick = at('#history-files');
@@ -76,15 +81,27 @@ async function session(browser, store, files, noDuckDB = false) {
       assert.ok(await at('#site-history').evaluate(el =>
         el.scrollWidth <= el.clientWidth && document.documentElement.scrollWidth <= window.innerWidth));
     }
-    await pick.setInputFiles({name: 'broken.rdw', mimeType: 'application/octet-stream', buffer: Buffer.from([0, 60, 0, 0, 1])});
+    await at('#history-picker').evaluate(picker => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([new Uint8Array([0, 60, 0, 0, 1])], 'broken.rdw'));
+      picker.dispatchEvent(new DragEvent('drop', {dataTransfer}));
+    });
+    assert.match(await at('#history-count').innerText(), /broken.rdw/);
     await inspect(422);
     assert.match(await at('#history-scan').innerText(), /Truncated/);
+    assert.match(await at('#history-scan').innerText(), /verified records.*Unread remainder/i);
     assert.doesNotMatch(await at('#history-scan').innerText(), /SITE RDW|binary transfer/i);
     assert.ok(await report.isHidden());
+    await at('#history-clear').click();
+    await at('#history-folder').setInputFiles(folder);
+    assert.match(await at('#history-count').innerText(), /1 file selected.*1 excluded/);
+    await inspect();
+    assert.match(await report.innerText(), /include SMF 72-3.*file.TRS.*PACK.*SMF 70-1/s);
+    await at('#history-clear').click();
     await pick.setInputFiles([blocked, archive]);
     await inspect();
     const preview = await report.innerText();
-    for (const detail of ['BDW', 'gzip', 'SDW', 'zip', '5,760 spanned', 'SMF 70-1', 'CP037', '2024-01-02']) {
+    for (const detail of ['File 2 · Member 2', 'Unread 0 bytes', 'Preview rows', 'BDW', 'gzip', 'SDW', 'zip', '5,760 spanned', 'SMF 70-1', 'CP037', '2024-01-02']) {
       assert.ok(preview.includes(detail), preview);
     }
     assert.equal(await consent.isChecked(), false);

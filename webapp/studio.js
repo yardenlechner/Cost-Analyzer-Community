@@ -1,6 +1,6 @@
 "use strict";
 // The classic tools and Studio share a validated report and a single tab.
-function createStudio({ native, clearWorkspace, openReport, openShift, showTool, visit }) {
+function createStudio({ native, clearWorkspace, openReport, openShift, showTool, visit, oneTime }) {
   const D = WorkbenchView,
     icons = studioIcons,
     demos = studioDemos;
@@ -90,7 +90,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     configuration: ["Configuration", "settings"],
     pricing: ["Costs and sources", "circle-dollar-sign"],
     jcl: ["Generate JCL", "database"],
-    raw: ["Analyze SMF files", "database"],
+    raw: [native ? "One-time analysis" : "Analyze SMF files", "database"],
     exports: ["Reports & export", "file-chart-column"],
     data: ["Data sources", "database"],
     ...(native ? {history: ["History", "clock"]} : {}),
@@ -324,7 +324,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   // Existing bookmarks address the live analysis tools. Keep dashboard paths distinct.
   const tools = {results: "overview", raw: "analyze", jcl: "jcl", validation: "validation",
     configuration: "configuration", pricing: "costs", exports: "reports"};
-  const toolGroups = [["data", "jcl", "raw"], ["configuration", "pricing"], ["reports", "exports"]];
+  const toolGroups = [["data", "jcl", ...(native ? [] : ["raw"])], ["configuration", "pricing"], ["reports", "exports"]];
   function toolNav() {
     const group = toolGroups.find(keys => keys.includes(s.view));
     if (!group) return "";
@@ -382,7 +382,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     if (session) $("#rail .railbase").append(session.cloneNode(true));
     $("#bar").innerHTML =
       `<div class="flex">${ib("toggle", "panel-left", "Toggle navigation")}<div class="mnav flex">${logo}Cost Analyzer</div><div class="crumb flex"><span class="divider"></span>Workspace ${ic("chevron-right")}<b>${views[s.view][0]}</b></div></div>
- <div class="flex">${sourceControl()}<span class="divider"></span>${btn("import", "Load data", "upload", native ? "btn" : "btn primary")}</div>
+ <div class="flex">${sourceControl()}<span class="divider"></span>${btn("import", native ? "Open report" : "Load data", "upload", native ? "btn" : "btn primary")}</div>
  <div class="bottombar">${["overview", "capacity", "costs", "reports"].map((k) => nav(k, k === "costs" ? "Costs" : null)).join("")}${btn("toggle", "More", "menu", "", "More")}</div>`;
     // A background analysis can refresh the header while the drawer is open.
     if (drawerOpener) drawerOpener = $(fromBottom ? '.bottombar [data-act="toggle"]' : '#bar [data-act="toggle"]');
@@ -466,8 +466,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   function loadSMF() {
     return native ? '<section class="panel pad between cluster">' +
       btn("nav:history", "Load SMF files", "upload", "btn primary") +
-      '<span class="small">Inspect files or analyze saved History. No site model required.</span>' +
-      link("import", "Saved reports & advanced options") + '</section>' : "";
+      '<span class="small">Inspect files or analyze saved History. No site model required.</span></section>' : "";
   }
   function overview() {
     const before = level(prev),
@@ -773,7 +772,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
       : btn("peak", "Go to peak", "trending-up", "btn compact");
   const tone = (n) => (n === null ? "neutral" : n > 0 ? "warn" : n < 0 ? "up" : "neutral");
   function localEvidence() {
-    return StudioEvidence({s, chosen, evidence, members: active(chosen, s.prod), esc, note, card, row,
+    return StudioEvidence({s, chosen, evidence, native, members: active(chosen, s.prod), esc, note, card, row,
       sel, btn, link, heading, hourSelect, scopeBar, scopeName, views, fmt});
   }
   function capacity() {
@@ -915,11 +914,32 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
         key === "products" ? "No product registrations" : "No hourly detail");
     return key === "jobs" && data.terminationCount ? summary + " · " + fmt(data.terminationCount) + " terminations" : summary;
   }
+  function stageSummary(data, analysis = false) {
+    if (!data.stages?.length) return "";
+    const stages = ["Observed", "Decoded", "Stored", ...(analysis ? ["Selected", "Displayed"] : [])];
+    return '<details class="history-stages"><summary>Record coverage by stage</summary>' +
+      '<p class="small">Whole library at the time of this result. Observed counts records across distinct sources, including overlaps. Decoded counts unique records. Stored counts rows. ' +
+      (analysis ? 'Selected counts rows in the analysis. Displayed counts rows represented in the returned detail before page filters, including accepted capacity intervals for 70-1. ' : '') +
+      'One record can produce several rows. A dash means unavailable.</p>' +
+      data.stages.map(item => {
+        const id = item.type + (item.subtype == null ? "" : "-" + item.subtype);
+        return '<div class="cluster"><b>SMF ' + esc(id) + '</b>' + stages.map(label =>
+          '<span>' + label + ' · ' + esc(fmt(item[label.toLowerCase()])) + '</span>').join("") + '</div>';
+      }).join("") + (data.stagesTruncated ? "<p>Additional types omitted.</p>" : "") + "</details>";
+  }
+  function workloadGap(data) {
+    if (data.workloadReason) return esc(data.workloadReason);
+    if (data.workloads.length) return "";
+    const missing = !data.inventoryTruncated && data.inventory &&
+      !data.inventory.some(item => item.type === 72 && item.subtype === 3);
+    return missing ? "No SMF 72-3 records in this library. Import SMF 72-3 for the same systems and hours as SMF 70-1." :
+      "No SMF 72-3 detail in this result. Inspect the source files and analyze saved records again to check coverage.";
+  }
   function inventorySummary(data) {
-    if (!data.inventory?.length) return "";
+    if (!data.inventory?.length) return stageSummary(data, true);
     const names = {"30-2": "Interval", "30-3": "Last interval", "30-4": "Step termination",
       "30-5": "Job termination", "70-1": "CPU", "72-3": "WLM", "89-1": "Product usage"};
-    return '<details><summary>Unique records · All saved dates</summary><p class="small">Counts by type and subtype cover the entire library. Only SMF 30-2 and 30-3 contribute job CPU. Termination records are counted separately.</p>' +
+    return stageSummary(data, true) + '<details><summary>Unique records · All saved dates</summary><p class="small">Counts by type and subtype cover the entire library. Only SMF 30-2 and 30-3 contribute job CPU. Termination records are counted separately.</p>' +
       data.inventory.map(r => {
         const id = r.type + (r.subtype == null ? "" : "-" + r.subtype);
         return row("SMF " + esc(id) + (names[id] ? " · " + names[id] : ""), fmt(r.records));
@@ -1017,6 +1037,8 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
       }
       const active = Object.entries(filters).filter(([, value]) => value);
       let matches = rows.filter(r => active.every(([field, value]) => token(r[field]) === value));
+      const filtered = matches.length;
+      const gap = key === "workloads" && workloadGap(data);
       if (group) matches = wholeSelection ? data.serviceTotals[group] : serviceTotals(matches);
       if (key === "jobs") matches.sort((a, b) => (b.cpu_seconds ?? -1) - (a.cpu_seconds ?? -1));
       const pages = Math.ceil(matches.length / size);
@@ -1032,6 +1054,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
           " totals are unavailable (—) for groups with overlapping intervals. Summing those intervals could count the same work twice.", true) : "") +
         (key === "jobs" && data.terminations?.length ? '<div><button type="button" class="link" id="show-terminations">View step and job terminations · ' +
           fmt(data.terminationCount ?? data.terminations.length) + '</button></div>' : "") +
+        (gap ? note("SMF 72-3 coverage", gap, true) : "") +
         peakControl(rows) + scope + (data.truncated[key] && !wholeSelection ? note("Partial activity table", "Showing " + fmt(rows.length) + " of " +
           fmt(data.groups[key]) + " hourly groups. Filters and rankings apply only to the displayed subset.", true) : "") +
         (rows.length ? '<div class="cluster">' + selectors.join("") +
@@ -1041,8 +1064,14 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
         '</h2>' + pager + '</div><p class="sub">' + family.description +
         (group ? " Each sysplex and policy has separate totals. A dash indicates an incomplete counter." : "") +
         '</p></div>' +
-        (matches.length ? activityTable(fields, matches, page) : '<p class="pad">' +
-            (wholeSelection ? "No service classes in this selection." : rows.length ? "No matching groups. Reset filters to see all available rows." : activityStatus(data, key)) + "</p>") +
+        (matches.length ? '<p class="pad small">Displaying ' + fmt(page * size + 1) + '–' +
+          fmt(Math.min((page + 1) * size, matches.length)) + ' of ' + fmt(matches.length) +
+          ' groups · ' + fmt(sum(matches.map(item => item.rows))) + ' source rows represented across these groups.</p>' +
+          activityTable(fields, matches, page) : '<p class="pad">' +
+            (!rows.length ? activityStatus(data, key) :
+              group && (wholeSelection || filtered) ? "No service classes match. Choose Hourly detail to include report classes." :
+              key === "workloads" ? "No SMF 72-3 groups match these filters. Reset filters to see available systems, hours and classes." :
+              "No matching groups. Reset filters to see all available rows.") + "</p>") +
         "</section>" + (key === "jobs" ? terminations() : "") + "</div>";
     }
     const body = document.createElement("div");
@@ -1123,7 +1152,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
          row("Partition measurements", "SMF 70-1") +
          row("Service classes", "SMF 72-3") +
          row("Jobs and started tasks", "SMF 30") +
-         link("import", "Prepare a new analysis") +
+         link(native ? "nav:history" : "import", "Prepare a new analysis") +
          "</div>",
    f
      ? sel(
@@ -1272,7 +1301,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
       heading("Data sources") +
       loadSMF() +
       (s.source === 3 ? historyActivity ? historySummary() : localEvidence().summary(true) : "") +
-      `<div class="grid equal"><section class="panel stack pad"><h2>Choose a workspace</h2>${sourceList()}${btn("import", "Load data", "upload", native ? "btn" : "btn primary")}</section>
+      `<div class="grid equal"><section class="panel stack pad"><h2>Choose a workspace</h2>${sourceList()}${native ? "" : btn("import", "Load data", "upload", "btn primary")}</section>
  <div class="stack">${card("Measurement coverage", row("Usage month", longMonth(s.m.usage)) + row("Measurement window", fmt(points.length) + " hours in model") + row("Complete CPC hours", fmt(level(points).n) + " of " + points.length) + row("Outside the model", fmt(s.m.expected_hours - points.length) + " hours") + row("First record", time(points[0]?.hour)) + row("Last record", time(points.at(-1)?.hour)) + row("Period rule", s.m.usage_period === "bmc" ? "2nd through 1st" : "Calendar month") + row("Pricing", s.source === 0 ? "Illustrative USD rates" : "No linked rates"), badge(level(points).n === s.m.expected_hours ? "Complete" : "Partial", level(points).n === s.m.expected_hours ? "up" : "warn"))}
  ${note("Local workspace", native && imported ?
    "Clearing this workspace removes file selections and results from this tab only. Saved History stays on disk and submitted History jobs continue." :
@@ -1440,18 +1469,10 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
         break;
       case "import":
         modal(
-          "Load data",
-          (native ? btn("nav:history", "Load SMF files", "upload", "btn primary") +
-            '<p class="small">Inspect captures or analyze saved History without a site model.</p>' : "") +
+          native ? "Open report" : "Load data",
           `<button class="drop" id="drop" data-act="choose">${mark("file-up")}<b>Open a saved report</b><span class="small">Drop a report ZIP or usage JSON here · Up to 128 MiB</span><span class="link">Browse files</span></button><label><input type="checkbox" id="includeActivity"> Include WLM and Job/STC identifiers from ZIP</label><label><input type="checkbox" id="includeBilling"> Include contract amounts and product charges from ZIP</label><p id="importStatus" role="status">Usage only by default. Optional evidence stays in Studio on this device. Usage JSON has no extra evidence. A successful import replaces all local files and analysis results in this tab.</p>` +
-            action(
-              "raw",
-              "database",
-              native ? "Advanced SMF analysis" : "Start with raw SMF files",
-              "Check records or add a site model for monthly usage.",
-              false,
-              1,
-            ) +
+            (native ? "" : action("raw", "database", "Start with raw SMF files",
+              "Check records or add a site model for monthly usage.", false, 1)) +
             link("switch", "Choose a demo instead"),
         );
         const target = $("#drop");
@@ -1666,6 +1687,9 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
         clearWorkspace();
         break;
       case "raw":
+        if (native) go("history");
+        else visit("analyze");
+        break;
       case "pricing":
       case "exports":
         visit(tools[a]);
@@ -1890,7 +1914,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   });
   window.addEventListener("beforeprint", draw);
   window.addEventListener("afterprint", draw);
-  const library = native && SiteHistory({esc, ic, badge, fmt, mountActivity, open(report, name, destination) {
+  const library = native && SiteHistory({esc, ic, badge, fmt, mountActivity, oneTime, stageSummary, open(report, name, destination) {
     const {historyActivity, ...capacity} = report;
     openReport(capacity, name, historyActivity ? {historyActivity} : undefined, true);
     go(destination);
@@ -1915,7 +1939,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
         toolNav() + "<h1>Local workspace</h1>" + loadSMF() +
         note("Monthly usage unavailable", esc(unavailable), true) +
         action("nav:results", "server", "Analysis results", "Review results and analysis inputs.") +
-        action("raw", "database", "Analyze files", "Add a site model for monthly usage.") +
+        (native ? "" : action("raw", "database", "Analyze files", "Add a site model for monthly usage.")) +
         card("Choose a synthetic demo", sourceList());
       document.title = "Local workspace · Cost Analyzer";
       return;

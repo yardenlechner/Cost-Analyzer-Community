@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import native_history
+from test_smf72 import synthetic72
 import site_store
 import test_native_history as history
 import test_intake_backend as intake
@@ -57,6 +58,30 @@ class HistoryAutoTest(unittest.TestCase):
         with patch.object(site_store, "check_history_engine", side_effect=OSError("sensitive detail")):
             self.assertNotIn("sensitive detail", self.call(route)["error"])
         self.assertFalse(self.store.exists())
+
+    @unittest.skipUnless(find_spec("duckdb"), "requires DuckDB")
+    def test_workload_absent_filtered_and_saved(self):
+        self.login()
+
+        def activity(job):
+            return self.call(history.API + "/" + job["id"] + "/capacity")["historyActivity"]
+
+        capacity = self.import_job(automatic(intake.SMF, history.MAP))
+        self.assertIn("No SMF 72-3", activity(capacity)["workloadReason"])
+        periods = ("smf", synthetic72() * 2)
+        mixed = self.import_job(automatic(periods, history.MAP))
+        self.assertEqual(mixed["inputs"][0]["members"][0]["rows"], {"72-3": 2})
+        full = activity(mixed)
+        self.assertEqual(full["workloadReason"], "")
+        self.assertIn(dict(type=72, subtype=3, observed=2, decoded=1, stored=2, selected=2, displayed=2),
+                      full["stages"])
+        replay = self.import_job(automatic(periods, history.MAP))
+        self.assertEqual(replay["inputs"][0]["rows"], {})
+        self.assertEqual(activity(replay)["stages"], full["stages"])
+        scoped = activity(history.HistoryTests.run_job(self, history.MODEL, query=True))
+        self.assertIn("Widen the model window", scoped["workloadReason"])
+        self.assertIn(dict(type=72, subtype=3, observed=2, decoded=1, stored=2, selected=0, displayed=0),
+                      scoped["stages"])
 
     @patch.object(site_store, "check_history_engine", new=lambda: None)
     def test_auto_validation(self):

@@ -88,6 +88,18 @@ class HistoryActivityTest(unittest.TestCase):
         self.assertIsNone(totals["class_name"])
         self.assertEqual(totals["importance"][0]["rows"], 64)
 
+    def test_selected_and_represented_subtypes(self):
+        self.ingest(COMMITTEE)
+        with patch.object(history_activity, "MAX_GROUPS", 1):
+            result = site_store.query_auto(self.root, summarize=history_activity.build)["historyActivity"]
+        self.assertEqual(result["workloadReason"], "")
+        self.assertIn(dict(type=72, subtype=3, observed=96, decoded=96, stored=96, selected=96, displayed=4),
+                      result["stages"])
+        self.assertIn(dict(type=89, subtype=1, observed=8, decoded=8, stored=8, selected=8, displayed=1),
+                      result["stages"])
+        self.assertIn(dict(type=30, subtype=2, observed=64, decoded=64, stored=64, selected=64, displayed=4),
+                      result["stages"])
+
     def test_service_totals_cover_full_window_without_reports(self):
         parts = self.ingest(COMMITTEE)
         with patch.object(history_activity, "MAX_GROUPS", 2):
