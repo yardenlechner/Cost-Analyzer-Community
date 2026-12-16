@@ -7,7 +7,31 @@ difference means the interval ACT exceeds the reported average. Equality is
 not an acceptance criterion. No value enters the capacity, pricing or billing
 pipeline.
 
-## Prepare the inputs
+## Convert a JES PRINT text file
+
+If you have a local UTF-8 export with ASA carriage controls in column one,
+run the optional converter first. Use a fresh output path. Supply the
+authoritative CPC identifier because the partition page omits it. Replace
+`CPC-A` with the value used by your decoder or mapping.
+
+```sh
+python rmf_partition_csv.py print.txt --cpc CPC-A > act.csv
+```
+
+The converter accepts one system and one writer partition per file. Each
+Partition Data Report must start with ASA `1`, a spaced report title and a
+page number on the same or next line. It expects the English system header
+with MM/DD/YYYY, HH.MM.SS local time and MM.SS.mmm interval, the MVS
+partition name, the MSU and capping headings, and one active writer CP
+row with numeric DEF and ACT. Other report pages and other partitions
+are ignored. Multiple writer rows, repeated starts, mixed writers, blank
+ACT or unsupported partition layouts fail with exit 2 before CSV output.
+Inspect the resulting row count against the expected intervals. An absent
+page cannot be recovered from text. Retain the original PRINT file locally.
+
+## Prepare CSV manually
+
+Use this path for screenshots or layouts outside the converter's scope.
 
 Use the CP row for the writer partition in the [IBM RMF Partition Data Report](https://www.ibm.com/docs/en/zos/3.1.0?topic=report-using-information-in-partition-data).
 Transcribe the MSU **ACT** column into a UTF-8 CSV with this exact header.
@@ -15,8 +39,7 @@ Exclude DEF, capping percentages, physical totals and specialty processors.
 Use the writer SID from the matching system metadata. A report can show other
 partitions, so never assign the report writer's SID to every row. Use one
 measurement interval per row. An aggregate report covering several samples
-cannot be split by copying the printed value. The command reads normalized
-CSV, without parsing report text or screenshots.
+cannot be split by copying the printed value. Both input paths produce the same CSV.
 
 Save this synthetic example as `act.csv`.
 
@@ -59,7 +82,7 @@ not reconstruct R4HA from ACT or independently validate either source.
 
 This supports investigation of M04, [comparing hourly MSUs to R4HA](https://docs.bmc.com/xwiki/bin/view/Mainframe/Ops/BMC-AMI-Cost-Management/bacostm264/Using/Generating-cost-analysis-reports/Working-with-the-Monthly-Reporting-tools/Drill-down-levels-for-Monthly-Summary-Reports/Comparing-average-hourly-MSUs-to-the-R4HA/),
 at the measurement interval level. The hourly dispatch estimate remains
-separate. Run `python -m unittest test_rmf_msu test_smf70` to check the
+separate. Run `python -m unittest test_rmf_partition_csv test_rmf_msu test_smf70` to check the
 synthetic comparison and decoder. Independent validation still needs a
 site-controlled RMF report, matching 70-1 records and the corresponding
 hourly product output. Keep all three local.
