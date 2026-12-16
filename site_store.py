@@ -19,6 +19,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import analyze
+import attribution
 from cost_analyzer import HEADERS, diagnostic
 import licensing
 import model_commands
@@ -36,7 +37,8 @@ import smf_intake
 
 FRAMINGS = ("auto", "rdw", "bdw", "sdw")
 ENCODINGS = ("auto", *smf_encoding.ENCODINGS)
-SUPPORTED = {"70-1", "30-2", "30-3", "72-3", "89-1"}
+MAX_TERMINATIONS = 5000
+SUPPORTED = {"70-1", "30-2", "30-3", "30-4", "30-5", "72-3", "89-1"}
 AUTO_WARNING = "Auto uses CP037. Encoding suggestions are informational. Select a different code page if needed."
 
 
@@ -84,6 +86,11 @@ CREATE TABLE IF NOT EXISTS unresolved (digest BLOB PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS writers (
     cpc TEXT, lpar TEXT, start TEXT, origin TEXT, PRIMARY KEY(cpc,lpar,start)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS terminations (
+    stamp TEXT NOT NULL, sid TEXT NOT NULL, job TEXT NOT NULL, job_id TEXT NOT NULL,
+    step TEXT NOT NULL, subtype INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS termination_time ON terminations(stamp);
 CREATE TABLE IF NOT EXISTS parts (path TEXT PRIMARY KEY, family TEXT, month TEXT);
 """
 
@@ -144,18 +151,84 @@ def _inventory(db):
     return dict(info, counts=dict(counts), sources=sources, unique_by_type=tally(by_type))
 
 
-def _snapshot(root):
+def _read_terminations(db, info, window):
+    """Report store-wide decoding coverage separately from the selected local window."""
+    observed = sum(row["records"] for row in info["unique_by_type"]
+                   if row["type"] == 30 and row["subtype"] in (4, 5))
+    available = selected = 0
+    rows = []
+    # Catalogs written before ending details were retained have inventory only.
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='terminations'").fetchone():
+        available = selected = db.execute("SELECT count(*) FROM terminations").fetchone()[0]
+        where, bounds = "", ()
+        if window:
+            where = " WHERE stamp >= ? AND stamp < ?"
+            bounds = tuple(licensing.local_time(window[key]).isoformat() for key in ("start", "end"))
+            selected = db.execute("SELECT count(*) FROM terminations" + where, bounds).fetchone()[0]
+        cursor = db.execute("SELECT stamp, sid, job, job_id, step, subtype FROM terminations" +
+                            where + " ORDER BY stamp, rowid LIMIT ?", (*bounds, MAX_TERMINATIONS))
+        fields = [field[0] for field in cursor.description]
+        rows = [dict(zip(fields, row)) for row in cursor]
+    return dict(terminations=rows, terminationsTruncated=selected > len(rows),
+                terminationInventory=observed, terminationAvailable=available, terminationCount=selected)
+
+
+def _snapshot(root, *, endings=None, window=None):
     index = root / "catalog.sqlite"
     if not index.is_file():
         raise ValueError("site store not found")
     with closing(sqlite3.connect(index)) as db:
         db.execute("BEGIN")
-        return _inventory(db), db.execute("SELECT path,family,month FROM parts").fetchall()
+        info = _inventory(db)
+        if endings is not None:
+            endings.update(_read_terminations(db, info, window))
+        return info, db.execute("SELECT path,family,month FROM parts").fetchall()
 
 
 def inventory(root):
     """Return a committed snapshot of source, record and decoded row counts."""
     return _snapshot(_root(root))[0]
+
+
+def _service_seconds(record, rows):
+    """Optional per-period GP observations, independent of capacity reconciliation."""
+    unknown = [None] * len(rows)
+    if not rows:
+        return unknown
+    first = rows[0]
+    if (first["class_type"] != "service" or smf72.name(record[18:22]) != "RMF"
+            or not first["policy_available"] or not first["activity_available"]
+            or not all(first[field] for field in ("policy", "class_name", "workload"))
+            or not 1 <= len(rows) <= 8
+            or {row["period"] for row in rows} != set(range(1, len(rows) + 1))):
+        return unknown
+    try:
+        attribution.interval_id(record, first["sid"], datetime.fromisoformat(first["interval_start_local"]),
+                                timedelta(milliseconds=first["duration_ms"]))
+        control = attribution.section_bytes(record, 1, 248)
+        # Validate the whole directory before retaining any part of a class.
+        measured = attribution.class_period_seconds(record, rows, control, require_measured=True)
+        return [float(seconds) for _, seconds in measured]
+    except ValueError:
+        return unknown
+
+
+def _record_termination(db, record, subtype):
+    """Keep identification only. Ending counters overlap the 30-2/3 intervals."""
+    if len(record) < 64:
+        return
+    try:
+        start, end = smf30.section(record, 32, 40)
+        ident = record[start:end]
+        stamp = smf30.stamp(record[10:14], record[6:10])
+        sid, job = smf30.text(record[14:18]), smf30.text(ident[:8])
+        step, job_id = smf30.text(ident[16:24]), smf30.text(ident[32:40])
+    except ValueError:
+        # Keep the record in inventory even when it has no usable identification.
+        return
+    if sid and (job or job_id):
+        db.execute("INSERT INTO terminations VALUES (?,?,?,?,?,?)",
+                   (stamp, sid, job, job_id, step, subtype))
 
 
 def _decode(record, assembler, db, origin):
@@ -175,8 +248,9 @@ def _decode(record, assembler, db, origin):
         if job:
             yield "jobs", tuple(job[k] for k in smf30.FIELDS)
     elif kind == 72:
-        for workload in smf72.parse_record(record):
-            yield "workloads", tuple(workload[k] for k in smf72.COLUMNS)
+        rows = smf72.parse_record(record)
+        for workload, seconds in zip(rows, _service_seconds(record, rows)):
+            yield "workloads", (*[workload[k] for k in smf72.COLUMNS], seconds)
     elif kind == 89:
         for row in smf89.rows(record):
             yield "registrations", row
@@ -231,6 +305,9 @@ def _append(db, path, mapping, writers, progress, options):
                     continue
             origin = f"{path.name} record {number}"
             try:
+                if key in ((30, 4), (30, 5)):
+                    _record_termination(db, record, key[1])
+                    continue
                 for family, row in _decode(record, assembler, db, origin):
                     writers[family].writerow(row)
                     counts[family] += 1
@@ -368,7 +445,7 @@ def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=N
                 for family, fields in HEADERS.items():
                     stream = stack.enter_context((work / (family + ".csv")).open("w", newline="", encoding="utf-8"))
                     writers[family] = csv.writer(stream)
-                    writers[family].writerow(fields)
+                    writers[family].writerow((*fields, "gp_seconds") if family == "workloads" else fields)
                 for number, path in enumerate(inputs, 1):
                     with _input_number(number):
                         rows.update(_append(db, Path(path), identity, writers, progress, options))
@@ -376,7 +453,7 @@ def ingest(root, inputs, mapping=None, progress=None, *, scratch=None, framing=N
                 raise ValueError("supply at least one RDW input")
             if any(rows[family] for family in HEADERS):
                 _publish(db, root, work, rows)
-            elif not previous:
+            elif not previous and not db.execute("SELECT 1 FROM terminations LIMIT 1").fetchone():
                 raise ValueError("no supported rows found")
         return _inventory(db)
 
@@ -398,7 +475,9 @@ def _select(root, parts, work, model, inferred=False):
                 if export:
                     (work / (family + ".csv")).write_text(",".join(fields) + "\n", encoding="utf-8")
                 continue
-            source = "FROM read_parquet(?, hive_partitioning=false) WHERE local_start >= ? AND local_start < ?"
+            # Older workload partitions predate the optional GP column.
+            union = ", union_by_name=true" if family == "workloads" else ""
+            source = f"FROM read_parquet(?, hive_partitioning=false{union}) WHERE local_start >= ? AND local_start < ?"
             if family == "intervals":
                 source += " ORDER BY cpc, lpar, local_start"
                 params = [files, start - early, end - early]
@@ -595,24 +674,38 @@ def _prepare_intervals(work, model, phases):
     return target, totals, corrections, excluded, shifts, staggered, outside_members
 
 
-def query_auto(root, output=None, *, scratch=None):
-    """Analyze the observed roster in one committed snapshot, or return None without 70-1."""
+def query_auto(root, output=None, *, scratch=None, summarize=None):
+    """Analyze the observed roster. Studio may request activity even without 70-1."""
     root = _root(root)
-    info, parts = _snapshot(root)
+    endings = {} if summarize else None
+    info, parts = _snapshot(root, endings=endings)
     inferred = _infer(root, parts)
     if inferred is None:
-        return None
-    model, phases = inferred
-    return _query(root, info, parts, model, output, None, scratch, phases=phases)
+        if summarize is None:
+            return None
+        report = dict(provenance=info)
+    else:
+        model, phases = inferred
+        report = _query(root, info, parts, model, output, None, scratch, phases=phases)
+    if summarize:
+        # Automatic queries cover the full capture, including activity outside 70-1 coverage.
+        report["historyActivity"] = summarize(root, parts)
+        report["historyActivity"].update(endings)
+    return report
 
 
-def query(root, model, output=None, *, activity=None, scratch=None):
+def query(root, model, output=None, *, activity=None, scratch=None, summarize=None):
     """Analyze a half-open local model window, optionally publishing a new report directory."""
     root = _root(root)
-    info, parts = _snapshot(root)
     if not isinstance(model, dict):
         _, model, _ = model_commands.load(Path(model))
-    return _query(root, info, parts, model, output, activity, scratch, phases=None)
+    endings = {} if summarize else None
+    info, parts = _snapshot(root, endings=endings, window=model)
+    report = _query(root, info, parts, model, output, activity, scratch, phases=None)
+    if summarize:
+        report["historyActivity"] = summarize(root, parts, model["start"], model["end"])
+        report["historyActivity"].update(endings)
+    return report
 
 
 def _query(root, info, parts, model, output, activity, scratch, *, phases):

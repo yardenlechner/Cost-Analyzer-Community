@@ -1,6 +1,7 @@
 """Authenticated Studio history. Only the explicit import endpoint appends site data."""
 from datetime import datetime, timezone
 from hashlib import sha256
+from heapq import nsmallest
 import json
 import os
 from pathlib import Path
@@ -11,12 +12,14 @@ import threading
 from time import monotonic, sleep
 from uuid import uuid4
 
+import history_activity
 import site_store
 from smf_intake import IntakeError
 
 
 JOB_ID = r"[0-9a-f]{32}"
 JSON = "application/json"
+MAX_INVENTORY_TYPES = 512
 # Windows readers can block replacement until the last open handle closes.
 # Share this across History instances. Never hold it during fsync or backoff.
 _metadata_lock = threading.Lock()
@@ -52,6 +55,20 @@ def _digest(path):
     return digest.hexdigest()
 
 
+def _activity_payload(report):
+    if "historyActivity" not in report:
+        return {}
+    # Inventory covers the whole snapshot, including records without decoded
+    # activity. Keep common SMF families visible when there are many subtypes.
+    inventory = report["provenance"]["unique_by_type"]
+    truncated = len(inventory) > MAX_INVENTORY_TYPES
+    if truncated:
+        inventory = nsmallest(MAX_INVENTORY_TYPES, inventory, key=lambda row: (
+            row["type"] not in (30, 70, 72, 89), row["subtype"] not in (1, 2, 3, 4, 5)))
+    return dict(historyActivity=dict(report["historyActivity"], inventory=inventory,
+                                     inventoryTruncated=truncated))
+
+
 def _controls(metadata, paths, query, inspect=False):
     if metadata.keys() - {"files", "intake", "autoAnalyze"} or (query and "intake" in metadata):
         raise ValueError
@@ -72,9 +89,13 @@ def _controls(metadata, paths, query, inspect=False):
             raise ValueError
     if inspect and controls:
         raise ValueError
-    if "autoAnalyze" in metadata and (inspect or query or type(metadata["autoAnalyze"]) is not bool
+    if "autoAnalyze" in metadata and (inspect or type(metadata["autoAnalyze"]) is not bool
                                       or (metadata["autoAnalyze"] and "model" in controls)):
         raise ValueError
+    if query and "autoAnalyze" in metadata:
+        if not metadata["autoAnalyze"] or controls:
+            raise ValueError
+        return inputs, controls, options
     if inspect or "intake" in metadata:
         options = {"framing": "auto", "encoding": "auto"} | options
         site_store.intake_options(**options)
@@ -203,10 +224,14 @@ class History:
                         job = self._read(match[1])
                 if job and not match[2]:
                     return handler.respond(200, json.dumps(job).encode(), JSON)
-                if job and job["status"] == "complete" and job.get("sha256"):
-                    path = self.jobs / (match[1] + ".capacity.json")
-                    if path.is_symlink() or not path.is_file() or _digest(path) != job.get("sha256"):
-                        return handler.respond(409, b"Saved capacity is missing or damaged. Query again.")
+                if job and job["status"] == "complete":
+                    activity_only = job.get("activityOnly")
+                    digest = job.get("activitySha256" if activity_only else "sha256")
+                    if not digest:
+                        return handler.respond(404, b"History entry has no report.")
+                    path = self.jobs / (match[1] + (".activity.json" if activity_only else ".capacity.json"))
+                    if path.is_symlink() or not path.is_file() or _digest(path) != digest:
+                        return handler.respond(409, b"Saved report is missing or damaged. Query again.")
                     return handler.respond(200, path, JSON)
             return handler.respond(404, b"History entry not found.")
         except OSError:
@@ -303,21 +328,31 @@ class History:
                     job.update(phase="Querying")
                     _save(path, job)
                 if job.get("autoAnalyze"):
-                    report = site_store.query_auto(self.root, None, scratch=scratch)
+                    report = site_store.query_auto(self.root, scratch=scratch, summarize=history_activity.build)
                     if report is None:
                         job.update(status="complete", phase="Imported")
                         return
                 else:
-                    report = site_store.query(self.root, scratch=scratch, **controls)
+                    report = site_store.query(self.root, scratch=scratch, summarize=history_activity.build,
+                                              **controls)
+                job["excludedSplits"] = report["provenance"]["counts"].get("incomplete_split_records", 0)
+                payload = _activity_payload(report)
+                if payload:
+                    job["activityCounts"] = payload["historyActivity"]["counts"]
+                if "capacity" not in report:
+                    activity = self.jobs / (job["id"] + ".activity.json")
+                    _save(activity, payload)
+                    job.update(status="complete", phase="Imported" if inputs else "Complete",
+                               activityOnly=True, activitySha256=_digest(activity))
+                    return
                 job["basis"] = report["capacity"].get("basis", "")
                 job["partialCoverage"] = any(
                     row["observed"] < row["expected"] for month in report["monthly"]
                     for row in month["rows"] if row["product"] is None)
-                job["excludedSplits"] = report["provenance"]["counts"].get("incomplete_split_records", 0)
                 job.update(phase="Saving")
                 _save(path, job)
                 capacity = self.jobs / (job["id"] + ".capacity.json")
-                _save(capacity, dict(report["capacity"], monthly=report["monthly"]))
+                _save(capacity, dict(report["capacity"], monthly=report["monthly"], **payload))
                 job.update(status="complete", phase="Complete", sha256=_digest(capacity))
             except Exception as exc:
                 if job["imported"] and job.get("autoAnalyze"):

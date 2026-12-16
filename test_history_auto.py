@@ -26,6 +26,15 @@ class HistoryAutoTest(unittest.TestCase):
     login = history.HistoryTests.login
     import_job = intake.PreviewTest.import_job
 
+    def test_inventory_bound_preserves_job_subtypes(self):
+        inventory = [dict(type=1, subtype=n, records=1) for n in range(native_history.MAX_INVENTORY_TYPES)]
+        inventory.append(dict(type=30, subtype=5, records=4))
+        report = dict(historyActivity={}, provenance=dict(unique_by_type=inventory))
+        activity = native_history._activity_payload(report)["historyActivity"]
+        self.assertTrue(activity["inventoryTruncated"])
+        self.assertEqual(len(activity["inventory"]), native_history.MAX_INVENTORY_TYPES)
+        self.assertIn(inventory[-1], activity["inventory"])
+
     def test_preflight_is_authenticated_read_only_and_optional_for_inspection(self):
         route = history.API + "/preflight"
         self.call(route, expected=401)
@@ -55,6 +64,42 @@ class HistoryAutoTest(unittest.TestCase):
         self.call(history.API, automatic(intake.SMF, history.MODEL), 400)
         self.call(intake.PREVIEW, automatic(intake.SMF), 400)
         self.call(history.API + "/query", automatic(intake.SMF), 400)
+        for item in (history.MODEL, history.MAP, intake.SMF, ("activity", b"")):
+            self.call(history.API + "/query", history.frame(item, auto=True), 400)
+
+    @unittest.skipUnless(find_spec("duckdb"), "requires DuckDB")
+    def test_activity_without_capacity_then_saved_query_and_window(self):
+        self.login()
+        evidence = ("smf", (history.EX / "evidence89.rdw").read_bytes())
+        job = self.import_job(automatic(evidence, history.MAP))
+        self.assertEqual(job["phase"], "Imported", job)
+        self.assertTrue(job["activityOnly"])
+        self.assertNotIn("sha256", job)
+        self.assertIsNone(site_store.query_auto(self.store))
+        endpoint = history.API + "/" + job["id"] + "/capacity"
+        data = self.call(endpoint)
+        self.assertEqual(set(data), {"historyActivity"})
+        summary = data["historyActivity"]
+        self.assertEqual(summary["inventory"], [{"type": 89, "subtype": 1, "records": 12}])
+        self.assertEqual(summary["counts"], job["activityCounts"])
+        self.assertEqual(summary["counts"]["products"], 12)
+        self.assertTrue(summary["products"])
+        self.assertNotIn("historyActivity", self.call()["jobs"][0])
+        saved = history.HistoryTests.run_job(self, query=True, auto=True)
+        self.assertFalse(saved["imported"])
+        self.assertEqual(self.call(history.API + "/" + saved["id"] + "/capacity"), data)
+        combined = self.import_job(automatic(intake.SMF, history.MAP))
+        self.assertEqual(combined["phase"], "Complete", combined)
+        self.assertEqual(combined["activityCounts"], summary["counts"])
+        self.assertEqual(self.call(endpoint), data)
+        model = dict(json.loads(history.MODEL[1]), end="2025-01-10T09:00:00")
+        scoped = history.HistoryTests.run_job(self, ("model", json.dumps(model).encode()), query=True)
+        result = self.call(history.API + "/" + scoped["id"] + "/capacity")
+        self.assertTrue(result["hours"])
+        self.assertEqual({r["hour"] for r in result["historyActivity"]["products"]}, {model["start"]})
+        self.assertLess(scoped["activityCounts"]["products"], 12)
+        (self.jobs / (job["id"] + ".activity.json")).write_bytes(b"{}")
+        self.call(endpoint, expected=409)
 
     @patch.object(site_store, "check_history_engine", new=lambda: None)
     def test_retry_during_polling_and_recovery(self):

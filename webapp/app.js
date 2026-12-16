@@ -814,6 +814,8 @@
     title.focus();
   }
   function savedUsageNotice({studioEvidence}, fallback) {
+    if (studioEvidence?.historyActivity)
+      return "Analysis results show usage only. Studio’s Workloads and Jobs & STCs tabs show the History inventory and any available activity identifiers.";
     return studioEvidence?.activity || studioEvidence?.billing ?
       "Analysis results show usage only. Studio retains any optional evidence loaded in this tab." :
       fallback;
