@@ -175,6 +175,12 @@ def _nested(frame):
 # Offsets include the missing RDW. The type 30 directory also contains
 # continuation counters, so it cannot be walked at a constant stride.
 _TYPE30 = (*range(24, 104, 8), 112, 120, 128, 140, 152, 164, 176, 184)
+# SMF30SOF for versions 1–3. Skip counts for subsequent records.
+_TYPE30_DIRECTORIES = {
+    192: _TYPE30,
+    219: _TYPE30 + (192, 204),
+    228: _TYPE30 + (192, 204, 220),
+}
 
 
 def _stripped_header(prefix):
@@ -231,8 +237,14 @@ def _inferred_payload(source, prefix, *, strict=False):
         if strict and header_end != 80:
             raise IntakeError("Unsupported type 89 header length.")
     elif kind == 30 and subtype in (1, 2, 3, 4, 5):
-        header_end = 192
-        positions = _TYPE30
+        # SMF30SOF includes the missing RDW. Auto validates the synthetic
+        # zero-offset exception below. Digest-verified restore also allows it.
+        header_end = int.from_bytes(prefix[20:24], 'big')
+        if header_end == 0 and (not strict or prefix[:10] == b'\x00\x1e' + bytes(8)):
+            header_end = 192
+        if header_end not in _TYPE30_DIRECTORIES:
+            raise IntakeError("Unsupported type 30 subsystem offset.")
+        positions = _TYPE30_DIRECTORIES[header_end]
     else:
         raise IntakeError("Unsupported stripped SMF layout. " + HINT)
     if len(positions) < 2 or header_end > 65535:
@@ -243,6 +255,8 @@ def _inferred_payload(source, prefix, *, strict=False):
     spans = []
     for pos in positions:
         offset, size, number = struct.unpack_from('>IHH', header, pos-4)
+        if kind == 30 and pos == 220 and number > 1:
+            raise IntakeError("Multiple type 30 container sections.")
         # SMF30ALN covers all variable-length accounting fields.
         end = offset + (size if kind == 30 and pos == 64 else size*number)
         if number:
