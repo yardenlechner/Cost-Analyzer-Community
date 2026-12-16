@@ -54,6 +54,7 @@ class JesPrintTests(unittest.TestCase):
     def test_ambiguous_or_missing_pages(self):
         for bad in ['', PAGE * 2, PAGE + PAGE.replace('DM01', 'DM02'),
                     PAGE + PAGE.replace('DEMOA1', 'DEMOA2'),
+                    PAGE.replace('DEMOA1', 'PHYSICAL'),
                     PAGE + next(line for line in PAGE.splitlines() if '0DEMOA1' in line),
                     PAGE.replace('01/10', '02/30'), PAGE.replace('14.59.999', '00.00.000'),
                     PAGE.replace('TIME 08', 'TIME 25'), PAGE.replace('0DEMOA1', '0OTHER'),

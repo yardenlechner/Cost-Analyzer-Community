@@ -37,6 +37,8 @@ def partition(lines):
     if not page < system < clock < writer < banner < msu < columns:
         raise ValueError('unexpected order of partition report fields')
     lpar = name[1]
+    if lpar == 'PHYSICAL':
+        raise ValueError('PHYSICAL is reserved and cannot identify a writer partition')
     rows = [line for line in lines[columns + 1:] if line.split(' ')[0] == lpar]
     if len(rows) != 1:
         raise ValueError(f'expected one writer row for {lpar}, found {len(rows)}')
