@@ -6,7 +6,7 @@ History checks DuckDB in the running Studio process before uploading an import o
 
 ## Check a delivery
 
-1. Choose files of any name or choose a folder. Dropping files replaces the selection. Folder selection includes subfolders and filters for `.smf`, `.rdw`, `.bdw`, `.sdw`, `.gz`, `.gzip`, `.zip`, `.trs` and `.terse`. Check the count and total size.
+1. Choose files of any name or choose a folder. Dropping files replaces the selection. Folder selection includes subfolders and filters for `.raw`, `.lengths`, `.normalized.sha256`, `.smf`, `.rdw`, `.bdw`, `.sdw`, `.gz`, `.gzip`, `.zip`, `.trs` and `.terse`. Check the count and total size.
 2. Choose **Inspect files** for an optional full scan without a model or a catalog entry. Check framing, compression, record and span counts, header date range and types. Blank synthetic timestamps can leave dates unavailable. Inspect checks each member through EOF and previews supported decoders without a SID map or deduplication. Check the reported type counts, layouts, preview rows and any decoder issues. A verified stream may contain inventory-only records or unusable measurements. A date range alone cannot establish continuous coverage.
 3. Look for 70-1 for capacity, 89-1 for registrations, 30-2/3 for jobs and 72-3 for workloads. Other types count in the inventory. A new store needs at least one decoded row. [History queries](STORE.md#query-scope) focus on capacity and usage.
 4. In **Advanced settings**, override framing only if confirmed at the source. Auto checks each stream separately. **Auto (CP037)** always decodes as CP037. Suggestions use sampled names from up to 256 relevant records per file. Common identifiers can look identical under multiple code pages. Confirm the source encoding before selecting CP037, CP500, CP1047, CP424 or CP1140. Overrides cover the entire selection.
@@ -54,7 +54,7 @@ If **Workloads** is empty, check 72-3 first. Capacity records alone cannot suppl
 
 For a variable-length SMF data set, use Zowe CLI download **record mode** (`--record`) where supported. z/OSMF supplies a four-byte big-endian payload length before each record, excluding the prefix itself. History **Auto** and `site_store.py ingest --framing auto` accept this stream and normalize each verified record to RDW. Select the file directly or use a supported folder extension such as `.smf`. A truncated payload or a framing change within a stream invalidates the import. Do not force RDW for this format or use the browser-only raw counter.
 
-Zowe `--binary` can concatenate data-set records without length prefixes. It is suitable for copying a byte stream that already contains descriptors, such as a previously framed USS file. For FTP, select binary mode and verify `SITE RDW` succeeded on the same control connection as `RETR`. A missing boundary cannot be inferred safely by changing the file extension. For sequential AMATERSE PACK v2 or SPACK v5, transfer the compressed file in binary mode with its FB 1024 blocks intact. See [TERSE formats and recovery](TERSE.md) for supported headers and limits. For unsupported packed formats, including native binary SPACK, run AMATERSE UNPACK on z/OS into a **new** data set. Verify SYSPRINT, RECFM and LRECL before transferring the restored records with boundaries preserved. Compare against a trusted source. TERSE alone cannot establish integrity.
+Zowe `--binary` can concatenate data-set records without length prefixes. It is suitable for copying a byte stream that already contains descriptors, such as a previously framed USS file. For FTP, select binary mode and verify `SITE RDW` succeeded on the same control connection as `RETR`. A missing boundary cannot be inferred safely by changing the file extension. For sequential AMATERSE PACK v2 or SPACK v5, transfer the compressed file in binary mode with its FB 1024 records intact. Auto accepts either plain records or a four-byte RDW on every compressed record. See [TERSE formats and recovery](TERSE.md) for supported headers and limits. For unsupported packed formats, including native binary SPACK, run AMATERSE UNPACK on z/OS into a **new** data set. Verify SYSPRINT, RECFM and LRECL before transferring the restored records with boundaries preserved. Compare against a trusted source. TERSE alone cannot establish integrity.
 
 ## Automatic capacity analysis
 
@@ -62,7 +62,7 @@ Studio uses all stored 70-1 measurements in the current library. It infers a fix
 
 History aligns nominal interval starts within two seconds of a grid boundary. Durations must be within 2.1 seconds of a whole-minute interval that divides an hour. For exploratory automatic analysis only, a consistent displacement of up to 29 seconds requires a single regular cadence and phase, at least three adjacent pairs per CPC and LPAR, and a matching neighbor for each shifted reading. Review reported shifts and excluded partial or irregular readings. The automatic window is limited to 1,098 days and two million expanded LPAR grid slots. The original stored timestamps and durations are retained. Automatic analysis weights each reading by its nominal duration, including mixed 15-minute and 30-minute intervals. On an inferred 15-minute grid, consecutive 30-minute readings from the same partition starting at :15 or :45 contribute to the two quarters they cover. This exploratory weighting is disclosed in the report. Isolated staggered readings stay excluded. An explicit site model restricts the roster and requires one cadence. Ambiguous overlaps fail analysis. Review partial coverage, alignment notices and inferred membership before using a peak. Product eligibility, costs and billing require independent inputs and verification.
 
-Keep every piece of a split measurement together. History checks section positions and repeated controls before decoding a measurement. It counts excluded incomplete pieces and allows a later complete capture to be imported. A new library still requires a usable row. If a binary SITE RDW transfer has segment flags, use Auto. If Auto cannot recover a stripped capture, repeat the transfer with SITE RDW enabled in the same binary session. A passive connection may help if the active data connection times out.
+Keep every piece of a split measurement together. History checks section positions and repeated controls before decoding a measurement. It counts excluded incomplete pieces and allows a later complete capture to be imported. A new library still requires a usable row. If a binary SITE RDW transfer has segment flags, use Auto. If Auto cannot recover a stripped capture and [trusted controls](#verified-recovery-in-history) are unavailable, repeat the transfer with SITE RDW enabled in the same binary session. A passive connection may help if the active data connection times out.
 
 ## Size, privacy and integrity
 
@@ -90,11 +90,27 @@ The CLI defaults to `--framing auto` for both commands. The standalone inspectio
 
 Prefer a [fresh binary transfer](SMF-GETTING-STARTED.md). Verify that the z/OS FTP server accepted `SITE RDW` on the same control connection as `RETR`. For SFTP, preserve descriptors in the export before transfer. Avoid text conversion or padding.
 
-History **Auto** and `site_store.py ingest --framing auto` can read a binary transfer with the RDWs removed, including gzip and ZIP members. Look for **Stripped RDW (inferred)**. Each member must consist entirely of supported layouts (dump records 2 and 3, 30 subtypes 1–6, 70-1/2, 72-3 and 89-1/2). The reader uses fixed dump header lengths and internal section directories from byte zero through EOF. An unknown layout, inconsistent section boundaries or trailing bytes invalidate the import. It never searches ahead for the next header.
+History **Auto** and `site_store.py ingest --framing auto` can read a binary transfer with the RDWs removed, including gzip and ZIP members. Look for **Stripped RDW (inferred)**. Each member must consist entirely of supported layouts (dump records 2 and 3, 30 subtypes 1–6, 70-1/2, 72-3, 89-1/2 and 113-1/2). The reader uses fixed dump header lengths and internal section directories from byte zero through EOF. An unknown layout, inconsistent section boundaries or trailing bytes invalidate the import. It never searches ahead for the next header.
 
 For Type 30, the [IBM section directory](https://www.ibm.com/docs/en/zos/3.1.0?topic=rm-headerself-defining-section-17) must place the subsystem at offset 192, 219, 228 or 240 (versions 1–4), counting the missing four-byte RDW. Active sections must be contiguous. Versions 2–4 include crypto and NNPI counter entries. Versions 3–4 also allow one container section. Version 4 adds an LE statistics entry. Subtype 6 is inventory only. Entries with a zero count and counts for subsequent records do not contribute to the current record length.
 
+For type 113 subtypes 1 and 2, the [IBM header](https://www.ibm.com/docs/en/zos/3.2.0?topic=mapping-header-section) must specify `SMF113SDL=24` at offset 26. The [three directory entries](https://www.ibm.com/docs/en/zos/2.5.0?topic=rm-self-defining-section-based-address-smf-record-type-113-length-header-section-1) at offsets 28, 36 and 44 must describe one nonempty subsystem, identification and data section each, contiguous in that order starting at offset 52. All offsets include the missing RDW. History counts these records in inventory only.
+
 The reconstructed stream contains whole logical records. Original blocks and physical spans cannot be recovered. Inference cannot detect all changes to payload bytes or missing whole records. Compare against a trusted original whenever possible.
+
+### Verified recovery in History
+
+If you have trusted record lengths and a digest, select these three files together in **History** with framing set to **Auto**. Use the same filename stem for all three. When selecting a folder, keep each set in one directory.
+
+| Example file | Contents |
+| --- | --- |
+| `capture.raw` | Uncompressed binary payloads in original logical record order, with RDWs removed. |
+| `capture.lengths` | One decimal length per line, including the four-byte RDW, 18–65,535 bytes per record. Maximum file size 16 MiB. |
+| `capture.normalized.sha256` | SHA-256 of the original ordered, unblocked whole RDWs after reassembling spans. Supply 64 ASCII hex digits with an optional final newline. Omit filenames. |
+
+Choose **Inspect files** and look for **Verified RDW recovery**. The controls provide the boundaries even when a layout is unknown. History stages a reconstructed copy, checks that the lengths cover the entire input and verifies the digest before inspection or import. Allow disk space for this additional copy. Incomplete or duplicate control sets and mismatches stop the operation. A lone `.raw` file still uses normal framing detection. One-time analysis cannot use recovery controls.
+
+### Command-line recovery
 
 For an uncompressed binary copy with RDWs stripped, inspect possible header offsets in the first MiB. These guesses cannot establish boundaries.
 

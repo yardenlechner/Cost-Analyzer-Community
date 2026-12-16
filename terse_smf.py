@@ -10,6 +10,7 @@ import io
 import struct
 
 _HEADER = struct.Struct('>BBHBBHI')
+_FB_RDW = b'\x04\x04\0\0'  # 1024 payload bytes plus a four-byte descriptor
 _MARK = 257
 _FIRST = 258
 _SIZE = 4096
@@ -21,6 +22,8 @@ class TerseError(ValueError):
 
 def compression(prefix: bytes):
     """Identify supported formats by header fields, independent of filename."""
+    if prefix.startswith(_FB_RDW):
+        prefix = prefix[4:]
     if len(prefix) < _HEADER.size:
         return None
     version, variable, short, flags, ratio, block, long = _HEADER.unpack_from(prefix)
@@ -203,19 +206,35 @@ class _Reader(io.RawIOBase):
         super().close()
 
 
-def _exact(source, count):
+def _exact(source, count, label='header'):
     parts = bytearray()
     while len(parts) < count:
         part = source.read(count - len(parts))
         if not part:
-            raise TerseError('Truncated TERSE header.')
+            raise TerseError(f'Truncated TERSE {label}.')
         parts.extend(part)
     return bytes(parts)
 
 
+def _fb_records(source):
+    """First descriptor already consumed. Strip only complete FB 1024 records."""
+    while True:
+        yield _exact(source, 1024, 'FB 1024 record')
+        first = source.read(1)
+        if not first:
+            return
+        if first + _exact(source, 3, 'transport RDW') != _FB_RDW:
+            raise TerseError('Invalid TERSE transport RDW. Expected a whole FB 1024 record.')
+
+
 def open_terse(source):
     """Return a buffered binary reader. The caller owns the input stream."""
-    header = _exact(source, _HEADER.size)
+    first = _exact(source, 4)
+    if first == _FB_RDW:
+        source = io.BufferedReader(_Reader(_fb_records(source)))
+        header = _exact(source, _HEADER.size)
+    else:
+        header = first + _exact(source, _HEADER.size - 4)
     method = compression(header)
     if not method:
         raise TerseError('Invalid TERSE header or unsupported data set. Use sequential PACK or SPACK.')

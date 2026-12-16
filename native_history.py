@@ -14,7 +14,7 @@ from uuid import uuid4
 
 import history_activity
 import site_store
-from smf_intake import IntakeError
+from smf_intake import IntakeError, restore
 
 
 JOB_ID = r"[0-9a-f]{32}"
@@ -110,6 +110,60 @@ def _controls(metadata, paths, query, inspect=False):
     if not (inputs or query) or ("model" not in controls and (not options or "activity" in controls)):
         raise ValueError
     return inputs, controls, options
+
+
+_RECOVERY_NAME = re.compile(r"([^/\\\x00]*)\.(raw|lengths|normalized\.sha256)", re.I)
+_RECOVERY_HINT = ("Select exactly one matching .raw, .lengths and .normalized.sha256 "
+                  "per recovery set. Use Auto framing.")
+
+
+def _recover(metadata, paths, inputs, options, directory):
+    """Use descriptor names only for grouping. Never open a client-supplied path."""
+    groups = {}
+    sidecars = set()
+    for item, path in zip(metadata["files"], paths):
+        if item["key"] != "smf":
+            continue
+        name = item.get("name", "")
+        if not isinstance(name, str):
+            raise ValueError
+        if name.lower().endswith((".lengths", ".normalized.sha256")):
+            sidecars.add(path)
+        match = _RECOVERY_NAME.fullmatch(name)
+        if match:
+            groups.setdefault(match[1], {}).setdefault(match[2].lower(), []).append(path)
+        elif path in sidecars:
+            raise IntakeError(_RECOVERY_HINT)
+    if not sidecars:
+        return []
+    if options.get("framing") != "auto":
+        raise IntakeError(_RECOVERY_HINT)
+    inputs[:] = [path for path in inputs if path not in sidecars]
+    pairs = {}
+    for stem, group in groups.items():
+        if group.keys() == {"raw"}:
+            continue
+        if not stem or len(group) != 3 or any(len(parts) != 1 for parts in group.values()):
+            raise IntakeError(_RECOVERY_HINT)
+        lengths, digest = group["lengths"][0], group["normalized.sha256"][0]
+        if lengths.stat().st_size > 16 * 1024**2 or digest.stat().st_size > 66:
+            raise IntakeError("Recovery limits are 16 MiB for lengths and 64 hex digits for SHA-256.")
+        pairs[group["raw"][0]] = lengths, digest
+    # Use the same ownership markers as import scratch for interrupted uploads.
+    token = uuid4().hex
+    (directory / (".owner-" + token)).touch(exist_ok=False)
+    scratch = directory / (".scratch-" + token)
+    scratch.mkdir(mode=0o700)
+    verified = []
+    for index, path in enumerate(inputs):
+        if path in pairs:
+            lengths, digest = pairs[path]
+            output = scratch / f"{index}.rdw"
+            expected = digest.read_bytes().decode("ascii").removesuffix("\n").removesuffix("\r")
+            restore(path, output, expected, lengths)
+            inputs[index] = output
+            verified.append(index)
+    return verified
 
 
 ENGINE_UNAVAILABLE = (
@@ -256,7 +310,10 @@ class History:
                 with TemporaryDirectory(prefix="studio-inspect-") as directory:
                     metadata, paths = stage(handler.rfile, length, Path(directory))
                     inputs, _, options = _controls(metadata, paths, False, inspect=True)
+                    verified = _recover(metadata, paths, inputs, options, Path(directory))
                     preview = site_store.inspect_inputs(inputs, **options)
+                    for index in verified:
+                        preview["files"][index]["restored"] = True
                 return handler.respond(200, json.dumps(preview).encode(), JSON)
             # Direct clients can skip GET preflight. Refuse before staging any bytes.
             try:
@@ -269,10 +326,13 @@ class History:
             self.upload.mkdir(mode=0o700)
             metadata, paths = stage(handler.rfile, length, self.upload)
             inputs, controls, options = _controls(metadata, paths, handler.route().endswith("/query"))
+            verified = _recover(metadata, paths, inputs, options, self.upload)
             job = dict(id=uuid4().hex, created=datetime.now(timezone.utc).isoformat(),
                        status="running", phase="Importing" if inputs else "Querying",
                        files=len(inputs), bytes=0, totalBytes=sum(p.stat().st_size for p in inputs),
                        records=0, duplicates=0, error="", imported=False)
+            if verified:
+                job["restored"] = len(verified)
             if options:
                 job["intake"] = site_store.intake_options(**options)
             if metadata.get("autoAnalyze"):
