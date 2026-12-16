@@ -1,6 +1,6 @@
 # Inspect and import SMF on this workstation
 
-[Start local Studio](SITE-INSTALL.md) with `python start.py --store ../site-history`. Use a private directory for one site, SID map and EBCDIC code page. Sign in at the printed loopback address and open **History** or **Data sources → Import SMF in History**. The browser-only edition has no History. One-time **Analyze SMF files** uses a separate route with an 8 GiB native request ceiling and its own input limits.
+[Start local Studio](SITE-INSTALL.md) with `python start.py --store ../site-history`. Use a private directory for one site, SID map and EBCDIC code page. Sign in at the printed loopback address and open **Load SMF files** on Overview or Data sources, or use **History**. The browser-only edition has no History. One-time **Analyze SMF files** uses a separate route with an 8 GiB native request ceiling and its own input limits.
 
 History checks DuckDB in the running Studio process before uploading an import or query. If the check fails, **Inspect files** still works. Activate the project environment and run `python -m pip install -r requirements.txt` using your approved package source. Verify with `python start.py --check-site` and restart Studio from the same environment and store. On Windows you can use the full path to the environment’s `Scripts\python.exe` for every command to avoid accidentally launching a different interpreter.
 
@@ -9,9 +9,30 @@ History checks DuckDB in the running Studio process before uploading an import o
 1. Choose files of any name or choose a folder. Folder selection includes subfolders and filters for `.smf`, `.rdw`, `.bdw`, `.sdw`, `.gz` and `.zip`. Check the count and total size.
 2. Choose **Inspect files** for an optional full scan without a model or a catalog entry. Check framing, compression, record and span counts, header date range and types. Blank synthetic timestamps can leave dates unavailable. These are header observations before deduplication. Import still has to decode the sections. A date range alone cannot establish continuous coverage.
 3. Look for 70-1 for capacity, 89-1 for registrations, 30-2/3 for jobs and 72-3 for workloads. Other types count in the inventory. A new store needs at least one decoded row. [History queries](STORE.md#query-scope) focus on capacity and usage.
-4. In **Advanced settings & transfer tips**, override framing only if confirmed at the source. Auto checks each stream separately. **Auto (CP037)** always decodes as CP037. Suggestions use sampled names from up to 256 relevant records per file. Common identifiers can look identical under multiple code pages. Confirm the source encoding before selecting CP037, CP500, CP1047, CP424 or CP1140. Overrides cover the entire selection.
+4. In **Advanced settings**, override framing only if confirmed at the source. Auto checks each stream separately. **Auto (CP037)** always decodes as CP037. Suggestions use sampled names from up to 256 relevant records per file. Common identifiers can look identical under multiple code pages. Confirm the source encoding before selecting CP037, CP500, CP1047, CP424 or CP1140. Overrides cover the entire selection.
 5. If native identities are insufficient, supply a UTF-8 CSV with header `sid,cpc,lpar` and one row per 70-1 writer SID. Reuse the same mapping on every import, including a consistent choice to omit it. Confirm local storage and choose **Import and analyze**. Leave the model blank for automatic capacity analysis. To save records without analysis, check **Import only**. Manual hourly activity requires a model.
-6. Follow **Saved results**. **Imported** means records are ready for **Use saved records only** with a model. **Complete** lets you open a result. If only analysis failed, correct the model or activity and query again. A failed import leaves the previous committed snapshot available.
+6. Follow **Saved results**. After import, **Use saved records only** works with or without a model. **Complete** lets you open a result. If only analysis failed, correct the model or activity and query again. A failed import leaves the previous committed snapshot available.
+
+## One import for capacity and activity
+
+In local Studio select **Load SMF files**, choose a file or folder, confirm local storage and choose **Import and analyze**. Leave the model blank. Under **Saved results**, select **Open in Studio**. The Overview card **Captured activity** shows decoded row counts and links to the available tables. Expand **Unique records** for the deduplicated record inventory across all saved dates. These counts can differ because one record may contain several periods or no usable measurement.
+
+Already imported a capture with an earlier release? Start the updated Studio against the same store, select **History → Use saved records only**, leave the model blank and choose **Analyze saved records**. Open the new result. Older results remain snapshots. Adding captures extends the same library and overlapping identical records are deduplicated.
+
+| View | Source and scope |
+| --- | --- |
+| Capacity and Trends | SMF 70-1. Check the inferred roster, missing intervals and month coverage. |
+| Workloads | SMF 72-3. Select a local hour and SID, or group service measurements by workload, service class or importance within each sysplex and policy. Report classes can overlap and are excluded from service totals. GP seconds require measured periods and the normalization fields used by the workload rollup. TCB and SRB service units are shown separately. Missing counters stay unavailable. |
+| Jobs & STCs | SMF 30-2/3 step CPU plus SRB seconds by SID, job name, JES ID and interval start hour. Reused identifiers may combine runs. View step and job termination details (30-4/5) by local record write time. The first 5,000 available events in the selected window are shown. Ending records add no CPU. |
+| Product registrations | SMF 89-1. The observation count includes records with no registrations. Only recorded registrations appear in the table. Product billing needs separate inputs. |
+
+Without usable capacity records, choose **View activity** for an activity-only result. Automatic activity covers the saved library. An explicit site model limits activity by its local time window. Dashboard CPC, month and product selections do not restrict these tables. Use local start-hour filters for investigation. Intervals crossing an hour are credited to the start hour. No CPU or service-unit measurement here allocates MSU or charges to a product.
+
+History keeps identifiers in local result files. Protect the store. Each table shows up to 5,000 hourly groups. When limited, filters apply to those groups only. Workload grouping uses separate full-selection service totals in that case, without detail filters. A grouping above 5,000 totals is unavailable. Record inventory shows up to 512 type/subtype pairs. Use a narrower model window to investigate more detail. The peak-hour shortcut matches the observed local hour across systems. It does not attribute CPU to the selected CPC, LPAR or product.
+
+Overlapping intervals for the same step or class period can double-count work. Affected totals are withheld. Job checks use the recorded TOD range. WLM checks allow a subsecond overhang between distinct start times because the stored start clock is precise to seconds.
+
+Older stores can supply WLM service units and job interval CPU. They lack the new GP seconds and termination details. Replaying duplicate records in the same store does not backfill those fields. For those details, import the original captures into a separate new store and keep the old one intact.
 
 ## Preserve boundaries during transfer
 

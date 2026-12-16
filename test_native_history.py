@@ -22,8 +22,10 @@ MAP = ("mapping", (EX / "synthetic70-map.csv").read_bytes())
 API = "/api/history"
 
 
-def frame(*files):
+def frame(*files, auto=False):
     descriptor = dict(files=[dict(key=k, size=len(data), name="../ignored") for k, data in files])
+    if auto:
+        descriptor["autoAnalyze"] = True
     data = json.dumps(descriptor).encode()
     return len(data).to_bytes(4, "big") + data + b"".join(data for _, data in files)
 
@@ -68,8 +70,8 @@ class HistoryTests(unittest.TestCase):
     def login(self):
         self.call("/login", b"code=secret", 303, **{"Content-Type": "application/x-www-form-urlencoded"})
 
-    def run_job(self, *files, query=False, failure=False):
-        job = self.call(API + ("/query" if query else ""), frame(*files), 202)
+    def run_job(self, *files, query=False, failure=False, auto=False):
+        job = self.call(API + ("/query" if query else ""), frame(*files, auto=auto), 202)
         end = time.monotonic() + 20
         while job["status"] == "running" and time.monotonic() < end:
             time.sleep(0.02)

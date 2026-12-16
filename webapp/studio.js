@@ -382,7 +382,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     if (session) $("#rail .railbase").append(session.cloneNode(true));
     $("#bar").innerHTML =
       `<div class="flex">${ib("toggle", "panel-left", "Toggle navigation")}<div class="mnav flex">${logo}Cost Analyzer</div><div class="crumb flex"><span class="divider"></span>Workspace ${ic("chevron-right")}<b>${views[s.view][0]}</b></div></div>
- <div class="flex">${sourceControl()}<span class="divider"></span>${btn("import", "Load data", "upload", "btn primary")}</div>
+ <div class="flex">${sourceControl()}<span class="divider"></span>${btn("import", "Load data", "upload", native ? "btn" : "btn primary")}</div>
  <div class="bottombar">${["overview", "capacity", "costs", "reports"].map((k) => nav(k, k === "costs" ? "Costs" : null)).join("")}${btn("toggle", "More", "menu", "", "More")}</div>`;
     // A background analysis can refresh the header while the drawer is open.
     if (drawerOpener) drawerOpener = $(fromBottom ? '.bottombar [data-act="toggle"]' : '#bar [data-act="toggle"]');
@@ -463,6 +463,12 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     target.focus({preventScroll: true});
     target.scrollIntoView({block: "nearest"});
   }
+  function loadSMF() {
+    return native ? '<section class="panel pad between cluster">' +
+      btn("nav:history", "Load SMF files", "upload", "btn primary") +
+      '<span class="small">Inspect files or analyze saved History. No site model required.</span>' +
+      link("import", "Saved reports & advanced options") + '</section>' : "";
+  }
   function overview() {
     const before = level(prev),
       n = stats.n,
@@ -488,7 +494,8 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
           ? reportOrigin + " · " + esc(filename)
           : "Synthetic data · " + (s.source === 0 ? "Illustrative USD rates" : "Usage example"),
       ) +
-      (s.source === 3 ? localEvidence().summary() : "") +
+      loadSMF() +
+      (s.source === 3 ? historyActivity ? historySummary() : localEvidence().summary() : "") +
       (!full
         ? note(
             "Partial month · " + coverage(),
@@ -873,7 +880,212 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
  <p class="small pad">Each row measures the contribution to ${esc(scopeName())} during the selected hour. Inactive partitions contribute zero to that product. Unavailable comparisons are marked with a dash.</p></section>`
     );
   }
+  const families = {
+    workloads: {
+      title: "Workloads", source: "SMF 72-3",
+      description: "Use GP seconds to compare general processor time derived from SMF 72-3. TCB and SRB measure WLM service units (SU). Keep these measures separate from capacity MSU. Older imports and incomplete records may lack GP seconds (—). Totals include only service classes because report classes can describe the same work.",
+      filters: ["workload", "class_type", "class_name", "importance", "sysplex", "policy"],
+      fields: ["workload", "class_name", "class_type", "importance", "gp_seconds", "tcb_su", "srb_su", "sid", "hour", "policy", "system", "sysplex"],
+    },
+    jobs: {
+      title: "Jobs & STCs", source: "SMF 30-2/3",
+      description: "Ranked by captured CPU seconds (step CPU plus step SRB) within each job, SID and hour. Job names alone do not identify a run.",
+      filters: ["job", "job_id"],
+      fields: ["job", "job_id", "cpu_seconds", "sid", "hour"],
+    },
+    products: {
+      title: "Product registrations", source: "SMF 89",
+      description: "Registration records identify reported products. They do not establish licensed usage, prices or charges. Rows without a registration are excluded from the table.",
+      filters: ["product", "owner"],
+      fields: ["product", "name", "owner", "sid", "system", "hour"],
+    },
+  };
+  const activityLabels = {
+    sid: "SID", hour: "Local start hour", workload: "Workload", class_type: "Class type",
+    class_name: "Class", importance: "Importance", policy: "Policy", system: "System",
+    sysplex: "Sysplex", gp_seconds: "GP seconds", tcb_su: "TCB SU", srb_su: "SRB SU", job: "Job / STC",
+    job_id: "Job ID", cpu_seconds: "CPU seconds", product: "Product", name: "Name",
+    owner: "Owner", rows: "Rows", stamp: "Written (local)", step: "Step", subtype: "Event",
+  };
+  let historyActivity;
+  function activityStatus(data, key) {
+    const n = data.counts[key], family = families[key];
+    const summary = !n ? "No " + family.source + " rows in this selection" :
+      fmt(n) + " " + family.source + " rows · " + (data.groups[key] ? fmt(data.groups[key]) + " hourly groups" :
+        key === "products" ? "No product registrations" : "No hourly detail");
+    return key === "jobs" && data.terminationCount ? summary + " · " + fmt(data.terminationCount) + " terminations" : summary;
+  }
+  function inventorySummary(data) {
+    if (!data.inventory?.length) return "";
+    const names = {"30-2": "Interval", "30-3": "Last interval", "30-4": "Step termination",
+      "30-5": "Job termination", "70-1": "CPU", "72-3": "WLM", "89-1": "Product usage"};
+    return '<details><summary>Unique records · All saved dates</summary><p class="small">Counts by type and subtype cover the entire library. Only SMF 30-2 and 30-3 contribute job CPU. Termination records are counted separately.</p>' +
+      data.inventory.map(r => {
+        const id = r.type + (r.subtype == null ? "" : "-" + r.subtype);
+        return row("SMF " + esc(id) + (names[id] ? " · " + names[id] : ""), fmt(r.records));
+      }).join("") + (data.inventoryTruncated ? "<p>Additional record types omitted.</p>" : "") + "</details>";
+  }
+  function historySummary() {
+    return card("Captured activity", '<p class="sub">Whole History selection, independent of the capacity month and CPC. Activity identifiers stay out of usage CSV exports.</p>' +
+      Object.entries(families).map(([key, family]) =>
+        row(link(key === "products" ? "registrations" : "nav:" + key, family.title),
+          activityStatus(historyActivity, key))).join("") + inventorySummary(historyActivity));
+  }
+
+  // Use the same inventory controls when History has no capacity report to open.
+  function mountActivity(container, data, initial) {
+    let key = initial || Object.keys(families).find(k => data[k].length || (k === "jobs" && data.terminations?.length)) || "workloads";
+    const peakHour = initial && stats.peaks[0]?.hour;
+    let terminationPage = 0;
+    let filters = {}, page = 0, group = "";
+    function serviceTotals(rows) {
+      const totals = new Map();
+      for (const r of rows) {
+        if (r.class_type !== "service") continue;
+        const {sysplex, policy} = r;
+        const id = JSON.stringify([sysplex, policy, r[group]]);
+        if (!totals.has(id)) totals.set(id, {sysplex, policy, [group]: r[group], gp_seconds: 0, tcb_su: 0, srb_su: 0, rows: 0});
+        const total = totals.get(id);
+        for (const field of ["gp_seconds", "tcb_su", "srb_su"]) {
+          total[field] = total[field] == null || r[field] == null ? null : total[field] + r[field];
+        }
+        total.rows += r.rows;
+      }
+      const units = r => r.tcb_su == null || r.srb_su == null ? -1 : r.tcb_su + r.srb_su;
+      return [...totals.values()].sort((a,b) => units(b) - units(a));
+    }
+    const label = (field, value) => field === "subtype" ? (+value === 4 ? "Step end · 30-4" : "Job end · 30-5") :
+      field === "stamp" ? value?.replace("T", " ") || "—" :
+      field === "hour" ? value.replace("T", " ").slice(0, 16) :
+      value == null || value === "" ? "—" : typeof value === "number" ? fmt(value, 6) : value;
+    const token = value => String(value ?? "—");
+    const size = 50;
+    function activityTable(fields, rows, index) {
+      return '<div class="scroll"><table class="responsive"><thead><tr>' +
+        fields.map(field => "<th>" + activityLabels[field] + "</th>").join("") +
+        "</tr></thead><tbody>" + rows.slice(index * size, (index + 1) * size).map(r =>
+          "<tr>" + fields.map(field => '<td data-label="' + activityLabels[field] + '">' +
+            esc(label(field, r[field])) + "</td>").join("") + "</tr>").join("") +
+        "</tbody></table></div>";
+    }
+    function terminations() {
+      const rows = data.terminations;
+      const partial = data.terminationInventory > data.terminationAvailable ?
+        note("Incomplete termination detail", fmt(data.terminationAvailable) + " of " + fmt(data.terminationInventory) +
+          " termination records across all saved dates have usable details.", true) : "";
+      if (!rows?.length) return partial;
+      const pages = Math.ceil(rows.length / size);
+      return '<section class="panel" id="activity-terminations" tabindex="-1"><div class="tablehead stack">' +
+        '<div class="between cluster"><h2>Step and job terminations · ' + fmt(rows.length) + '</h2>' +
+        (pages > 1 ? sel("termination-page", idx(pages, i => [i, "Page " + (i + 1) + " of " + pages]),
+          terminationPage, "Termination page") : "") +
+        '</div><p class="sub">Times show when SMF wrote each record. These events are independent of the CPU filters and contribute no CPU seconds.</p>' +
+        partial + (data.terminationsTruncated ? note("Partial termination list", "Showing " + fmt(rows.length) +
+          " of " + fmt(data.terminationCount) + " events in this selection.", true) : "") +
+        '</div>' + activityTable(["job", "job_id", "step", "subtype", "sid", "stamp"], rows, terminationPage) + '</section>';
+    }
+    function peakControl(rows) {
+      if (!initial || key === "products") return "";
+      if (!peakHour) return '<p class="small">No observed monthly peak in the selected capacity scope.</p>';
+      const found = rows.some(r => r.hour === peakHour);
+      return '<div class="cluster"><button type="button" class="btn compact" id="activity-peak"' +
+        (found ? "" : " disabled") + '>View observed peak hour</button><span class="small">' +
+        esc(s.cpc + " · " + scopeName() + " · " + label("hour", peakHour)) +
+        (found ? " · Matches the local start hour across all SIDs. A time match alone cannot establish which work caused the peak." :
+          " · No matching intervals in the available hourly detail.") + '</span></div>';
+    }
+    function update() {
+      const family = families[key], rows = data[key];
+      const fields = group ? [group, "sysplex", "policy", "gp_seconds", "tcb_su", "srb_su", "rows"] : [...family.fields, "rows"];
+      const wholeSelection = group && data.truncated[key];
+      const selectors = wholeSelection ? [] : ["sid", "hour", ...family.filters].map(field => {
+        const choices = [...new Set(rows.map(r => r[field]))].sort();
+        const title = activityLabels[field];
+        return sel("activity-" + field, [["", title + " · All"], ...choices.map(v =>
+          [token(v), title + " · " + label(field, v)])], filters[field] || "", title);
+      });
+      let scope = "";
+      if (key === "workloads") {
+        const options = [["workload", "By workload"], ["class_name", "By service class"], ["importance", "By importance"]];
+        const available = options.filter(([field]) => !data.truncated[key] || Array.isArray(data.serviceTotals?.[field]));
+        if (available.length) selectors.unshift(sel("activity-group", [["", "Hourly detail"], ...available], group, "Group workloads"));
+        if (wholeSelection) scope = note("Service class totals for the full selection",
+          "All systems and hours in the saved selection. Hourly filters do not apply to these totals.");
+        else if (data.truncated[key]) scope = '<p class="small">' +
+          (available.length ? "Choose a grouping for complete totals across the saved selection. " : "") +
+          (available.length < options.length ? "Groupings without complete totals are unavailable." : "") + "</p>";
+      }
+      const active = Object.entries(filters).filter(([, value]) => value);
+      let matches = rows.filter(r => active.every(([field, value]) => token(r[field]) === value));
+      if (group) matches = wholeSelection ? data.serviceTotals[group] : serviceTotals(matches);
+      if (key === "jobs") matches.sort((a, b) => (b.cpu_seconds ?? -1) - (a.cpu_seconds ?? -1));
+      const pages = Math.ceil(matches.length / size);
+      const pager = pages > 1 ? sel("activity-page", idx(pages, i =>
+        [i, "Page " + (i + 1) + " of " + pages]), page, "Activity page") : "";
+      const tabs = Object.entries(families).map(([k, f]) =>
+        `<button type="button" class="btn compact${k === key ? " primary" : ""}" data-family="${k}" aria-pressed="${k === key}">${esc(f.title)} · ${fmt(data.counts[k])}${k === "jobs" && data.terminationCount ? " CPU rows · " + fmt(data.terminationCount) + " terminations" : ""}</button>`).join("");
+      container.innerHTML = '<div id="history-activity-panel" class="stack"><div class="cluster">' + tabs +
+        '</div>' + inventorySummary(data) + '<p class="small">Whole History selection · ' + activityStatus(data, key) +
+        '. Each interval is assigned to its local start hour, even when it spans multiple hours.</p>' +
+        (data.overlaps?.[key] ? note("Overlapping intervals · " + fmt(data.overlaps[key]) + " affected rows",
+          (key === "jobs" ? "CPU" : "GP seconds and service unit") +
+          " totals are unavailable (—) for groups with overlapping intervals. Summing those intervals could count the same work twice.", true) : "") +
+        (key === "jobs" && data.terminations?.length ? '<div><button type="button" class="link" id="show-terminations">View step and job terminations · ' +
+          fmt(data.terminationCount ?? data.terminations.length) + '</button></div>' : "") +
+        peakControl(rows) + scope + (data.truncated[key] && !wholeSelection ? note("Partial activity table", "Showing " + fmt(rows.length) + " of " +
+          fmt(data.groups[key]) + " hourly groups. Filters and rankings apply only to the displayed subset.", true) : "") +
+        (rows.length ? '<div class="cluster">' + selectors.join("") +
+          (wholeSelection ? "" : '<button type="button" class="btn compact" id="activity-reset">Reset filters</button>') + "</div>" : "") +
+        '<section class="panel"><div class="tablehead stack"><div class="between cluster"><h2>' +
+        (key === "jobs" ? "Top jobs & STCs" : family.title) + " · " + fmt(matches.length) +
+        '</h2>' + pager + '</div><p class="sub">' + family.description +
+        (group ? " Each sysplex and policy has separate totals. A dash indicates an incomplete counter." : "") +
+        '</p></div>' +
+        (matches.length ? activityTable(fields, matches, page) : '<p class="pad">' +
+            (wholeSelection ? "No service classes in this selection." : rows.length ? "No matching groups. Reset filters to see all available rows." : activityStatus(data, key)) + "</p>") +
+        "</section>" + (key === "jobs" ? terminations() : "") + "</div>";
+    }
+    const body = document.createElement("div");
+    container.replaceChildren(body);
+    container = body;
+    container.onchange = event => {
+      const {id, value} = event.target;
+      if (id === "activity-page") page = +value;
+      else if (id === "termination-page") terminationPage = +value;
+      else {
+        if (id === "activity-group") group = value;
+        else filters[id.slice("activity-".length)] = value;
+        page = 0;
+      }
+      update();
+      container.querySelector("#" + id)?.focus({preventScroll: true});
+    };
+    container.onclick = event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.id === "show-terminations") {
+        const table = container.querySelector("#activity-terminations");
+        table.focus();
+        table.scrollIntoView({block: "center"});
+        return;
+      }
+      const next = button.dataset.family;
+      if (initial && next && next !== "products" && next !== s.view) return go(next);
+      key = next || key;
+      group = "";
+      page = 0;
+      const peak = button.id === "activity-peak";
+      filters = peak ? {hour: peakHour} : {};
+      update();
+      container.querySelector(next ? '[aria-pressed="true"]' : peak ? "#activity-peak" : "#activity-reset").focus({preventScroll: true});
+    };
+    update();
+  }
+
   function workloads() {
+    if (s.source === 3 && historyActivity)
+      return '<div class="heading"><div><h1>Captured activity</h1><p>' + esc(filename) +
+        '</p></div>' + link("nav:overview", "Monthly overview") + '</div><div id="activity-container"></div>';
     if (s.source === 3) return localEvidence().activity();
     let top = heading("Workloads") + scopeBar(hourSelect());
     top += StudioInvestigation.context({ s, chosen, esc, link });
@@ -1058,9 +1270,9 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   function dataPage() {
     return (
       heading("Data sources") +
-      (native ? action("nav:history", "database", "Import SMF in History", "Inspect large captures, ZIP or gzip files and save records locally. Up to 64 GiB per request.") : "") +
-      (s.source === 3 ? localEvidence().summary(true) : "") +
-      `<div class="grid equal"><section class="panel stack pad"><h2>Choose a workspace</h2>${sourceList()}${btn("import", "Load data", "upload", "btn primary")}</section>
+      loadSMF() +
+      (s.source === 3 ? historyActivity ? historySummary() : localEvidence().summary(true) : "") +
+      `<div class="grid equal"><section class="panel stack pad"><h2>Choose a workspace</h2>${sourceList()}${btn("import", "Load data", "upload", native ? "btn" : "btn primary")}</section>
  <div class="stack">${card("Measurement coverage", row("Usage month", longMonth(s.m.usage)) + row("Measurement window", fmt(points.length) + " hours in model") + row("Complete CPC hours", fmt(level(points).n) + " of " + points.length) + row("Outside the model", fmt(s.m.expected_hours - points.length) + " hours") + row("First record", time(points[0]?.hour)) + row("Last record", time(points.at(-1)?.hour)) + row("Period rule", s.m.usage_period === "bmc" ? "2nd through 1st" : "Calendar month") + row("Pricing", s.source === 0 ? "Illustrative USD rates" : "No linked rates"), badge(level(points).n === s.m.expected_hours ? "Complete" : "Partial", level(points).n === s.m.expected_hours ? "up" : "warn"))}
  ${note("Local workspace", native && imported ?
    "Clearing this workspace removes file selections and results from this tab only. Saved History stays on disk and submitted History jobs continue." :
@@ -1229,16 +1441,17 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
       case "import":
         modal(
           "Load data",
+          (native ? btn("nav:history", "Load SMF files", "upload", "btn primary") +
+            '<p class="small">Inspect captures or analyze saved History without a site model.</p>' : "") +
           `<button class="drop" id="drop" data-act="choose">${mark("file-up")}<b>Open a saved report</b><span class="small">Drop a report ZIP or usage JSON here · Up to 128 MiB</span><span class="link">Browse files</span></button><label><input type="checkbox" id="includeActivity"> Include WLM and Job/STC identifiers from ZIP</label><label><input type="checkbox" id="includeBilling"> Include contract amounts and product charges from ZIP</label><p id="importStatus" role="status">Usage only by default. Optional evidence stays in Studio on this device. Usage JSON has no extra evidence. A successful import replaces all local files and analysis results in this tab.</p>` +
             action(
               "raw",
               "database",
-              "Start with raw SMF files",
+              native ? "Advanced SMF analysis" : "Start with raw SMF files",
               "Check records or add a site model for monthly usage.",
               false,
               1,
             ) +
-            (native ? action("nav:history", "clock", "History", "Inspect SMF, import large captures or reopen saved results.") : "") +
             link("switch", "Choose a demo instead"),
         );
         const target = $("#drop");
@@ -1410,6 +1623,10 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     }
     switch (a) {
       case "close":
+        break;
+      case "registrations":
+        go("workloads");
+        $('#history-activity-panel [data-family="products"]').click();
         break;
       case "inspectBill":
         s.billingMonth = key;
@@ -1673,8 +1890,9 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   });
   window.addEventListener("beforeprint", draw);
   window.addEventListener("afterprint", draw);
-  const library = native && SiteHistory({esc, ic, badge, fmt, open(report, name, destination) {
-    openReport(report, name, undefined, true);
+  const library = native && SiteHistory({esc, ic, badge, fmt, mountActivity, open(report, name, destination) {
+    const {historyActivity, ...capacity} = report;
+    openReport(capacity, name, historyActivity ? {historyActivity} : undefined, true);
     go(destination);
   }});
   function render() {
@@ -1694,7 +1912,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     }
     if (unavailable) {
       $("#studio-main").innerHTML =
-        toolNav() + "<h1>Local workspace</h1>" +
+        toolNav() + "<h1>Local workspace</h1>" + loadSMF() +
         note("Monthly usage unavailable", esc(unavailable), true) +
         action("nav:results", "server", "Analysis results", "Review results and analysis inputs.") +
         action("raw", "database", "Analyze files", "Add a site model for monthly usage.") +
@@ -1737,6 +1955,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
         s.view
       ]();
     }
+    if ($("#activity-container")) mountActivity($("#activity-container"), historyActivity, s.view);
     document.title = views[s.view][0] + " · Cost Analyzer";
     if ($(".plot")) {
       draw();
@@ -1818,7 +2037,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     const page = s.view;
     cleanView();
     triage = coverageReturn = null;
-    imported = evidence = undefined;
+    imported = evidence = historyActivity = undefined;
     canShift = Boolean(next?.source && next.rollup);
     s.evidenceLpar = s.billingMonth = null;
     s.billing = {};
@@ -1840,7 +2059,8 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     });
     if (next?.report?.monthly.length && !next.demo) {
       imported = next.report;
-      evidence = next.studioEvidence;
+      historyActivity = next.fromHistory && next.studioEvidence?.historyActivity;
+      evidence = next.fromHistory ? undefined : next.studioEvidence;
       filename = next.name;
       sourceNames[3] = next.fromHistory ? "Local history" : "Local report";
       reportOrigin = next.fromHistory ? "Local history" : next.saved ? (evidence?.activity || evidence?.billing ? "Imported report" : "Imported usage only") : "Modeled SMF usage";
