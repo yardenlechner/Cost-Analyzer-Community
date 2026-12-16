@@ -83,9 +83,47 @@ class IntakeTest(unittest.TestCase):
         with self.assertRaisesRegex(intake.IntakeError, '59 verified'):
             self.read(data[:-1])
 
+    def test_stripped(self):
+        for path in (ROOT/'examples').glob('*.rdw'):
+            with self.subTest(path=path):
+                data = b''.join(row[4:] for row in intake.stream(path))
+                self.assertEqual(self.read(data), path.read_bytes())
+                self.assertEqual(self.stats['expanded'], len(data))
+                self.assertEqual(self.stats['bytes'], path.stat().st_size)
+        # A header-like byte string inside a section is ordinary data.
+        payload = self.row[4:-24] + self.row[4:28]
+        start = bytes([30, 2]) + self.row[6:18]
+        end = bytes([30, 3]) + self.row[6:18]
+        data = start + payload + end
+        expected = frame(start) + frame(payload) + frame(end)
+        for body in (data, gzip.compress(data), archive(data)):
+            self.assertEqual(self.read(body), expected)
+            self.assertEqual(self.stats['format'], 'Stripped RDW (inferred)')
+            self.assertEqual(self.stats['expanded'], len(data))
+        self.assertEqual(self.read(archive(data, self.row)), expected+self.row)
+        self.assertEqual(self.stats['format'], 'Mixed')
+
+    def test_stripped_rejects_damage(self):
+        raw = self.row[4:]
+        for mode in ('rdw', 'sdw', 'bdw'):
+            with self.assertRaises(intake.IntakeError):
+                self.read(raw, mode)
+        for data in (raw[:-1], raw+b'x', raw+self.row, self.row+raw,
+                     raw+raw[:1]+b'X'+raw[2:], raw+raw[:10]+bytes(4)+raw[14:],
+                     raw[:24], raw[:20]+b'\xff\xff'+raw[22:],
+                     raw[:32]+raw[24:32]+raw[40:], raw[:28]+bytes(2)+raw[30:],
+                     gzip.compress(raw)[:-1], archive(raw, raw[:-1])):
+            with self.subTest(size=len(data)), self.assertRaises(intake.IntakeError):
+                self.read(data)
+        with self.assertRaisesRegex(intake.IntakeError, 'offset 600, 1 verified'):
+            self.read(raw + raw[:-1])
+        with patch.object(intake, 'MAX_EXPANDED', len(raw)):
+            with self.assertRaises(intake.IntakeError):
+                self.read(gzip.compress(raw*2))
+
     def test_transfer_hints_require_evidence(self):
         with self.assertRaisesRegex(intake.IntakeError, "stripped RDWs.*same control connection as RETR") as caught:
-            self.read(self.row[4:] * 3)
+            self.read(self.row[4:-1])
         for hint in ("Zowe --record", "SITE RDW", "AMATERSE UNPACK"):
             self.assertIn(hint, str(caught.exception))
         damaged = bytearray(gzip.compress(self.row))
@@ -177,8 +215,8 @@ class IntakeTest(unittest.TestCase):
         original = b''.join(rows)
         digest = hashlib.sha256(original).hexdigest()
         stripped = b''.join(row[4:] for row in rows)
-        with self.assertRaisesRegex(intake.IntakeError, '60 plausible.*SITE RDW'):
-            self.read(stripped)
+        self.assertEqual(self.read(stripped), original)
+        self.assertEqual(self.stats['format'], 'Stripped RDW (inferred)')
         lengths = self.path.with_suffix('.txt')
         output = self.path.with_suffix('.rdw')
         lengths.write_text(''.join(f'{len(row)}\n' for row in rows))

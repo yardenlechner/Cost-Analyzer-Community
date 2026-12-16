@@ -25,7 +25,7 @@ Studio uses all stored 70-1 measurements in the current library. It infers a fix
 
 History aligns nominal interval starts within two seconds of a grid boundary. Durations must be within 2.1 seconds of a whole-minute interval that divides an hour. For exploratory automatic analysis only, a consistent displacement of up to 29 seconds requires a single regular cadence and phase, at least three adjacent pairs per CPC and LPAR, and a matching neighbor for each shifted reading. Review reported shifts and excluded partial or irregular readings. The automatic window is limited to 1,098 days and two million expanded LPAR grid slots. The original stored timestamps and durations are retained. Automatic analysis weights each reading by its nominal duration, including mixed 15-minute and 30-minute intervals. On an inferred 15-minute grid, consecutive 30-minute readings from the same partition starting at :15 or :45 contribute to the two quarters they cover. This exploratory weighting is disclosed in the report. Isolated staggered readings stay excluded. An explicit site model restricts the roster and requires one cadence. Ambiguous overlaps fail analysis. Review partial coverage, alignment notices and inferred membership before using a peak. Product eligibility, costs and billing require independent inputs and verification.
 
-Keep every piece of a split measurement together. History checks section positions and repeated controls before decoding a measurement. It counts excluded incomplete pieces and allows a later complete capture to be imported. A new library still requires a usable row. If a binary SITE RDW transfer has segment flags, use Auto. If descriptors were removed, repeat the transfer with SITE RDW enabled in the same binary session. A passive connection may help if the active data connection times out.
+Keep every piece of a split measurement together. History checks section positions and repeated controls before decoding a measurement. It counts excluded incomplete pieces and allows a later complete capture to be imported. A new library still requires a usable row. If a binary SITE RDW transfer has segment flags, use Auto. If Auto cannot recover a stripped capture, repeat the transfer with SITE RDW enabled in the same binary session. A passive connection may help if the active data connection times out.
 
 ## Size, privacy and integrity
 
@@ -52,6 +52,10 @@ Either intake option enables streaming checks. Omit both for the original unbloc
 
 Prefer a [fresh binary transfer](SMF-GETTING-STARTED.md). Verify that the z/OS FTP server accepted `SITE RDW` on the same control connection as `RETR`. For SFTP, preserve descriptors in the export before transfer. Avoid text conversion or padding.
 
+History **Auto** and `site_store.py ingest --framing auto` can read a binary transfer with the RDWs removed, including gzip and ZIP members. Look for **Stripped RDW (inferred)**. Each member must consist entirely of supported layouts (dump records 2 and 3, 30 subtypes 1–5, 70-1/2, 72-3 and 89-1/2). The reader uses fixed dump header lengths and internal section directories from byte zero through EOF. An unknown layout, inconsistent section boundaries or trailing bytes invalidate the import. It never searches ahead for the next header.
+
+The reconstructed stream contains whole logical records. Original blocks and physical spans cannot be recovered. Inference cannot detect all changes to payload bytes or missing whole records. Compare against a trusted original whenever possible.
+
 For an uncompressed binary copy with RDWs stripped, inspect possible header offsets in the first MiB. These guesses cannot establish boundaries.
 
 ```sh
@@ -59,4 +63,4 @@ python smf_intake.py stripped.bin --candidate-offsets
 python smf_intake.py stripped.bin --restore recovered.rdw --sha256 ORIGINAL_SHA256 --lengths lengths.txt
 ```
 
-Replace `ORIGINAL_SHA256` with the trusted 64-digit hex digest of the **original unblocked RDW file**. Supply one decimal length including the four-byte RDW per line in order. Without `--lengths`, recovery tries section ends for 70-1 and 89-1 only. A new output is published only on an exact digest match. Allow space for a full copy and use a destination filesystem supporting hard links. Without a trusted digest, re-export.
+Replace `ORIGINAL_SHA256` with the trusted 64-digit hex digest of the **original unblocked RDW file**. Supply one decimal length including the four-byte RDW per line in order. Without `--lengths`, recovery tries the supported internal layouts. A new output is published only on an exact digest match. Allow space for a full copy and use a destination filesystem supporting hard links. For a verified copy without a trusted digest, re-export.

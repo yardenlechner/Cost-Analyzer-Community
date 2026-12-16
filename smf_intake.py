@@ -172,11 +172,123 @@ def _nested(frame):
     return pos == len(frame)
 
 
+# Offsets include the missing RDW. The type 30 directory also contains
+# continuation counters, so it cannot be walked at a constant stride.
+_TYPE30 = (*range(24, 104, 8), 112, 120, 128, 140, 152, 164, 176, 184)
+
+
+def _stripped_header(prefix):
+    if len(prefix) != 14 or not _SID.match(prefix, 9):
+        return False
+    flags, kind = prefix[:2]
+    if kind in (2, 3):
+        return not flags & 64
+    return kind in TYPES and (flags & 64 or (kind == 30 and flags == 0))
+
+
+def _stripped(source):
+    # Peek only at offset zero. A framed header at +4 would have to end
+    # its packed date inside the EBCDIC SID, which is impossible. Also
+    # exclude a competing first segment or conventional nested block.
+    prefix = source.read(14)
+    source.seek(0)
+    if not _stripped_header(prefix):
+        return False
+    # Reject a false signature in a legitimate block or spanned record
+    # before making any framing decision.
+    _, _, ticks, packed = HEADER(prefix)
+    if (ticks or any(packed)) and (ticks >= 8640000 or not _date(packed)):
+        return False
+    size = WORD(prefix)[0]
+    if prefix[2:4] == b'\x01\x00':
+        raise IntakeError("Ambiguous stripped SMF and SDW framing.")
+    if 9 <= size <= 32767 and prefix[2:4] == bytes(2):
+        block = source.read(size)
+        source.seek(0)
+        if len(block) == size and _nested(block):
+            raise IntakeError("Ambiguous stripped SMF and BDW framing.")
+    return True
+
+
+def _inferred_payload(source, prefix, *, strict=False):
+    """Read exactly one payload from a 14-byte prefix, never scan for an end."""
+    if strict and not _stripped_header(prefix):
+        raise IntakeError("Invalid or unsupported stripped SMF header. " + HINT)
+    if len(prefix) == 14 and prefix[1] not in (2, 3):
+        prefix += source.read(10)
+    kind, subtype, _ = _header(prefix, 0)
+    if kind in (2, 3) and subtype is None:
+        return prefix
+    if len(prefix) != 24:
+        raise IntakeError("Short self-defining header.")
+    if (kind == 70 and subtype in (1, 2)) or (kind == 72 and subtype == 3):
+        count = WORD(prefix, 20)[0]
+        header_end = 28 + count * 8
+        positions = range(28, header_end, 8)
+    elif kind == 89 and subtype in (1, 2):
+        header_end = max(52, 28 + int.from_bytes(prefix[20:24], 'big'))
+        positions = (28, 36, 44, 56, 64, 72) if header_end >= 80 else (28, 36, 44)
+        if strict and header_end != 80:
+            raise IntakeError("Unsupported type 89 header length.")
+    elif kind == 30 and subtype in (1, 2, 3, 4, 5):
+        header_end = 192
+        positions = _TYPE30
+    else:
+        raise IntakeError("Unsupported stripped SMF layout. " + HINT)
+    if len(positions) < 2 or header_end > 65535:
+        raise IntakeError("Invalid self-defining section length.")
+    header = prefix + source.read(header_end-28)
+    if len(header) != header_end-4:
+        raise IntakeError("Truncated triplet table.")
+    spans = []
+    for pos in positions:
+        offset, size, number = struct.unpack_from('>IHH', header, pos-4)
+        # SMF30ALN covers all variable-length accounting fields.
+        end = offset + (size if kind == 30 and pos == 64 else size*number)
+        if number:
+            if not size or offset < header_end or end > 65535:
+                raise IntakeError("Invalid section dimensions.")
+            spans.append((offset, end))
+    spans.sort()
+    if not spans or any(a[1] > b[0] for a, b in zip(spans, spans[1:])):
+        raise IntakeError("Missing or overlapping sections.")
+    tail_size = spans[-1][1] - header_end
+    tail = source.read(tail_size)
+    if len(tail) != tail_size:
+        raise IntakeError("Truncated section.")
+    if strict:
+        product = struct.unpack_from('>IHH', header, positions[0]-4)
+        if kind == 30 and product == (0, 0, 0) and prefix[:10] == b'\x00\x1e' + bytes(8):
+            # Synthetic interval records omit the product and have alignment gaps.
+            if (subtype not in (2, 3) or len(spans) != 2 or WORD(header, 34)[0] != 1
+                    or WORD(header, 58)[0] != 1 or any(tail[:spans[0][0]-header_end])
+                    or any(tail[spans[0][1]-header_end:spans[1][0]-header_end])):
+                raise IntakeError("Invalid type 30 interval sections.")
+        elif (product[0] != header_end or product[2] != 1
+              or any(a[1] != b[0] for a, b in zip(spans, spans[1:]))):
+            raise IntakeError("Missing product or gap between sections.")
+    return header + tail
+
+
 def _segments(source, raw, mode, stats):
+    if mode == 'auto' and _stripped(source):
+        mode = 'stripped'
     blocked = None if mode == 'auto' else mode == 'bdw'
     offset = 0
     while True:
         stats['offset'] = offset
+        if mode == 'stripped':
+            prefix = source.read(14)
+            if not prefix:
+                return
+            payload = _inferred_payload(source, prefix, strict=True)
+            stats['expanded'] += len(payload)
+            if stats['expanded'] > MAX_EXPANDED:
+                raise IntakeError("Expanded data exceeds 128 GiB. Split the capture.")
+            stats['input_bytes'] = raw.tell()
+            yield struct.pack('>Hxx', len(payload)+4) + payload, 'Stripped RDW (inferred)'
+            offset += len(payload)
+            continue
         desc = source.read(4)
         if not desc:
             if offset == 0:
@@ -323,40 +435,6 @@ def stream(path, *, framing='auto', stats=None):
         stats.update(start=_stamp(first), end=_stamp(last))
 
 
-def _inferred_payload(source, prefix):
-    kind, subtype, _ = _header(prefix, 0)
-    if len(prefix) < 24 or subtype != 1 or kind not in (70, 89):
-        raise IntakeError("Only 70-1 and 89-1 support inferred lengths. Supply --lengths.")
-    if kind == 70:
-        count = WORD(prefix, 20)[0]
-        header_end = 28 + count * 8
-    else:
-        # Only product, system and usage triplets are understood here.
-        count = 3
-        header_end = max(52, 24 + int.from_bytes(prefix[20:24], 'big'))
-    if count < 2 or header_end > 65535:
-        raise IntakeError("Invalid self-defining section length.")
-    table = source.read(header_end-28)
-    if len(table) != header_end-28:
-        raise IntakeError("Truncated triplet table.")
-    spans = []
-    for pos in range(0, count*8, 8):
-        offset, size, number = struct.unpack_from('>IHH', table, pos)
-        end = offset + size*number
-        if number:
-            if not size or offset < header_end or end > 65535:
-                raise IntakeError("Invalid section dimensions.")
-            spans.append((offset, end))
-    spans.sort()
-    if not spans or any(a[1] > b[0] for a, b in zip(spans, spans[1:])):
-        raise IntakeError("Missing or overlapping sections.")
-    tail_size = spans[-1][1] - header_end
-    tail = source.read(tail_size)
-    if len(tail) != tail_size:
-        raise IntakeError("Truncated section.")
-    return prefix + table + tail
-
-
 def restore(path, output, sha256, lengths=None):
     """Publish only when a trusted original digest verifies every reconstructed byte."""
     if not re.fullmatch("[a-fA-F0-9]{64}", sha256):
@@ -369,7 +447,7 @@ def restore(path, output, sha256, lengths=None):
                 open(lengths, 'rb') if lengths else nullcontext()) as sizes:
             while True:
                 if sizes is None:
-                    prefix = source.read(24)
+                    prefix = source.read(14)
                     if not prefix:
                         break
                     payload = _inferred_payload(source, prefix)
@@ -404,7 +482,7 @@ def main():
     operation.add_argument('--restore', metavar='NEW_FILE')
     parser.add_argument('--sha256', help='Trusted SHA-256 of the original unblocked RDW file')
     parser.add_argument('--lengths', help='One original length including RDW per line. '
-                        'Without this file, try 70-1 and 89-1 section ends only.')
+                        'Without this file, try supported internal layouts only.')
     args = parser.parse_args()
     try:
         if args.restore:
