@@ -1,13 +1,13 @@
 "use strict";
 // Studio owns the usage selection. Billing has an independent month and never
 // supplies a rate, usage estimate or scenario input.
-function StudioEvidence({s, chosen, evidence, members, esc, note, card, row, sel, btn, link,
+function StudioEvidence({s, chosen, evidence, native, members, esc, note, card, row, sel, btn, link,
   heading, hourSelect, scopeBar, scopeName, views, fmt}) {
   const state = key => evidence?.state[key] ?? (evidence?.error ? "Could not load" : "Usage only");
   const lpar = members.find(m => m.id === s.evidenceLpar) || members[0];
   const stamp = value => value?.replace("T", " ").slice(0, 16) || "—";
   const prepare = () => '<div class="cluster">' + link("import", "Reopen a report ZIP") +
-    link("raw", "Analyze files") + "</div>";
+    (native ? s.view === "data" ? "" : link("nav:history", "Load SMF files") : link("raw", "Analyze files")) + "</div>";
   const options = [
     ["rollup", "Hourly WLM"], ["inventory", "WLM inventory"], ["jobs", "Job/STC windows"],
     ["contract", "Contract"], ["itemized", "Product charges"],
@@ -51,12 +51,17 @@ function StudioEvidence({s, chosen, evidence, members, esc, note, card, row, sel
       const rows = WorkbenchView.workloadRows(evidence.rollup, s.cpc, chosen.hour, [lpar.id]);
       return header + note("SMF 72-3 · Captured GP seconds",
         "Measured across the selected LPAR for this hour. Workloads can serve multiple products. These seconds do not allocate product MSU or charges. A dash means unavailable.") +
+        (!rows.length ? note("No SMF 72-3 match for this LPAR and hour",
+          "Choose another measured hour or partition. Check the SID map and time alignment of 70-1 and 72-3 records. Missing activity does not mean zero CPU.", true) : "") +
         table("Hourly WLM activity", ["Workload", "GP seconds", "LPAR", "Hour UTC", "Sysplex", "Policy", "Evidence"],
           rows.map(r => [r.name, r.seconds, r.lpar, stamp(r.utc), r.sysplex, r.policy, r.reason || "Measured"])) +
         (rows.some(r => r.reason) ? note("Check coverage", "Check SMF 70-1 and 72-3 intervals, writer identity and local clock alignment.", true) : "");
     }
     const remedy = note(lpar ? "Hourly WLM · " + state("rollup") : "No eligible LPAR",
-      "Pick a measured hour and active partition. Include WLM and Job/STC identifiers on import or analyze matching SMF 70-1 and 72-3 with Include WLM workloads enabled.", true);
+      !lpar ? "Pick a measured hour and active partition." :
+        state("rollup") === "Not loaded" ? "Reopen the report ZIP with Include WLM and Job/STC identifiers selected." :
+        (native ? "Use History to explore SMF 72-3 directly. For a one-time report, open Advanced settings and " : "For a report, ") +
+        "analyze matching SMF 70-1 and 72-3 with Include WLM workloads enabled.", true);
     const inventory = evidence?.inventory;
     return header + remedy + (inventory?.length ?
       note("Entire capture · workloads.csv", "Counts include all systems and hours. This inventory has no CPC or LPAR link. Overlapping report classes are separate from service classes. Selection filters above do not apply.") +

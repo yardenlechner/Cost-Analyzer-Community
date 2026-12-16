@@ -18,11 +18,11 @@ python start.py
 
 The check should report **48 intervals and 12 registrations**. Enter the temporary terminal code at the printed loopback address. Keep the terminal open until you finish, then press Ctrl+C.
 
-In **History**, import `examples/synthetic70.rdw` and `examples/evidence89.rdw` with `examples/synthetic70-map.csv` and `examples/mvm-model.json`. Approve local storage, choose **Import and analyze**, then **Open in Studio**. Look for machine peaks of **155 and 107 MSU**. [Check the arithmetic](REBUILD.md#check-the-baseline).
+In **Load SMF files**, import `examples/synthetic70.rdw` and `examples/evidence89.rdw` with **Advanced settings** inputs `examples/synthetic70-map.csv` and `examples/mvm-model.json`. Approve local storage, choose **Import and analyze**, then **Open in Studio**. Look for machine peaks of **155 and 107 MSU**. [Check the arithmetic](REBUILD.md#check-the-baseline).
 
-For your own captures, choose [**History → Inspect files**](SMF-INTAKE.md) to review raw, gzip or ZIP inputs before import. Check the detected framing, record counts and header dates. Keep each site, SID map and EBCDIC code page in a separate store.
+For your own captures, choose [**Load SMF files → Inspect files**](SMF-INTAKE.md) to review raw, gzip, ZIP or supported [TERSE](TERSE.md) inputs before import. Check the detected framing, record counts and header dates. Keep each site, SID map and EBCDIC code page in a separate store.
 
-For a one-time check, open **Data sources → Analyze SMF files**, select one extracted capture and choose **Diagnose SMF file**. See the [SMF guide](SMF-GETTING-STARTED.md) for JCL generation, transfer and framing checks.
+For a one-time check, open **Load SMF files → Advanced settings → One-time analysis**, select one extracted capture and choose **Diagnose SMF file**. See the [SMF guide](SMF-GETTING-STARTED.md) for JCL generation, transfer and framing checks.
 
 **Privacy.** Studio sends selected files to Python on this computer. History persists under `~/.cost-analyzer`. Use a separate private store per site and mapping. Keep inputs, temporary files, reports, codes and screenshots out of shared folders, prompts and issues.
 

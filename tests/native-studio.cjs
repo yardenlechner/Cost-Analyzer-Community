@@ -99,10 +99,13 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     assert.equal(status.EXTERNAL_REFERENCE, 'NOT_TESTED');
 
     await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
-    await studio.locator('[data-act=import]:visible').first().click();
-    await studio.locator('[data-act=raw]').click();
+    assert.equal(await studio.locator('[data-act=raw]').count(), 0);
+    await studio.locator('main [data-act="nav:history"]').click();
+    await studio.locator('#history-files').setInputFiles(captures);
+    await studio.locator('#history-advanced summary').click();
+    await studio.locator('#history-once').click();
     assert.equal(await page.locator('#run-analysis').innerText(), 'Analyze locally');
-    await page.locator('#smf-files').setInputFiles(captures);
+    assert.equal(await page.locator('#file-list li').count(), 2);
     await page.locator('#source-hashes summary').click();
     await execute('#hash-files');
     for (const file of captures) {

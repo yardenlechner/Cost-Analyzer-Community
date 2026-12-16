@@ -73,6 +73,8 @@ async function session(browser, store, test) {
     const capture = join(project, 'examples', 'committee.rdw');
     await session(browser, join(trial, 'mixed'), async ({at, analyze, history}) => {
       const first = await analyze(capture);
+      await first.locator('summary').filter({hasText: 'Imported files and members'}).click();
+      assert.match(await first.locator('.history-member').innerText(), /SMF 72-3 · Observed 96.*Decoded 96.*Newly stored 96/s);
       await first.locator('[data-open=overview]').click();
       await at('main').filter({hasText: 'Captured activity'}).waitFor();
       const overview = await at('main').innerText();
@@ -82,6 +84,10 @@ async function session(browser, store, test) {
       const rows = panel.locator('tbody tr');
       await rows.first().waitFor();
       assert.equal(await rows.count(), 24);
+      await panel.locator('.history-stages summary').click();
+      const stage = panel.locator('.history-stages .cluster').filter({hasText: 'SMF 72-3'});
+      for (const label of ['Observed', 'Decoded', 'Stored', 'Selected', 'Displayed'])
+        assert.ok((await stage.innerText()).includes(label + ' · 96'), await stage.innerText());
       await at('#activity-peak').click();
       assert.equal(await at('#activity-hour').inputValue(), '2025-01-10T12:00:00');
       assert.equal(await rows.count(), 3);
@@ -96,6 +102,12 @@ async function session(browser, store, test) {
       assert.equal(await gp.innerText(), '0');
       await at('#activity-hour').selectOption('2025-01-10T10:00:00');
       assert.equal(await gp.innerText(), '800');
+      await at('#activity-reset').click();
+      await at('#activity-workload').selectOption('BATCH');
+      const otherClass = await at('#activity-class_name').evaluate(el =>
+        Array.from(el.options).find(o => o.value && o.value !== el.getRootNode().querySelector('[data-label=Class]').textContent).value);
+      await at('#activity-class_name').selectOption(otherClass);
+      assert.match(await panel.innerText(), /No SMF 72-3 groups match these filters. Reset filters/);
       await at('#activity-reset').click();
       await at('#activity-group').selectOption('workload');
       assert.equal(await rows.count(), 2);
@@ -116,6 +128,14 @@ async function session(browser, store, test) {
       await rows.first().filter({hasText: 'DM000001'}).waitFor();
     });
 
+    await session(browser, join(trial, 'capacity'), async ({at, analyze}) => {
+      const result = await analyze(join(project, 'examples', 'synthetic70.rdw'));
+      await result.locator('[data-open=overview]').click();
+      await at('main [data-act="nav:workloads"]').click();
+      const panel = at('#history-activity-panel');
+      assert.match(await panel.innerText(), /No SMF 72-3 records.*Import.*72-3/s);
+      assert.equal(await panel.locator('tbody tr').count(), 0);
+    });
     const only = join(trial, 'workloads.rdw');
     execFileSync(python, ['-c', `
 from pathlib import Path

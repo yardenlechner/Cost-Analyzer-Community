@@ -1,7 +1,7 @@
 "use strict";
 
 // Only instantiated by native Studio. The server owns jobs beyond the tab's lifetime.
-function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
+function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSummary}) {
   const endpoint = "/api/history";
   const page = document.createElement("div");
   page.id = "site-history";
@@ -30,8 +30,8 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
               <input id="history-files" type="file" multiple hidden>
               <input id="history-folder" type="file" webkitdirectory multiple hidden>
               <p id="history-count" role="status" class="small"></p>
-              <p class="small">Auto-detect RDW, BDW and SDW, including gzip and ZIP · up to 64 GiB per request.</p>
-              <p class="small">Folder search includes .smf, .rdw, .bdw, .sdw, .gz and .zip in subfolders.</p>
+              <p class="small">Drop files here to replace the selection. Auto checks each member for framing. RDW, BDW, SDW, gzip, ZIP and supported TERSE PACK / SPACK files · up to 64 GiB per request.</p>
+              <p class="small">Folder search includes .smf, .rdw, .bdw, .sdw, .gz, .gzip, .zip, .trs and .terse in subfolders.</p>
               <div class="cluster">
                 <button type="button" class="btn" id="history-inspect">${ic("search")}Inspect files</button>
                 <p class="small grow">Optional scan · no model needed. Nothing saved. Import reads files again.</p>
@@ -43,12 +43,12 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
             <p class="small" id="history-legacy" hidden>The last result you opened has no activity details. Select “Use saved records only” and submit to analyze the current library. The original result stays unchanged.</p>
             <p class="small" id="history-auto">No model needed. Explore SMF 72-3 workloads, 30-2 and 30-3 jobs and started tasks, 30-4 and 30-5 ending details, and 89-1 product records, including registration status. SMF 70-1 enables capacity estimates and trends. Check coverage before using peaks.</p>
             <details id="history-advanced">
-              <summary>Advanced settings · site model, CSVs &amp; transfer tips <span id="history-settings"></span></summary>
+              <summary>Advanced settings · site model, CSVs &amp; one-time analysis <span id="history-settings"></span></summary>
               <div class="stack">
                 <div class="stack" id="history-transfer">
                   <div class="cluster">
                     <label>Record framing<select id="history-framing">
-                      <option value="auto">Auto per file</option><option value="rdw">RDW</option>
+                      <option value="auto">Auto per member</option><option value="rdw">RDW</option>
                       <option value="bdw">BDW</option><option value="sdw">SDW</option>
                     </select></label>
                     <label>EBCDIC code page<select id="history-encoding">
@@ -57,6 +57,9 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
                     </select></label>
                   </div>
                   <p class="small">Transfer in binary mode with record descriptors intact. Avoid text conversion and padding. Overrides apply to all selected files. Keep one code page per store.</p>
+                  <p class="small">For a report ZIP or model proposal without saving to History, use one-time analysis. It accepts RDW, BDW, SDW and ZIP. Extract gzip and unpack TERSE first. For hourly workloads, enable Include WLM workloads and supply matching 70-1 and 72-3.</p>
+                  <button type="button" id="history-once" class="btn">One-time analysis</button>
+                  <p class="small" id="history-handoff"></p>
                   <label>SID to CPC / LPAR map (CSV, optional)
                     <input id="history-mapping" type="file" accept=".csv">
                     <small>Use the same map for every import in this store.</small></label>
@@ -100,6 +103,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
     model.disabled = field("activity").disabled = skip;
     model.required = !skip && !!field("activity").files.length;
     field("auto").hidden = skip || model.required || !!model.files.length;
+    field("once").disabled = skip;
     field("label").textContent = model.required ? "Site model (JSON, required)" : "Site model (JSON, optional)";
     field("submit").textContent = reuse.checked ? "Analyze saved records" :
       skip ? "Import records" : "Import and analyze";
@@ -107,7 +111,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
 
   function selection() {
     const folder = Array.from(field("folder").files);
-    const raw = folder.filter(f => /\.(rdw|smf|bdw|sdw|gz|zip)$/i.test(f.name));
+    const raw = folder.filter(f => /\.(rdw|smf|bdw|sdw|gz|gzip|zip|trs|terse)$/i.test(f.name));
     captures = [...field("files").files, ...raw];
     field("count").textContent = fmt(captures.length) + (captures.length === 1 ? " file selected · " : " files selected · ") +
       size(captures.reduce((total, f) => total + f.size, 0)) +
@@ -116,6 +120,9 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
     field("clear").hidden = !captures.length && !folder.length;
     field("picker").hidden = field("transfer").hidden = field("settings").hidden = reuse.checked;
     field("inspect").disabled = !captures.length;
+    field("handoff").textContent = captures.length ?
+      "Replaces one-time files, framing, model and CSV inputs with this selection. Check other options before running. The History code page does not transfer." :
+      "Opens your current one-time inputs in this tab.";
     const encoding = field("encoding").value, framing = field("framing").value;
     field("settings").textContent = " · " + (framing === "auto" ? "Auto" : framing.toUpperCase()) +
       " / " + (encoding === "auto" ? "CP037" : encoding.toUpperCase());
@@ -128,8 +135,27 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
     field("consent").checked = false;
     selection();
   }
+  field("once").onclick = () => oneTime(captures, field("framing").value,
+    Object.fromEntries(["model", "activity", "mapping"].map(key => [key, [...field(key).files]])));
   field("pick").onclick = () => field("files").click();
   field("browse").onclick = () => field("folder").click();
+  const picker = field("picker");
+  picker.ondragover = event => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = inputs.disabled ? "none" : "copy";
+  };
+  picker.ondrop = event => {
+    event.preventDefault();
+    if (inputs.disabled) return;
+    const drop = event.dataTransfer;
+    if (!drop.files.length || Array.from(drop.items).some(item => item.webkitGetAsEntry?.()?.isDirectory)) {
+      scan.textContent = "Use Choose folder for directories. Your selection has not changed.";
+      return;
+    }
+    field("files").files = drop.files;
+    field("folder").value = "";
+    invalidate();
+  };
   field("clear").onclick = () => {
     field("files").value = field("folder").value = "";
     invalidate();
@@ -155,6 +181,11 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
       <div><b>${job.files ? (job.status === "failed" && !job.imported ? "Import failed" : "Import") : "New query"}${running ? " · " + esc(job.phase) : ""}</b>
         <p class="small">${counts}${job.duplicates ? " · " + fmt(Number(job.duplicates)) + " duplicate files" : ""}</p></div>
       ${job.intake?.encoding ? `<p class="small">EBCDIC · ${esc(job.intake.warning || String(job.intake.encoding).toUpperCase())}</p>` : ""}
+      ${job.inputs?.length || job.inputsTruncated ? `<details><summary>Imported files and members</summary>
+        <p class="small">Observed counts all records in this upload. Decoded counts records producing new rows after duplicate removal. Split SMF 70 records count at completion.</p>
+        ${job.inputs.map((input, index) => memberSummary(input, index, true)).join("")}
+        ${job.inputsTruncated ? "<p>Additional member detail omitted. Inspect the files for a full list.</p>" : ""}</details>` : ""}
+      ${stageSummary(job)}
       ${activity}
       ${complete && !stored && !activityOnly && !coverage ? '<p class="small">This older result has no activity details. Choose “Use saved records only” for a new analysis of the current library.</p>' : ""}
       ${activityOnly ? '<p>No usable SMF 70-1 capacity found. View the record inventory and any available activity.</p>' : job.autoAnalyze ? `<p class="small">Automatic capacity analysis · ${stored ? "No usable SMF 70-1 capacity found. Records saved." : esc(job.basis || "Based on saved SMF 70-1 records.")}</p>` : ""}
@@ -242,35 +273,65 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
     }
   };
 
+  function memberSummary(file, index, imported = false) {
+    // Split pieces can span ZIP members. Report exclusions once per input.
+    const excluded = file.incomplete_split_records;
+    const warning = excluded ? `<p><b>File ${index + 1} · Incomplete RMF splits</b> · ${fmt(excluded)} SMF 70-1 ${excluded === 1 ? "record" : "records"} excluded.
+      Supply all pieces of each split group together in one input file.</p>` : "";
+    return warning + (file.members || []).map(member => {
+      const counts = Object.entries(member.types || {}).map(([type, count]) => {
+        const issue = member.issues?.[type], unsupported = member.unsupported?.[type], unknown = member.unknown?.[type];
+        return `<p>SMF ${esc(type)} · Observed ${fmt(count)}${unsupported ? " · Inventory only " + fmt(unsupported) : ""}
+          ${unknown ? " · Unrecognized layout " + fmt(unknown) : ""}
+          ${member.decoded && unsupported !== count ? " · Decoded " + fmt(member.decoded[type] ?? 0) : ""}
+          ${member.rows && unsupported !== count ? (imported ? " · Newly stored " : " · Preview rows ") + fmt(member.rows[type] ?? 0) : ""}
+          ${issue ? " · " + esc(issue) : ""}</p>`;
+      }).join("");
+      return `<div class="history-member"><b>File ${index + 1} · Member ${esc(member.member)}</b> · ${esc(member.compression)} · ${esc(member.format)}
+        <p>${member.complete ? "Verified" : "Incomplete"} · ${fmt(member.records)} ${member.records === 1 ? "record" : "records"} · Byte offset ${fmt(member.offset)} · Unread ${member.unread == null ? "unknown" : fmt(member.unread) + " bytes"}</p>
+        ${counts}</div>`;
+    }).join("");
+  }
   function showScan({files, encoding, warning}) {
+    if (!files.length || files.length !== captures.length || files.some(file =>
+      !file.complete || !file.members?.length || file.members.length !== file.member_count || file.members.some(member => !member.complete)))
+      throw new Error("Incomplete inspection");
     const has = type => files.some(file => file.types[type] > 0);
+    const usable = type => files.some(file => file.rows?.[type] > 0);
     // Keep site wall time intact, even across local daylight-saving transitions.
     const local = value => esc(value.replace("T", " ").replace(/\.0+$/, ""));
     const features = [
-      ["Capacity", has("70-1")], ["Job intervals", has("30-2") || has("30-3")],
-      ["Step endings", has("30-4")], ["Job endings", has("30-5")],
-      ["Workloads", has("72-3")], ["SMF 89-1", has("89-1")]
+      ["Capacity", "70-1"], ["Job intervals", "30-2", "30-3"],
+      ["Step endings", "30-4"], ["Job endings", "30-5"],
+      ["Workloads", "72-3"], ["SMF 89-1", "89-1"]
     ];
     report.innerHTML = `
       <h3>Record types found</h3>
-      <div class="cluster">${features.map(([title, found]) =>
-        badge(title + (found ? " · present" : " · absent"), found ? "up" : "neutral", found ? "circle-check" : "circle-alert")
-      ).join("")}</div>
+      <div class="cluster">${features.map(([title, ...types]) => {
+        const available = types.some(usable);
+        return badge(title + (available ? " · preview rows" : types.some(has) ? " · no preview rows" : " · absent"),
+          available ? "up" : "neutral", available ? "circle-check" : "circle-alert");
+      }).join("")}</div>
+      ${has("70-1") && !has("72-3") ? "<p>SMF 70-1 covers capacity. For Workloads, include SMF 72-3 for the same systems and hours in History.</p>" : ""}
+      ${has("72-3") && !usable("72-3") ? "<p>No workload rows decoded. Check the SMF 72-3 member details and supply complete WLM intervals.</p>" : ""}
       <p>${warning ? "Auto uses " : "Manual selection · "}<b>${esc(encoding.toUpperCase())}</b>.
         Sampled names can be ambiguous. Confirm the source code page before switching in Advanced settings.</p>
       <div class="history-files stack">${files.map((file, index) => `
         <article>
-          <b>${esc(captures[index].name)}</b> · ${esc(file.format)} · ${file.compression === "none" ? "uncompressed" : esc(file.compression)}
-          <p>${fmt(file.records)} records · ${fmt(file.supported)} supported candidates · ${fmt(file.spanned)} spanned</p>
+          <b>File ${index + 1} · ${esc(captures[index].name)}</b> · ${esc(file.format)} · ${file.compression === "none" ? "uncompressed" : esc(file.compression)}
+          <p>${fmt(file.records)} ${file.records === 1 ? "record" : "records"} · ${fmt(file.supported)} supported · ${fmt(file.spanned)} spanned</p>
           <p>${file.start ? local(file.start) + " – " + local(file.end || file.start) + " · site local" : "Dates unavailable"}</p>
           <div class="cluster">${Object.entries(file.types).map(([type, count]) =>
             `<span>SMF ${esc(type)} · <b>${fmt(count)}</b></span>`).join("")}</div>
+          ${[file.versions, file.quality].map(group => Object.entries(group || {}).map(([title, count]) =>
+            `<p>${esc(title)} · ${fmt(count)}</p>`).join("")).join("")}
+          ${memberSummary(file, index)}
           ${file.suggested ? `<p>Suggested code page · ${esc(file.suggested.toUpperCase())}.
             ${esc((file.message || "").split(". ")[0])}.</p>` : ""}
         </article>`).join("")}</div>
-      <p>Inspection checks headers. Import verifies record contents.
+      <p>Decoded counts records that yield rows. Split SMF 70 records count at completion. Preview rows exclude SID mapping and deduplication. Unsupported schemas can be counted but lack metrics.
         ${!files.some(file => file.supported) ? "For detailed analysis, choose captures with SMF 70-1, 30-2, 30-3, 30-4, 30-5, 72-3 or 89-1." :
-          has("70-1") ? "Import and analyze can estimate capacity without a site model." :
+          usable("70-1") ? "Import and analyze can estimate capacity without a site model." :
           "Review available activity without a model. Include SMF 70-1 in the library for capacity analysis."}</p>`;
     report.hidden = false;
   }
@@ -364,7 +425,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
     };
     xhr.upload.onload = () => {
       upload.removeAttribute("value");
-      status.textContent = inspect ? "Inspecting record headers…" : "Submitting…";
+      status.textContent = inspect ? "Checking members and records…" : "Submitting…";
     };
     xhr.onloadend = () => {
       upload.hidden = true;
@@ -378,10 +439,10 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity}) {
             showScan(JSON.parse(xhr.responseText));
             scan.textContent = "Inspection complete · nothing saved";
           } catch {
-            scan.textContent = "Cannot read inspection results. Check the local session and retry.";
+            scan.textContent = "Inspection incomplete. Check the local session and retry. Nothing saved.";
           }
         } else {
-          scan.textContent = error || "Inspection interrupted. Check the local session and retry.";
+          scan.textContent = "Inspection failed. Nothing saved. " + (error || "Check the local session and retry.");
         }
         return;
       }

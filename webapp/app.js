@@ -7,6 +7,11 @@
   const analysisWorker = () => new Worker(native ? "./native-worker.js" : "./browser-workbench-worker.js");
   if (native) {
     $("history-intake").hidden = false;
+    $("analyze-title").textContent = "One-time analysis";
+    for (const button of document.querySelectorAll('.overview-actions [data-open="analyze"], [data-panel="jcl"] [data-open="analyze"], #empty-reports [data-open="analyze"], #configuration-intro [data-open="analyze"]')) {
+      button.dataset.open = "studio/history";
+      button.textContent = "Load SMF files";
+    }
     for (const id of ["clear-session", "clear-saved"]) $(id).textContent = "Clear files and results from this tab";
     for (const element of document.querySelectorAll("[data-native]")) element.textContent = element.dataset.native;
   }
@@ -3157,6 +3162,15 @@
     if (own(state?.pages, path)) { reportPage = path; $("report-page").value = path; openReport(); }
   });
   const studio = createStudio({native, showTool, visit,
+    oneTime(files, framing, extras) {
+      if (files.length) {
+        $("framing").value = framing;
+        for (const [name, selected] of Object.entries(extras))
+          setInputFiles($("analysis-form").elements[name], selected);
+        editCaptures(files);
+      }
+      visit("analyze");
+    },
     openShift(report, usage, product, {hour, lpar, candidates}) {
       if (!state?.source || report !== state.report || !state.rollup || !candidates.length) return;
       const cpc = candidates[0].run.cpc;

@@ -9,6 +9,7 @@ from unittest.mock import patch
 import zipfile
 
 import framing
+import smf30
 import smf_intake as intake
 
 
@@ -46,6 +47,26 @@ class IntakeTest(unittest.TestCase):
                 self.assertEqual(self.read(path.read_bytes()), path.read_bytes())
                 self.assertEqual(self.stats['format'], 'RDW')
                 self.assertEqual(self.stats['compression'], 'none')
+
+    def test_terse_streams(self):
+        # Literal 12-bit symbols, variable record marker, end marker.
+        for version, method in ((2, 'PACK'), (5, 'SPACK')):
+            header = struct.pack('>BBHBBHI', version, 1, 0, 0x14, 0, 32760, 65535)
+            symbols = [byte + 1 for byte in self.row[4:]] + [257, 0]
+            body = header + bytes.fromhex(''.join(f'{code:03x}' for code in symbols))
+            self.assertEqual(self.read(body), self.row)
+            self.assertEqual(self.stats['compression'], method)
+            self.assertEqual(self.stats['expanded'], len(self.row))
+            self.assertEqual(self.stats['input_bytes'], len(body))
+            with self.assertRaisesRegex(intake.IntakeError, f'AMATERSE {method}'):
+                self.read(body[:-1])
+
+    def test_block_with_terse_like_prefix(self):
+        # The descriptor 05 00 00 00 can resemble a version 5 TERSE file.
+        row = frame(bytes(2) + self.row[6:18] + bytes(1258))
+        self.assertEqual(self.read(frame(row)), row)
+        self.assertEqual(self.stats['compression'], 'none')
+        self.assertEqual(self.stats['format'], 'BDW')
 
     def test_block_span_and_zip(self):
         blocked = b''.join(map(frame, self.segments))
@@ -111,11 +132,13 @@ class IntakeTest(unittest.TestCase):
         struct.pack_into('>H', row, 22, 2)
         struct.pack_into('>IHH', row, 24, start, 38, 1)
         struct.pack_into('>IHH', row, 32, start+38, 24, 1)
-        if start in (219, 228):
+        if start in (219, 228, 240):
             struct.pack_into('>IHHI', row, 192, 4096, 16, 0, 2)
             struct.pack_into('>IHHI', row, 204, 4096, 16, 0, 3)
-        if start == 228:
+        if start in (228, 240):
             struct.pack_into('>IHH', row, 220, 4096, 16, 0)
+        if start == 240:
+            struct.pack_into('>IHHI', row, 228, 4096, 16, 0, 7)
         row[-24:] = self.row[4:28]
         return bytes(row[4:])
 
@@ -137,6 +160,31 @@ class IntakeTest(unittest.TestCase):
         output = self.path.with_suffix('.rdw')
         self.assertEqual(intake.restore(self.path, output, hashlib.sha256(expected).hexdigest()), len(rows))
         self.assertEqual(output.read_bytes(), expected)
+
+    def test_v4_directory_and_diagnostics(self):
+        # The number in subsequent records is nonzero even for absent sections.
+        first = self.type30_payload(240)
+        active = bytearray(first)
+        struct.pack_into('>H', active, 22-4, 6)
+        struct.pack_into('>IHH', active, 228-4, len(first)+4, 14, 2)
+        active.extend(self.row[4:32])
+        data = first + active + self.row[4:]
+        expected = frame(first) + frame(active) + self.row
+        for body in (data, gzip.compress(data), archive(data)):
+            for mode in ('auto', 'nordw'):
+                self.assertEqual(self.read(body, mode), expected)
+                self.assertEqual(self.stats['versions'], {'30 V4': 2, '70 (16 triplets)': 1})
+                self.assertEqual(self.stats['quality'], {'Inferred boundaries': 3})
+        for bad in (active[:-1], first[:235], first[:220], self.row, b''):
+            with self.assertRaises(intake.IntakeError):
+                self.read(bad, 'nordw')
+        self.assertEqual(self.read(expected), expected)
+        self.assertEqual(self.stats['quality'], {})
+        with self.assertRaisesRegex(intake.IntakeError, 'member 2, byte offset 0, 1 verified.*SMF30SOF=242'):
+            self.read(archive(first, self.type30_payload(242)))
+        struct.pack_into('>I', active, 228-4, 230)
+        with self.assertRaisesRegex(intake.IntakeError, 'triplet 228'):
+            self.read(active)
 
     def test_stripped_type30_invalid_directory(self):
         payload = self.type30_payload(228)
@@ -286,3 +334,164 @@ class IntakeTest(unittest.TestCase):
         with self.assertRaises(intake.IntakeError):
             intake.restore(self.path, output, digest, lengths)
         self.assertFalse(output.exists())
+
+    def test_reported_dump_offsets_synthetic(self):
+        # Independent byte layout, including the missing four-byte descriptor.
+        dump = bytes([0, 2]) + self.row[6:18]
+        record = bytearray(1652)
+        record[4:6] = b'\x40\x1e'
+        record[6:18] = self.row[6:18]
+        struct.pack_into('>H', record, 22, 3)
+        struct.pack_into('>IHH', record, 24, 228, 38, 1)
+        struct.pack_into('>IHH', record, 32, 266, 256, 1)
+        struct.pack_into('>IHH', record, 56, 522, 113, 1)
+        struct.pack_into('>IHH', record, 64, 635, 1017, 1)
+        struct.pack_into('>QQ', record, 266+148, 10, 20)
+        struct.pack_into('>I', record, 522+4, 1234)
+        record[522+36:522+44] = self.row[6:14]
+        record[266:274] = 'SYNJOB01'.encode('cp037')
+        payload = dump + record[4:] + self.row[4:]
+        self.assertEqual(intake.candidate_offsets(payload), [0, 14, 1662])
+        self.path.write_bytes(payload)
+        rows = list(intake.stream(self.path, stats=self.stats))
+        self.assertEqual(rows, [frame(dump), frame(record[4:]), self.row])
+        self.assertEqual(self.stats['types'], {'2': 1, '30-3': 1, '70-1': 1})
+        self.assertEqual(self.stats['versions']['30 V3'], 1)
+        self.assertEqual(rows[1][266:274].decode('cp037'), 'SYNJOB01')
+        parsed = smf30.parse_record(rows[1])
+        self.assertEqual(parsed['job'], 'SYNJOB01')
+        self.assertEqual(parsed['step_cpu_seconds'], '12.34')
+        self.assertEqual(parsed['interval_start_local'], '2025-01-10T08:15:00')
+        for pos in (24, 32, 56, 64):
+            start, size, count = struct.unpack_from('>IHH', rows[1], pos)
+            self.assertGreaterEqual(start, 228)
+            self.assertLessEqual(start + size * count, len(rows[1]))
+        # The next plausible SID does not rescue a bad section bound.
+        struct.pack_into('>I', record, 56, 521)
+        with self.assertRaisesRegex(intake.IntakeError, 'offset 14, 1 verified.*overlapping'):
+            self.read(dump + record[4:] + self.row[4:])
+
+    def test_per_member_completion_and_failure(self):
+        raw = self.row[4:]
+        self.read(archive(self.row, raw))
+        self.assertTrue(self.stats['complete'])
+        self.assertEqual([m['format'] for m in self.stats['members']], ['RDW', 'Stripped RDW (inferred)'])
+        self.assertTrue(all(m['complete'] and m['unread'] == 0 for m in self.stats['members']))
+        with self.assertRaisesRegex(intake.IntakeError, 'member 2, byte offset 604, 2 verified.*3 bytes.*1 later'):
+            self.read(archive(self.row, self.row+b'bad', self.row))
+        self.assertFalse(self.stats['complete'])
+        first, second = self.stats['members']
+        self.assertTrue(first['complete'])
+        self.assertFalse(second['complete'])
+        self.assertEqual(second['unread'], 3)
+        self.assertEqual(second['types'], {'70-1': 1})
+        with self.assertRaisesRegex(intake.IntakeError, 'Unread remainder: unknown'):
+            self.read(gzip.compress(self.row)[:-1])
+        self.assertFalse(self.stats['complete'])
+        self.assertIsNone(self.stats['unread'])
+
+    def test_cumulative_limits_and_incomplete_iterator(self):
+        self.path.write_bytes(archive(self.row, self.row))
+        with patch.object(intake, 'MAX_EXPANDED', len(self.row)*2):
+            with self.assertRaisesRegex(intake.IntakeError, 'member 2.*Cumulative'):
+                list(intake.stream(self.path, stats=self.stats, expanded_before=1))
+            self.assertEqual(self.stats['expanded'], len(self.row))
+            self.assertFalse(self.stats['complete'])
+            self.assertEqual(self.read(self.path.read_bytes()), self.row*2)
+        result = intake.stream(self.path, stats=self.stats)
+        self.assertEqual(next(result), self.row)
+        result.close()
+        self.assertFalse(self.stats['complete'])
+        self.assertFalse(self.stats['members'][0]['complete'])
+        for version in (2, 5):
+            header = struct.pack('>BBHBBHI', version, 1, 0, 0x14, 0, 32760, 65535)
+            symbols = [byte+1 for byte in self.row[4:]] + [257, 0]
+            data = header + bytes.fromhex(''.join(f'{code:03x}' for code in symbols))
+            with patch.object(intake, 'MAX_EXPANDED', len(self.row)-1):
+                with self.assertRaisesRegex(intake.IntakeError, 'Cumulative'):
+                    self.read(data)
+                self.assertFalse(self.stats['complete'])
+
+    def test_unknown_inventory_and_recovery(self):
+        future = self.type30_payload(242)
+        other = self.row[:22] + b'\x00\x07' + self.row[24:]
+        self.read(archive(frame(future), other))
+        self.assertEqual(self.stats['unknown'], {'30-2': 1, '70-7': 1})
+        self.assertEqual(self.stats['members'][0]['unknown'], {'30-2': 1})
+        with self.assertRaisesRegex(intake.IntakeError, 'SMF30SOF=242.*--lengths.*--sha256'):
+            self.read(future)
+        with self.assertRaisesRegex(intake.IntakeError, 'AMATERSE UNPACK'):
+            self.read(bytes.fromhex('018969a50000') + bytes(1024))
+
+    def test_archive_tail_and_final_crc(self):
+        data = bytearray(archive(self.row, self.row))
+        with self.assertRaisesRegex(intake.IntakeError, 'trailing data'):
+            self.read(data + b'x')
+        data[data.rindex(b'PK\x01\x02')+16] ^= 1
+        with self.assertRaisesRegex(intake.IntakeError, 'member 2.*CRC'):
+            self.read(data)
+        self.assertFalse(self.stats['complete'])
+        self.assertTrue(self.stats['members'][0]['complete'])
+        self.assertFalse(self.stats['members'][1]['complete'])
+
+    def test_terse_candidate_conflicts_with_rdw(self):
+        # Packed date 0125001f, conventional 512-byte RDW and plausible
+        # 12-byte sequential header. No automatic choice is safe.
+        prefix = bytes.fromhex('020000000c00006400000125001f')
+        with self.assertRaisesRegex(intake.IntakeError, 'Ambiguous raw'):
+            self.read(prefix.ljust(512, b'\0'))
+
+    def test_sequential_short_length_header(self):
+        symbols = [byte+1 for byte in self.row[4:]] + [257, 0]
+        body = bytes.fromhex(''.join(f'{code:03x}' for code in symbols))
+        header = struct.pack('>BBHBBHI', 2, 1, 32760, 0x1c, 0, 28000, 0)
+        self.assertEqual(self.read(header + body), self.row)
+
+    def test_zip_absolute_offsets_and_counts(self):
+        original = archive(self.row)
+        directory = original.index(b'PK\x01\x02')
+        end = original.rindex(b'PK\x05\x06')
+        with self.assertRaisesRegex(intake.IntakeError, 'prepended'):
+            self.read(original + original)
+        # All offsets updated to point to the right bytes, but there is an
+        # unclaimed gap between the compressed data and central directory.
+        gap = bytearray(original[:directory] + b'x' + original[directory:])
+        struct.pack_into('<I', gap, end+1+16, directory+1)
+        with self.assertRaisesRegex(intake.IntakeError, 'gap'):
+            self.read(gap)
+        for pos in (end+8, end+10, end+12, end+16, directory+42, directory+32):
+            bad = bytearray(original)
+            bad[pos] ^= 1
+            with self.subTest(pos=pos), self.assertRaises(intake.IntakeError):
+                self.read(bad)
+        with self.assertRaisesRegex(intake.IntakeError, 'ZIP directory'):
+            self.read(original[:end+8] + bytes(4) + original[end+12:])
+
+    def test_zip64_and_streamed_descriptors(self):
+        class Stream(io.BytesIO):
+            def seek(self, *args):
+                raise io.UnsupportedOperation
+
+        for wide in (False, True):
+            output = Stream()
+            with patch.object(zipfile, 'ZIP64_LIMIT', 100 if wide else 2**31-1):
+                with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+                    z.writestr('folder/', b'')
+                    z.writestr('folder/a', self.row)
+                    z.writestr('folder/b', self.row)
+                    z.comment = b'valid comment'
+            data = output.getvalue()
+            self.assertEqual(self.read(data), self.row*2)
+            self.assertEqual(self.stats['member_count'], 2)
+            descriptor = data.rindex(b'PK\x07\x08')
+            bad = bytearray(data)
+            bad[descriptor+4] ^= 1
+            with self.assertRaisesRegex(intake.IntakeError, 'member 2.*descriptor'):
+                self.read(bad)
+            if wide:
+                for pos in (data.rindex(b'PK\x06\x07')+8, data.rindex(b'PK\x06\x06')+32,
+                            data.rindex(b'PK\x06\x06')+48, data.rindex(b'PK\x05\x06')+10):
+                    bad = bytearray(data)
+                    bad[pos] ^= 1
+                    with self.subTest(pos=pos), self.assertRaises(intake.IntakeError):
+                        self.read(bad)

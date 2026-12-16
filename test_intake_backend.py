@@ -12,6 +12,9 @@ import time
 import unittest
 from unittest.mock import patch
 
+from zipfile import ZipFile
+from test_smf72 import synthetic72
+
 from native_server import MAX_BODY, MAX_HISTORY_BODY
 import site_store
 import smf_intake
@@ -99,6 +102,79 @@ class PreviewTest(unittest.TestCase):
 
 @unittest.skipUnless(DUCKDB, "requires DuckDB")
 class StreamStoreTest(unittest.TestCase):
+    def test_unavailable_service_units_are_still_decoded(self):
+        with TemporaryDirectory() as directory:
+            capture = Path(directory) / "partial.rdw"
+            workload = synthetic72()
+            workload[196] = 0x40
+            capture.write_bytes(workload)
+            preview, = site_store.inspect_inputs([capture])["files"]
+            self.assertEqual(preview["decoded"], {"72-3": 1})
+            self.assertEqual(preview["rows"], {"72-3": 2})
+            self.assertIn("service units unavailable", preview["issues"]["72-3"])
+
+    def test_mixed_known_and_unknown_directories(self):
+        source = history.EX / "committee.rdw"
+        examples = {record[5]: record for record in smf_intake.stream(source)}
+        with TemporaryDirectory() as directory:
+            capture = Path(directory) / "mixed.rdw"
+            rows = []
+            for kind in (30, 70, 72, 89):
+                good = examples[kind]
+                future = bytearray(good)
+                future[24:28] = (242).to_bytes(4, "big")
+                rows.extend((future, good, future))
+            capture.write_bytes(b"".join(rows))
+            preview, = site_store.inspect_inputs([capture])["files"]
+            labels = ("30-2", "70-1", "72-3", "89-1")
+            for scope in (preview, preview["members"][0]):
+                self.assertEqual(scope["supported"], 4)
+                self.assertEqual(scope["unsupported"], dict.fromkeys(labels, 2))
+                self.assertEqual(scope["unknown"], scope["unsupported"])
+                self.assertEqual(scope["decoded"], dict.fromkeys(labels, 1))
+            for framing in ("auto", None):
+                root = Path(directory) / str(framing)
+                info = site_store.ingest(root, [capture], framing=framing)
+                self.assertEqual(info["counts"]["records_read"], 8)
+                self.assertEqual(len(info["stages"]), 4)
+                for stage in info["stages"]:
+                    self.assertEqual((stage["observed"], stage["decoded"], stage["stored"]), (3, 1, 1))
+                self.assertEqual(site_store.ingest(root, [capture], framing=framing), info)
+
+    def test_preview_layout_failure_and_atomic_rollback(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory) / "archive"
+            capture = Path(directory) / "private.zip"
+            damaged = synthetic72()
+            damaged[60:64] = bytes.fromhex("ffffffff")
+            with ZipFile(capture, "w") as archive:
+                archive.writestr("private.first", synthetic72())
+                archive.writestr("private.last", damaged)
+            preview, = site_store.inspect_inputs([capture])["files"]
+            first, last = preview["members"]
+            self.assertEqual(first["decoded"], {"72-3": 1})
+            self.assertEqual(first["rows"], {"72-3": 2})
+            self.assertEqual(last["decoded"], {})
+            self.assertIn("record layout", last["issues"]["72-3"])
+            baseline = site_store.ingest(root, [history.EX / "committee.rdw"], framing="auto")
+            with self.assertRaisesRegex(smf_intake.IntakeError,
+                                        "Input 1, ZIP member 2, byte offset 0, 2 verified") as error:
+                site_store.ingest(root, [capture], framing="auto")
+            self.assertNotIn("private", str(error.exception))
+            self.assertIn("Unverified remainder", str(error.exception))
+            self.assertEqual(site_store.inventory(root), baseline)
+
+    def test_cumulative_expansion_across_inputs(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "periods.gz"
+            path.write_bytes(gzip.compress(synthetic72()))
+            with patch.object(smf_intake, "MAX_EXPANDED", len(synthetic72()) + 10):
+                for action in (lambda: site_store.inspect_inputs([path, path]),
+                               lambda: site_store.ingest(directory, [path, path], framing="auto")):
+                    with self.assertRaisesRegex(smf_intake.IntakeError, "Input 2, .*limit"):
+                        action()
+            self.assertFalse(list(Path(directory).rglob("*.parquet")))
+
     def test_second_input_error_omits_path(self):
         with TemporaryDirectory() as directory:
             bad = Path(directory) / "private-name.bin"
@@ -122,6 +198,7 @@ class StreamStoreTest(unittest.TestCase):
             capture.write_bytes(history.RDW + unknown + header + bytes((0, 7)))
             preview, = site_store.inspect_inputs([capture])["files"]
             self.assertEqual(preview["types"], {"70-1": 48, "255": 4, "255-7": 1})
+            self.assertEqual(preview["unsupported"], {"255": 4, "255-7": 1})
             info = site_store.ingest(Path(directory) / "store", [capture],
                                      history.EX / "synthetic70-map.csv", framing="auto")
             entry, = info["sources"]
@@ -136,7 +213,7 @@ class StreamStoreTest(unittest.TestCase):
             capture = root.with_suffix(".bin")
             capture.write_bytes(gzip.compress((4 + len(history.RDW)).to_bytes(2, "big") + bytes(2) + history.RDW))
             result = subprocess.run([sys.executable, site_store.__file__, "ingest", root, capture,
-                                     "--framing", "bdw", "--encoding", "cp500",
+                                     "--encoding", "cp500",
                                      "--map", history.EX / "synthetic70-map.csv"],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -144,6 +221,7 @@ class StreamStoreTest(unittest.TestCase):
             entry, = info["sources"]
             self.assertEqual(entry["bytes"], len(history.RDW))
             self.assertEqual(entry["intake"]["format"], "BDW")
+            self.assertEqual(entry["intake"]["framing"], "auto")
             self.assertEqual(entry["intake"]["input_bytes"], capture.stat().st_size)
             self.assertEqual(info["encoding"], "cp500")
             capture.write_bytes(capture.read_bytes()[:-3])

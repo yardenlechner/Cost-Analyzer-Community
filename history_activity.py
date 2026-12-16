@@ -97,6 +97,8 @@ def build(root, parts, start=None, end=None):
     last = (upper - timedelta(microseconds=1)).isoformat()[:7] if upper else "9999-12"
     result = {"counts": dict.fromkeys(_FIELDS, 0), "groups": dict.fromkeys(_FIELDS, 0),
               "truncated": dict.fromkeys(_FIELDS, False), "overlaps": {"jobs": 0, "workloads": 0}}
+    result["jobSelection"] = {"2": 0, "3": 0}
+    result["jobDisplay"] = {"2": 0, "3": 0}
     # Keep spilled activity in the private store until DuckDB releases its handles.
     with TemporaryDirectory(dir=root, prefix=".activity-") as temp, site_store._engine() as engine:
         engine.execute("SET temp_directory = ?", [temp])
@@ -126,19 +128,21 @@ def build(root, parts, start=None, end=None):
             else:
                 selected = _check_intervals(key, source)
                 conflicts = "count(*) FILTER (WHERE conflict)"
+            # One hourly job group can represent both interval subtypes.
+            subtype_two = "count(*) FILTER (WHERE subtype = '2')" if key == "jobs" else "0"
             cursor = engine.execute(f"""
                 WITH hourly AS (
                     SELECT sid, strftime(local_start, '%Y-%m-%dT%H:00:00') AS hour,
-                           {fields}, count(*) AS "rows", {conflicts} AS affected
+                           {fields}, count(*) AS "rows", {conflicts} AS affected, {subtype_two} AS twos
                     {selected}
                     GROUP BY ALL
                 )
-                SELECT * EXCLUDE (affected), sum(affected) OVER (), count(*) OVER (), sum("rows") OVER ()
+                SELECT * EXCLUDE (affected, twos), twos, sum(twos) OVER (), sum(affected) OVER (), count(*) OVER (), sum("rows") OVER ()
                 FROM hourly
                 ORDER BY {_ORDER[key]}
                 LIMIT {MAX_GROUPS}
             """, params)
-            columns = [col[0] for col in cursor.description[:-3]]
+            columns = [col[0] for col in cursor.description[:-5]]
             rows = cursor.fetchall()
             if rows:
                 affected, groups, count = rows[0][-3:]
@@ -147,7 +151,13 @@ def build(root, parts, start=None, end=None):
                 if key != "products":
                     result["counts"][key] = count
                     result["overlaps"][key] = affected
-                result[key] = [dict(zip(columns, row[:-3])) for row in rows]
+                result[key] = [dict(zip(columns, row[:-5])) for row in rows]
+                if key == "jobs":
+                    selected_two = rows[0][-4]
+                    shown_two = sum(row[-5] for row in rows)
+                    shown = sum(row["rows"] for row in result[key])
+                    result["jobSelection"] = {"2": selected_two, "3": count - selected_two}
+                    result["jobDisplay"] = {"2": shown_two, "3": shown - shown_two}
                 if key == "workloads" and groups > MAX_GROUPS:
                     result["serviceTotals"] = _service_totals(engine, selected, params)
     return result

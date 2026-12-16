@@ -55,6 +55,13 @@ def _digest(path):
     return digest.hexdigest()
 
 
+def _bounded_types(rows):
+    if len(rows) <= MAX_INVENTORY_TYPES:
+        return rows
+    return nsmallest(MAX_INVENTORY_TYPES, rows, key=lambda row: (
+        row["type"] not in (30, 70, 72, 89), row["subtype"] not in (1, 2, 3, 4, 5)))
+
+
 def _activity_payload(report):
     if "historyActivity" not in report:
         return {}
@@ -62,11 +69,12 @@ def _activity_payload(report):
     # activity. Keep common SMF families visible when there are many subtypes.
     inventory = report["provenance"]["unique_by_type"]
     truncated = len(inventory) > MAX_INVENTORY_TYPES
-    if truncated:
-        inventory = nsmallest(MAX_INVENTORY_TYPES, inventory, key=lambda row: (
-            row["type"] not in (30, 70, 72, 89), row["subtype"] not in (1, 2, 3, 4, 5)))
-    return dict(historyActivity=dict(report["historyActivity"], inventory=inventory,
-                                     inventoryTruncated=truncated))
+    activity = dict(report["historyActivity"], inventory=_bounded_types(inventory),
+                    inventoryTruncated=truncated)
+    if "stages" in activity:
+        activity["stages"] = _bounded_types(activity["stages"])
+        activity["stagesTruncated"] = truncated
+    return dict(historyActivity=activity)
 
 
 def _controls(metadata, paths, query, inspect=False):
@@ -301,6 +309,17 @@ class History:
         path = self.jobs / (job["id"] + ".json")
         offset = records = last = 0
 
+        # Keep per-upload evidence even on a replay, whose original source
+        # metadata may describe a different transport. Publish only on commit.
+        inspected = []
+        budget = 1024
+
+        def on_input(stats):
+            nonlocal budget
+            budget -= sum(len(member["types"]) for member in stats["members"])
+            if budget >= 0:
+                inspected.append(stats)
+
         def progress(event):
             nonlocal offset, records, last
             job.update(bytes=offset + event["bytes"], records=records + event["records"])
@@ -319,7 +338,11 @@ class History:
                 scratch.mkdir(mode=0o700)
                 if inputs:
                     inventory = site_store.ingest(self.root, inputs, mapping=controls.pop("mapping", None),
-                                                  progress=progress, scratch=scratch, **options)
+                                                  progress=progress, scratch=scratch, on_input=on_input, **options)
+                    if options:
+                        job.update(inputs=inspected, inputsTruncated=budget < 0)
+                    stages = inventory.get("stages", [])
+                    job.update(stages=_bounded_types(stages), stagesTruncated=len(stages) > MAX_INVENTORY_TYPES)
                     job["imported"] = True
                     job["excludedSplits"] = inventory["counts"].get("incomplete_split_records", 0)
                     if "model" not in controls and not job.get("autoAnalyze"):

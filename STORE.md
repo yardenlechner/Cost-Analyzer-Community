@@ -10,7 +10,7 @@ python site_store.py inventory ./demo-store
 python site_store.py query ./demo-store --model examples/mvm-model.json --out ./demo-result
 ```
 
-By default, ingest accepts unblocked RDW files. Add `--framing auto` to [stream RDW, SDW, BDW, gzip and ZIP](SMF-INTAKE.md) or select a known framing. Use `--encoding` for a confirmed code page. Auto retains CP037. Progress goes to stderr and the cumulative inventory goes to stdout. The example retains 60 distinct records with 48 intervals and 12 registrations. The CPC peaks are 155 and 107 MSU. The DEMO-REGISTERED peaks are 155 and 85. The included models and captures are synthetic.
+The ingest CLI defaults to `--framing auto` for [per-member detection](SMF-INTAKE.md), including gzip, ZIP and supported TERSE. Use `python smf_intake.py capture.smf --inspect` to check framing before an import. The expanded limit is 128 GiB across the batch. Use `--encoding` for a confirmed code page. Auto retains CP037. Progress goes to stderr and the cumulative inventory goes to stdout. The example retains 60 distinct records with 48 intervals and 12 registrations. The CPC peaks are 155 and 107 MSU. The DEMO-REGISTERED peaks are 155 and 85. The included models and captures are synthetic.
 
 ## Query scope
 
@@ -41,7 +41,7 @@ Run `python -m unittest -v test_site_store` with DuckDB installed. Coverage incl
 Run `python start.py --store ../demo-history` with DuckDB 2.0.1 installed. Open the printed address on the same workstation, sign in with the terminal code and select **History**. Use a new private directory for each site. The default is `~/.cost-analyzer`.
 
 1. Choose the files `examples/synthetic70.rdw` and `examples/evidence89.rdw` or a folder containing only the intended RDWs. Review the [folder filters and limits](SMF-INTAKE.md). Choose **Inspect files** to check for 48 capacity records and 12 registrations. History allows 64 GiB per inspection or import and at most 4,096 files including controls.
-2. Add `examples/synthetic70-map.csv` and `examples/mvm-model.json`. Confirm local saving and select **Import and analyze**. Monitor the upload, processing and final status.
+2. Under **Advanced settings**, add `examples/synthetic70-map.csv` and `examples/mvm-model.json`. Confirm local saving and select **Import and analyze**. Monitor the upload, processing and final status.
 3. Open **Trends** for the saved result. January 2025 has four known hours out of 744. Restart with the same store to reopen it. Choose **Use saved records only** with the model to create another result without the captures or map.
 
 History stores decoded site records and reports after sign-out. It stages temporary uploads on disk. After an interruption, return to History to trigger cleanup and check the job status. If import succeeded, retry the query with corrected controls. Retain original captures separately. To retire a store, stop all writers and follow your site's retention policy for the entire directory and its backups.

@@ -32,18 +32,30 @@ const file = name => join(root, name);
     for (const viewport of [{width: 1440, height: 960}, {width: 390, height: 844}]) {
       const page = await browser.newPage({viewport});
       const errors = [];
-      page.on('pageerror', error => errors.push(error.message));
+      page.on('pageerror', error => errors.push(error.stack));
       await page.goto(origin + '/');
       await page.getByLabel('Access code').fill(code);
       await page.getByRole('button', {name: 'Sign in'}).click();
       const studio = page.locator('#studio-ui');
       const tool = name => studio.locator('.tool-nav').getByRole('button', {name, exact: true}).click();
       const generate = async () => {
+        if (viewport.width === 390) {
+          await studio.getByRole('button', {name: 'More', exact: true}).click();
+          if (new URL(page.url()).hash === '#analyze')
+            assert.ok(await studio.locator('#rail [data-act="nav:history"]:focus').count());
+        }
+        await studio.locator('#rail [data-act="nav:data"]').click();
         await tool('Generate JCL');
         await page.locator('[data-panel=jcl]').waitFor();
         assert.equal(new URL(page.url()).hash, '#jcl');
       };
-      const analyze = () => tool('Analyze SMF files');
+      const analyze = async () => {
+        await page.locator('[data-panel=jcl]').getByRole('button', {name: 'Load SMF files'}).click();
+        if (!await studio.locator('#history-advanced').evaluate(el => el.open))
+          await studio.locator('#history-advanced summary').click();
+        await studio.locator('#history-once').click();
+        await page.locator('[data-panel=analyze]').waitFor();
+      };
       const source = page.locator('#jcl-source');
       const output = page.locator('#jcl-output');
       const profile = page.locator('#jcl-profile');
@@ -61,18 +73,16 @@ const file = name => join(root, name);
         await blocked();
       };
 
-      if (viewport.width === 390) await studio.getByRole('button', {name: 'More', exact: true}).click();
-      await studio.locator('#rail [data-act="nav:data"]').click();
       await generate();
       await empty();
       const guidance = await page.locator('[data-panel=jcl]').innerText();
       for (const pattern of [/FileZilla/i, /SITE RDW/i, /binary/i, /RETR/, /Count SMF records/, /WRITTEN/])
         assert.match(guidance, pattern);
       await page.waitForLoadState('networkidle');
-      // Navigation can reload the Studio logo. No other requests are needed.
+      // Navigation can reload the logo and read the local History list.
       await page.context().route('**/*', route => {
         const request = route.request();
-        if (request.url() === origin + '/mark.svg' && request.method() === 'GET' &&
+        if ([origin + '/mark.svg', origin + '/api/history'].includes(request.url()) && request.method() === 'GET' &&
             !request.postData() && !/SECRET0|YOUR.SMF|TEST.CA/i.test(JSON.stringify(request.headers())))
           return route.continue();
         errors.push(request.method() + ' ' + request.url());
