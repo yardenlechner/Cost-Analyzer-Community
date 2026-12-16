@@ -17,11 +17,16 @@ from pathlib import Path
 from examples.make_late_input_demo import write
 from smf70 import iter_records
 from test_terse_smf import _file
+from test_smf70_split import pieces
 
 base = Path(sys.argv[1])
 capture, _, _, model, mapping, activity = write(base)
 with capture.open("rb") as stream:
     records = list(iter_records(stream))
+split = base / "incomplete.rdw"
+mixed = base / "mixed.rdw"
+split.write_bytes(pieces()[1])
+mixed.write_bytes(pieces()[1] + records[0])
 folder = base / "delivery"
 folder.mkdir()
 (folder / "file.TRS").write_bytes(_file(2, [*(b + 1 for b in records[0][4:]), 257]))
@@ -34,7 +39,7 @@ archive = base / "spans.zip"
 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
     for n in [1, 3]:
         z.writestr(str(n), b"".join(frame(r[4:64], 1) + frame(r[64:], 2) for r in records[n::4]))
-print(json.dumps([blocked, archive, model, mapping, activity, folder], default=str))
+print(json.dumps([blocked, archive, model, mapping, activity, folder, split, mixed], default=str))
 `, directory], {cwd: project}));
 }
 
@@ -65,7 +70,7 @@ async function session(browser, store, files, noDuckDB = false) {
     await at('#rail [data-act="nav:data"]').click();
     await at('main [data-act="nav:history"]').click();
     await at('#history-empty').waitFor();
-    const [blocked, archive, model, mapping, activity, folder] = files;
+    const [blocked, archive, model, mapping, activity, folder, split, mixed] = files;
     const report = at('#history-report');
     const consent = at('#history-consent');
     const pick = at('#history-files');
@@ -98,6 +103,14 @@ async function session(browser, store, files, noDuckDB = false) {
     await inspect();
     assert.match(await report.innerText(), /include SMF 72-3.*file.TRS.*PACK.*SMF 70-1/s);
     await at('#history-clear').click();
+    await pick.setInputFiles([split, mixed]);
+    await inspect();
+    for (const [index, rows] of [0, 1].entries()) {
+      const file = await report.locator('article').nth(index).innerText();
+      assert.ok(file.includes('File ' + (index + 1) + ' · Incomplete RMF splits · 1 SMF 70-1 record excluded.'), file);
+      assert.match(file, /Supply all pieces of each split group together in one input file/);
+      assert.ok(file.includes('Preview rows ' + rows), file);
+    }
     await pick.setInputFiles([blocked, archive]);
     await inspect();
     const preview = await report.innerText();

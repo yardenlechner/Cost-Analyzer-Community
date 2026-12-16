@@ -145,6 +145,90 @@ def _finish(stats):
     stats['unread'] = 0
 
 
+def _zip_directory(raw):
+    """Check absolute positions before ZipFile can compensate for a prefix."""
+    size = os.fstat(raw.fileno()).st_size
+    raw.seek(max(0, size - 65557))  # 22-byte end record + maximum comment
+    tail = raw.read(65557)
+    end = tail.rfind(b'PK\x05\x06')
+    if end < 0 or len(tail)-end < 22:
+        raise IntakeError("Missing or truncated ZIP end record.")
+    disk, start, here, count, length, offset, comment = struct.unpack_from('<4H2IH', tail, end+4)
+    if len(tail)-end != 22 + comment:
+        raise IntakeError("Invalid ZIP end record, truncated comment or trailing data.")
+    boundary = size - 22 - comment
+    if boundary >= 20:
+        raw.seek(boundary - 20)
+        sig, volume, location, disks = struct.unpack('<4sIQI', raw.read(20))
+        if sig == b'PK\x06\x07':
+            if volume or disks != 1 or location + 56 > boundary - 20:
+                raise IntakeError("Invalid or multi-volume ZIP64 locator.")
+            raw.seek(location)
+            sig, extent, _, _, d, first, n, total, span, base = struct.unpack('<4sQHHII4Q', raw.read(56))
+            if (sig != b'PK\x06\x06' or location + extent + 12 != boundary - 20
+                    or d or first or n != total or here not in (n, 65535) or count not in (total, 65535)
+                    or length not in (span, 0xffffffff) or offset not in (base, 0xffffffff)):
+                raise IntakeError("Conflicting ZIP64 directory metadata.")
+            here, count, length, offset, boundary = n, total, span, base, location
+    if disk or start or here != count or offset + length != boundary:
+        raise IntakeError("Conflicting ZIP directory, prepended data or gap. Supply a single archive.")
+    if count > MAX_ENTRIES or length > MAX_DIRECTORY:
+        raise IntakeError("ZIP directory exceeds 256 entries or 1 MiB. Split the archive.")
+    # ZipFile tolerates a truncated final name, extra field or comment.
+    raw.seek(offset)
+    for _ in range(count):
+        head = raw.read(46)
+        if len(head) != 46 or not head.startswith(b'PK\x01\x02'):
+            raise IntakeError("Invalid ZIP central entry count or signature.")
+        name, extra, note, volume = struct.unpack_from('<4H', head, 28)
+        if volume or raw.tell() + name + extra + note > boundary:
+            raise IntakeError("Invalid ZIP central entry bounds or volume.")
+        raw.seek(name + extra + note, 1)
+    if raw.tell() != boundary:
+        raise IntakeError("ZIP directory count or length mismatch.")
+    return offset, count
+
+
+def _zip_local(raw, entry, boundary):
+    """Account for every byte up to the next header, including data descriptors."""
+    raw.seek(entry.header_offset)
+    sig, flags, method, crc, packed, size, name, extra = struct.unpack('<4s2xHH4xIIIHH', raw.read(30))
+    if sig != b'PK\x03\x04' or flags != entry.flag_bits or method != entry.compress_type:
+        raise IntakeError("Conflicting ZIP local header.")
+    raw.seek(name, 1)
+    fields = raw.read(extra)
+    wide = 0xffffffff in (size, packed)
+    if wide:
+        cursor = 0
+        while cursor + 4 <= len(fields):
+            tag, width = struct.unpack_from('<HH', fields, cursor)
+            cursor += 4
+            if tag == 1:
+                values = fields[cursor:cursor+width]
+                if size == 0xffffffff:
+                    size, = struct.unpack_from('<Q', values)
+                    values = values[8:]
+                if packed == 0xffffffff:
+                    packed, = struct.unpack_from('<Q', values)
+                break
+            cursor += width
+    expected = entry.CRC, entry.compress_size, entry.file_size
+    if any(x != y and not (flags & 8 and x == 0)
+           for x, y in zip((crc, packed, size), expected)):
+        raise IntakeError("ZIP CRC or size differs between local and central headers.")
+    end = raw.tell() + entry.compress_size
+    if flags & 8:
+        descriptor = struct.pack('<IQQ' if wide else '<III', *expected)
+        if boundary - end == len(descriptor) + 4:
+            descriptor = b'PK\x07\x08' + descriptor
+        raw.seek(end)
+        if raw.read(len(descriptor)) != descriptor:
+            raise IntakeError("Invalid ZIP data descriptor or CRC.")
+        end += len(descriptor)
+    if end != boundary:
+        raise IntakeError("ZIP member overlap or gap.")
+
+
 def _members(raw, stats, limit):
     prefix = raw.peek(32)[:32]
     magic = prefix[:4]
@@ -181,27 +265,19 @@ def _members(raw, stats, limit):
             yield source
     elif magic in (b'PK\x03\x04', b'PK\x05\x06', b'PK\x07\x08'):
         stats['compression'] = 'zip'
-        # ZipFile accepts appended garbage and some truncated ZIP comments.
-        raw.seek(max(0, os.fstat(raw.fileno()).st_size - 65557))
-        tail = raw.read(65557)
-        end = tail.rfind(b'PK\x05\x06')
-        if end < 0 or len(tail)-end < 22 or len(tail)-end != 22 + int.from_bytes(tail[end+20:end+22], 'little'):
-            raise IntakeError("Invalid ZIP end record, truncated comment or trailing data.")
-        raw.seek(0)
+        directory, count = _zip_directory(raw)
         with zipfile.ZipFile(_ZipSource(raw)) as archive:
-            entries = archive.infolist()
-            if len(entries) > MAX_ENTRIES:
-                raise IntakeError("More than 256 ZIP entries. Split the archive.")
-            if any(e.is_dir() and e.file_size for e in entries):
-                raise IntakeError("ZIP directory contains unexpected data.")
-            if len({e.header_offset for e in entries}) != len(entries):
-                raise IntakeError("Overlapping ZIP member offsets.")
-            files = sorted((e for e in entries if not e.is_dir()), key=lambda e: e.header_offset)
-            if not files:
+            entries = sorted(archive.infolist(), key=lambda e: e.header_offset)
+            if len(entries) != count or archive.start_dir != directory or (entries and entries[0].header_offset):
+                raise IntakeError("ZIP directory mismatch or prepended data.")
+            stats['member_count'] = sum(not entry.is_dir() for entry in entries)
+            if not stats['member_count']:
                 raise IntakeError("Empty ZIP. Supply an archive containing SMF files.")
-            stats['member_count'] = len(files)
-            for entry in files:
-                _begin(stats, entry.file_size)
+            for index, entry in enumerate(entries):
+                boundary = entries[index+1].header_offset if index+1 < count else directory
+                if not entry.is_dir():
+                    _begin(stats, entry.file_size)
+                _zip_local(raw, entry, boundary)
                 if entry.file_size > limit - stats['expanded']:
                     raise IntakeError("Cumulative expanded ZIP limit exceeded. Split the delivery.")
                 if entry.flag_bits & 1 or entry.compress_type not in (0, 8):
@@ -211,7 +287,11 @@ def _members(raw, stats, limit):
                 checked = copy(entry)
                 checked.file_size += 1
                 with archive.open(checked) as source:
-                    yield source
+                    if entry.is_dir():
+                        if entry.file_size or source.read(1):
+                            raise IntakeError("ZIP directory contains unexpected data.")
+                    else:
+                        yield source
                     if entry.compress_type == zipfile.ZIP_DEFLATED:
                         # ZipExtFile accepts exhausted compressed input as EOF even
                         # without the last DEFLATE block. Neither CRC nor length
@@ -222,7 +302,8 @@ def _members(raw, stats, limit):
                             raise IntakeError("Incomplete or trailing ZIP DEFLATE data.")
                     if source.tell() != entry.file_size:
                         raise IntakeError("ZIP member length mismatch.")
-                _finish(stats)
+                if not entry.is_dir():
+                    _finish(stats)
         return
     else:
         _begin(stats, os.fstat(raw.fileno()).st_size)
@@ -494,21 +575,20 @@ def _records(source, raw, mode, stats):
 _DIRECTORY_VERSIONS = {192: '30 V1', 219: '30 V2', 228: '30 V3', 240: '30 V4'}
 
 
-def _observe(stats, row, kind, subtype, stamp, layout):
-    """Count structural observations without collecting identifiers or payloads."""
-    quality = stats['quality']
-    if layout == 'Stripped RDW (inferred)':
-        quality['Inferred boundaries'] = quality.get('Inferred boundaries', 0) + 1
-    if not stamp:
-        quality['Missing timestamp'] = quality.get('Missing timestamp', 0) + 1
+def directory_label(row, kind, subtype):
+    """Use the same directory recognition for inventory and metric eligibility."""
     if kind in (2, 3):
-        return subtype is None and len(row) == 18
+        return "dump" if subtype is None and len(row) == 18 else None
     if kind not in TYPES or subtype not in _SUBTYPES[kind]:
-        return False
+        return None
     if kind == 30:
         offset = int.from_bytes(row[24:28], 'big')
         label = _DIRECTORY_VERSIONS.get(offset, '30 unknown directory') if offset <= len(row) else '30 unknown directory'
-        if not offset and row[4:14] == b'\0\x1e' + bytes(8) and subtype in (2, 3) and len(row) >= 192:
+        # The bundled interval and termination fixtures use a zero
+        # subsystem triplet. Ending records carry a nonzero header clock.
+        if (not offset and row[4] == 0 and subtype in (2, 3, 4, 5)
+                and len(row) == 464 and row[24:32] == bytes(8)
+                and row[56:62] == bytes.fromhex('000001a4002c')):
             label = '30 synthetic'
     elif kind == 89:
         label = '89 SDL 52' if len(row) >= 80 and row[24:28] == b'\x00\x00\x00\x34' else '89 unknown directory'
@@ -516,6 +596,24 @@ def _observe(stats, row, kind, subtype, stamp, layout):
         count = WORD(row, 24)[0] if len(row) >= 28 else 0
         label = (f'{kind} ({count} triplets)' if 2 <= count <= 128 and 28 + 8*count <= len(row)
                  else f'{kind} unknown directory')
+    return label
+
+
+def known_layout(row, kind, subtype):
+    label = directory_label(row, kind, subtype)
+    return label is not None and not label.endswith('unknown directory')
+
+
+def _observe(stats, row, kind, subtype, stamp, layout):
+    """Count structural observations without collecting identifiers or payloads."""
+    quality = stats['quality']
+    if layout == 'Stripped RDW (inferred)':
+        quality['Inferred boundaries'] = quality.get('Inferred boundaries', 0) + 1
+    if not stamp:
+        quality['Missing timestamp'] = quality.get('Missing timestamp', 0) + 1
+    label = directory_label(row, kind, subtype)
+    if label is None or label == 'dump':
+        return label is not None
     if label.endswith('unknown directory'):
         quality['Unrecognized directory'] = quality.get('Unrecognized directory', 0) + 1
     versions = stats['versions']

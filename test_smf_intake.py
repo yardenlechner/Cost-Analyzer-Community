@@ -446,3 +446,52 @@ class IntakeTest(unittest.TestCase):
         body = bytes.fromhex(''.join(f'{code:03x}' for code in symbols))
         header = struct.pack('>BBHBBHI', 2, 1, 32760, 0x1c, 0, 28000, 0)
         self.assertEqual(self.read(header + body), self.row)
+
+    def test_zip_absolute_offsets_and_counts(self):
+        original = archive(self.row)
+        directory = original.index(b'PK\x01\x02')
+        end = original.rindex(b'PK\x05\x06')
+        with self.assertRaisesRegex(intake.IntakeError, 'prepended'):
+            self.read(original + original)
+        # All offsets updated to point to the right bytes, but there is an
+        # unclaimed gap between the compressed data and central directory.
+        gap = bytearray(original[:directory] + b'x' + original[directory:])
+        struct.pack_into('<I', gap, end+1+16, directory+1)
+        with self.assertRaisesRegex(intake.IntakeError, 'gap'):
+            self.read(gap)
+        for pos in (end+8, end+10, end+12, end+16, directory+42, directory+32):
+            bad = bytearray(original)
+            bad[pos] ^= 1
+            with self.subTest(pos=pos), self.assertRaises(intake.IntakeError):
+                self.read(bad)
+        with self.assertRaisesRegex(intake.IntakeError, 'ZIP directory'):
+            self.read(original[:end+8] + bytes(4) + original[end+12:])
+
+    def test_zip64_and_streamed_descriptors(self):
+        class Stream(io.BytesIO):
+            def seek(self, *args):
+                raise io.UnsupportedOperation
+
+        for wide in (False, True):
+            output = Stream()
+            with patch.object(zipfile, 'ZIP64_LIMIT', 100 if wide else 2**31-1):
+                with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+                    z.writestr('folder/', b'')
+                    z.writestr('folder/a', self.row)
+                    z.writestr('folder/b', self.row)
+                    z.comment = b'valid comment'
+            data = output.getvalue()
+            self.assertEqual(self.read(data), self.row*2)
+            self.assertEqual(self.stats['member_count'], 2)
+            descriptor = data.rindex(b'PK\x07\x08')
+            bad = bytearray(data)
+            bad[descriptor+4] ^= 1
+            with self.assertRaisesRegex(intake.IntakeError, 'member 2.*descriptor'):
+                self.read(bad)
+            if wide:
+                for pos in (data.rindex(b'PK\x06\x07')+8, data.rindex(b'PK\x06\x06')+32,
+                            data.rindex(b'PK\x06\x06')+48, data.rindex(b'PK\x05\x06')+10):
+                    bad = bytearray(data)
+                    bad[pos] ^= 1
+                    with self.subTest(pos=pos), self.assertRaises(intake.IntakeError):
+                        self.read(bad)

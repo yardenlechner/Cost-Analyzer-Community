@@ -103,8 +103,10 @@ def _summarize_members(stats, metrics):
         combined["issues"].setdefault("70-1", "Incomplete RMF splits in this input.")
     stats.update(combined)
     for item in [stats, *stats["members"]]:
-        item["supported"] = sum(item["types"].get(key, 0) for key in SUPPORTED)
-        item["unsupported"] = {k: v for k, v in item["types"].items() if k not in SUPPORTED}
+        unsupported = dict(item["unknown"])
+        unsupported.update({k: v for k, v in item["types"].items() if k not in SUPPORTED})
+        item["unsupported"] = unsupported
+        item["supported"] = item["records"] - sum(unsupported.values())
 
 
 def inspect_inputs(inputs, framing="auto", encoding="auto"):
@@ -118,14 +120,14 @@ def inspect_inputs(inputs, framing="auto", encoding="auto"):
         assembler = smf70.SampleAssembler()
         with _input_number(number), smf_encoding.use(summary["encoding"]):
             for record in smf_intake.stream(path, framing=framing, stats=stats, expanded_before=expanded):
-                probe.observe(record)
                 member = stats["member"]
                 if member not in metrics:
                     metrics[member] = _metrics()
                 key = smf_intake._header(record)[:2]
                 label = _label(key)
-                if label not in SUPPORTED:
+                if label not in SUPPORTED or not smf_intake.known_layout(record, *key):
                     continue
+                probe.observe(record)
                 try:
                     rows, issue = _process_record(record, key, assembler)
                 except (ValueError, IndexError, ArithmeticError) as exc:
@@ -230,12 +232,14 @@ def _inventory(db):
     counts = Counter(dict.fromkeys(HEADERS, 0))
     by_type, physical, jobs = Counter(), Counter(), Counter()
     uncounted = set()
+    skipped = Counter()
     sources = []
     for (metadata,) in db.execute("SELECT metadata FROM sources ORDER BY rowid"):
         entry = json.loads(metadata)
         sources.append(entry)
         counts.update(entry["counts"])
         jobs.update(entry.get("job_rows", {}))
+        skipped.update(entry.get("unknown_unique", {}))
         for item in entry["physical_by_type"]:
             physical[item["type"], item["subtype"]] += item["records"]
         for item in entry["unique_by_type"]:
@@ -257,10 +261,10 @@ def _inventory(db):
         kind, subtype = key = row["type"], row["subtype"]
         decoded = stored = 0
         if key == (70, 1):
-            decoded = by_type[key] - counts["incomplete_split_records"]
+            decoded = by_type[key] - skipped[_label(key)] - counts["incomplete_split_records"]
             stored = counts["intervals"]
         elif key in ((72, 3), (89, 1)):
-            decoded = by_type[key]
+            decoded = by_type[key] - skipped[_label(key)]
             stored = counts["workloads" if kind == 72 else "registrations"]
         elif kind == 30 and subtype in (4, 5):
             decoded = stored = endings.get(subtype, 0)
@@ -391,6 +395,7 @@ def _append(db, path, mapping, writers, progress, options, expanded_before):
     counts = Counter(records_read=0, physical_input_records=0, overlapping_duplicate_records=0)
     physical, unique, job_rows = Counter(), Counter(), Counter()
     assembler = smf70.SampleAssembler(mapping)
+    unknown_unique = Counter()
 
     def emit(stage):
         nonlocal reported
@@ -425,6 +430,9 @@ def _append(db, path, mapping, writers, progress, options, expanded_before):
             if db.execute("INSERT OR IGNORE INTO seen VALUES (?)", (identity,)).rowcount:
                 unique[key] += 1
                 counts["records_read"] += 1
+                if not smf_intake.known_layout(record, *key):
+                    unknown_unique[_label(key)] += 1
+                    continue
             else:
                 counts["overlapping_duplicate_records"] += 1
                 # Retry a quarantined piece once per stream, preserving distinct counts.
@@ -458,7 +466,8 @@ def _append(db, path, mapping, writers, progress, options, expanded_before):
     if not size:
         raise ValueError(f"{path.name}: empty input")
     entry = dict(name=path.name, bytes=size, sha256=digest.hexdigest(), counts=dict(counts),
-                 physical_by_type=tally(physical), unique_by_type=tally(unique), job_rows=dict(job_rows))
+                 physical_by_type=tally(physical), unique_by_type=tally(unique), job_rows=dict(job_rows),
+                 unknown_unique=dict(unknown_unique))
     if options:
         # Source identity covers normalized RDWs so wrappers do not defeat replay detection.
         _summarize_members(stats, metrics)

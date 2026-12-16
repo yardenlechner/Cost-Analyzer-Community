@@ -113,6 +113,34 @@ class StreamStoreTest(unittest.TestCase):
             self.assertEqual(preview["rows"], {"72-3": 2})
             self.assertIn("service units unavailable", preview["issues"]["72-3"])
 
+    def test_mixed_known_and_unknown_directories(self):
+        source = history.EX / "committee.rdw"
+        examples = {record[5]: record for record in smf_intake.stream(source)}
+        with TemporaryDirectory() as directory:
+            capture = Path(directory) / "mixed.rdw"
+            rows = []
+            for kind in (30, 70, 72, 89):
+                good = examples[kind]
+                future = bytearray(good)
+                future[24:28] = (242).to_bytes(4, "big")
+                rows.extend((future, good, future))
+            capture.write_bytes(b"".join(rows))
+            preview, = site_store.inspect_inputs([capture])["files"]
+            labels = ("30-2", "70-1", "72-3", "89-1")
+            for scope in (preview, preview["members"][0]):
+                self.assertEqual(scope["supported"], 4)
+                self.assertEqual(scope["unsupported"], dict.fromkeys(labels, 2))
+                self.assertEqual(scope["unknown"], scope["unsupported"])
+                self.assertEqual(scope["decoded"], dict.fromkeys(labels, 1))
+            for framing in ("auto", None):
+                root = Path(directory) / str(framing)
+                info = site_store.ingest(root, [capture], framing=framing)
+                self.assertEqual(info["counts"]["records_read"], 8)
+                self.assertEqual(len(info["stages"]), 4)
+                for stage in info["stages"]:
+                    self.assertEqual((stage["observed"], stage["decoded"], stage["stored"]), (3, 1, 1))
+                self.assertEqual(site_store.ingest(root, [capture], framing=framing), info)
+
     def test_preview_layout_failure_and_atomic_rollback(self):
         with TemporaryDirectory() as directory:
             root = Path(directory) / "archive"

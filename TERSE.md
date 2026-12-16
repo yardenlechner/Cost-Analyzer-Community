@@ -44,7 +44,7 @@ Run `python -m unittest test_terse_smf`. Synthetic cases include dictionary reus
 
 The reference run passed eight PACK and eight SPACK cases. For example, the upstream VB.FIELDS.C PACK blob `1c7c5c5843e9ff0a27644a08a652ef96a366dede` and SPACK blob `748283cea61e715db06c1198b94ef6b28bc850fd` both decode to ZOSBINARY blob `c10d57cd04d0029fb2bc3cc12789c9824120bcd4`. These independent byte comparisons cover the decoder, not an SMF host round trip.
 
-Five private sequential PACK deliveries were compared with independently transferred framed SMF. Physical BDW and SDW boundaries differ, so comparison uses ordered, normalized RDWs. There is no corresponding private SPACK pair or independently verified host UNPACK result in this evidence. Long records and the alternate 14 header are exercised synthetically. Native binary SPACK requires external recovery.
+Five sequential PACK samples matched framed SMF counterparts after normalization to ordered RDWs. A trial sequential SPACK sample also matched two uncompressed counterparts byte for byte in record order. Independent job output is still needed to confirm host UNPACK provenance. Long records and the alternate 14 header are exercised synthetically. Native binary SPACK requires external recovery.
 
 ## Attribution and changes
 

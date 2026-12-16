@@ -274,13 +274,17 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
   };
 
   function memberSummary(file, index, imported = false) {
-    return (file.members || []).map(member => {
+    // Split pieces can span ZIP members. Report exclusions once per input.
+    const excluded = file.incomplete_split_records;
+    const warning = excluded ? `<p><b>File ${index + 1} · Incomplete RMF splits</b> · ${fmt(excluded)} SMF 70-1 ${excluded === 1 ? "record" : "records"} excluded.
+      Supply all pieces of each split group together in one input file.</p>` : "";
+    return warning + (file.members || []).map(member => {
       const counts = Object.entries(member.types || {}).map(([type, count]) => {
         const issue = member.issues?.[type], unsupported = member.unsupported?.[type], unknown = member.unknown?.[type];
         return `<p>SMF ${esc(type)} · Observed ${fmt(count)}${unsupported ? " · Inventory only " + fmt(unsupported) : ""}
           ${unknown ? " · Unrecognized layout " + fmt(unknown) : ""}
-          ${member.decoded && !unsupported ? " · Decoded " + fmt(member.decoded[type] ?? 0) : ""}
-          ${member.rows && !unsupported ? (imported ? " · Newly stored " : " · Preview rows ") + fmt(member.rows[type] ?? 0) : ""}
+          ${member.decoded && unsupported !== count ? " · Decoded " + fmt(member.decoded[type] ?? 0) : ""}
+          ${member.rows && unsupported !== count ? (imported ? " · Newly stored " : " · Preview rows ") + fmt(member.rows[type] ?? 0) : ""}
           ${issue ? " · " + esc(issue) : ""}</p>`;
       }).join("");
       return `<div class="history-member"><b>File ${index + 1} · Member ${esc(member.member)}</b> · ${esc(member.compression)} · ${esc(member.format)}

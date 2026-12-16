@@ -139,6 +139,7 @@ class IntakeReleaseTest(unittest.TestCase):
         limit = first.stat().st_size + len(tail)
         original = partition_hashes(root)
         for reason, data, budget in (
+            ("prepended", archive(self.rows[0]) + archive(self.rows[1]), smf_intake.MAX_EXPANDED),
             ("ZIP member 2", bad_zip, smf_intake.MAX_EXPANDED),
             ("CRC", damaged, smf_intake.MAX_EXPANDED),
             ("Ambiguous", ambiguous, smf_intake.MAX_EXPANDED),
