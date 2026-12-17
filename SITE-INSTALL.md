@@ -69,7 +69,7 @@ Run `python start.py --check-site` from the activated environment. Expect exit 0
 
 After the site check, run `python verify_reports.py` from the source root. Require exit code 0 and both generated cases (14 and 32 files). [Reference results](REFERENCE-RESULTS/README.md) explains the expected numbers and how to diagnose a mismatch. Continue with the manual test below.
 
-For a manual test, launch `python start.py --store ../demo-history` with a fresh private demo directory. Choose **Load SMF files**, select `examples/synthetic70.rdw` and `examples/evidence89.rdw`, open **Advanced settings**, supply `examples/synthetic70-map.csv` and `examples/mvm-model.json`, agree to local storage and choose **Import and analyze**. Wait for **Complete**, then **Open in Studio**. Expect CPC peaks of 155 and 107 MSU. Restart with the same store to reopen the result, or choose **Use saved records only** and supply the model to query again.
+For a manual test, launch `python start.py --store ../demo-history` with a fresh private demo directory. Choose **Load SMF files**, select `examples/synthetic70.rdw` and `examples/evidence89.rdw`, open **Advanced settings**, supply `examples/synthetic70-map.csv` and `examples/mvm-model.json`, agree to local storage and choose **Import and analyze**. Wait for **Workspace updated** and choose **Overview**. Use **Open in Studio** to revisit a saved result. Expect CPC peaks of 155 and 107 MSU. Restart with the same store to reopen the result, or choose **Use saved records only** and supply the model to query again.
 
 ## Keep history private and recover safely
 

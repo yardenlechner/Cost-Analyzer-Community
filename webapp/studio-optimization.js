@@ -112,7 +112,7 @@ globalThis.StudioOptimization = (() => {
     }));
   }
 
-  function render(root, { model, s, selected, chosen, row, summary, jobs, openShift, esc, fmt, time, card, sel, shift, btn }) {
+  function render(root, { model, s, selected, chosen, row, summary, jobs, historyActivity, openShift, esc, fmt, time, card, sel, shift, btn }) {
     const product = s.products[s.prod] ?? null;
     const month = { ...s.m, period_end_exclusive: s.m.period_end_exclusive ?? shift(s.m.period_start, s.m.expected_hours) };
     const scope = measurements(model, month, s.cpc, product);
@@ -191,6 +191,26 @@ globalThis.StudioOptimization = (() => {
     };
 
     const targets = new Set(highs.map(row => row.hour));
+    if (historyActivity) {
+      // Hourly inventory spans every SID. It cannot supply mapped planner runs.
+      const preview = (key, title, columns, cells) => {
+        const rows = historyActivity[key].filter(r => targets.has(r.hour));
+        const message = historyActivity.truncated[key] ? "History detail is truncated. Matches may be missing." :
+          !historyActivity.counts[key] ? "No interval rows in this selection. Review record coverage in History." :
+          !rows.length ? "No intervals start in these hours. Review the full selection and check site times." : "";
+        return card(title, (message ? '<p class="small">' + message + "</p>" : "") +
+          (rows.length ? table(["Site hour", "SID", ...columns], rows.slice(0, 5).map(r =>
+            [time(r.hour), r.sid, ...cells(r)])) : ""),
+          btn("nav:" + key, "Review " + key, "", "btn compact"));
+      };
+      find("#opt-shift").innerHTML = card("History activity at observed daily highs",
+        '<p class="small">Up to five groups per source, matched by local start hour across all systems. A shared hour does not link activity to the selected CPC, partition or product. Missing counters are shown as a dash. Shifting work requires individual runs mapped to partitions and workloads.</p>') +
+        preview("jobs", "SMF 30-2/3 · Jobs and STCs", ["Job/STC", "JES ID", "CPU seconds"],
+          r => [r.job, r.job_id || "—", fmt(r.cpu_seconds, 4)]) +
+        preview("workloads", "SMF 72-3 · WLM", ["Workload", "Class type", "Class", "GP seconds"],
+          r => [r.workload, r.class_type, r.class_name, fmt(r.gp_seconds, 4)]);
+      return;
+    }
     const windows = product == null ? [] : jobs.filter(w => w.cpc === s.cpc && w.product === product &&
       w.hour >= month.period_start && w.hour < month.period_end_exclusive);
     const peaks = windows.filter(w => targets.has(w.hour));

@@ -27,11 +27,14 @@ def native_workbench():
 
     html = build_workbench()
     for old, new in (
+        ("<head>", '<head><meta name="native-engine" content="1">'),
+        ("Choose an SMF file to explore CPU usage, WLM classes, product registrations and job activity. Check how much of each hour the records cover.",
+         "Use the files selected in Studio. To change the selection, return to Studio and reopen this form."),
         ("./browser-workbench-worker.js", "./native-worker.js"),
         ("in your browser without sending them to a server", "on this device"),
         ("Processed in your browser", "Local Python · On this device"),
         ("Full analysis uses the original Python engine.",
-         "Quick analysis runs in your browser. Full analysis sends inputs to Python on this computer. "
+         "Quick and full analysis send inputs to Python on this computer. "
          "No files go to a remote service."),
         ("Loading the local Workbench engine… The first load may take a moment.",
          "Preparing files for local Python…"),
@@ -75,6 +78,15 @@ def build(output, mode):
         if native and name == "inter.woff2" and not (HERE / name).is_file():
             continue
         copyfile(HERE / name, output / name)
+    if native:
+        import smf_encoding
+        from native_engine import character_table
+        tables = {}
+        for encoding in smf_encoding.ENCODINGS:
+            with smf_encoding.use(encoding):
+                tables[encoding] = character_table()
+        with (output / "scan-worker.js").open("a", encoding="utf-8") as worker:
+            worker.write(f"\nself.characterTables = {json.dumps(tables)};\n")
     # Keep the static Lucide icons and synthetic examples separate from application code.
     icons = (HERE / "studio-icons.json").read_text(encoding="utf-8")
     demos = (HERE / "studio-demo.json").read_text(encoding="utf-8")

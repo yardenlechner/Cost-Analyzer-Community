@@ -2,6 +2,12 @@
 (function(root) {
 "use strict";
 const CP037="\u0000\u0001\u0002\u0003\u009c\t\u0086\u007f\u0097\u008d\u008e\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u009d\u0085\b\u0087\u0018\u0019\u0092\u008f\u001c\u001d\u001e\u001f\u0080\u0081\u0082\u0083\u0084\n\u0017\u001b\u0088\u0089\u008a\u008b\u008c\u0005\u0006\u0007\u0090\u0091\u0016\u0093\u0094\u0095\u0096\u0004\u0098\u0099\u009a\u009b\u0014\u0015\u009e\u001a \u00a0\u00e2\u00e4\u00e0\u00e1\u00e3\u00e5\u00e7\u00f1\u00a2.<(+|&\u00e9\u00ea\u00eb\u00e8\u00ed\u00ee\u00ef\u00ec\u00df!$*);\u00ac-/\u00c2\u00c4\u00c0\u00c1\u00c3\u00c5\u00c7\u00d1\u00a6,%_>?\u00f8\u00c9\u00ca\u00cb\u00c8\u00cd\u00ce\u00cf\u00cc`:#@'=\"\u00d8abcdefghi\u00ab\u00bb\u00f0\u00fd\u00fe\u00b1\u00b0jklmnopqr\u00aa\u00ba\u00e6\u00b8\u00c6\u00a4\u00b5~stuvwxyz\u00a1\u00bf\u00d0\u00dd\u00de\u00ae^\u00a3\u00a5\u00b7\u00a9\u00a7\u00b6\u00bc\u00bd\u00be[]\u00af\u00a8\u00b4\u00d7{ABCDEFGHI\u00ad\u00f4\u00f6\u00f2\u00f3\u00f5}JKLMNOPQR\u00b9\u00fb\u00fc\u00f9\u00fa\u00ff\\\u00f7STUVWXYZ\u00b2\u00d4\u00d6\u00d2\u00d3\u00d50123456789\u00b3\u00db\u00dc\u00d9\u00da\u009f";
+let characters = CP037;
+const character = byte => {
+  const value = characters[byte];
+  if (value === null) throw new Error("Undefined EBCDIC character");
+  return value;
+};
 const HOUR=3600000, DAY=86400000, MAX_BYTES=128*1024*1024;
 const fail=s=>{throw new Error(s);};
 const assert=(test, msg)=>{if(!test)fail(msg);};
@@ -10,7 +16,7 @@ const u32=(b,p)=>b[p]*16777216+b[p+1]*65536+b[p+2]*256+b[p+3];
 const hex=b=>Array.from(b,v=>v.toString(16).padStart(2,"0")).join("");
 const word=(b,p)=>{let n=0n;for(let i=0;i<8;i++)n=(n<<8n)+BigInt(b[p+i]);return n;};
 const txt=(b,p,n,trim=false)=>{
-  let s=""; for(let i=p;i<p+n;i++)s+=CP037[b[i]];
+  let s=""; for(let i=p;i<p+n;i++)s+=character(b[i]);
   return trim?s.replace(/^ +| +$/g,"").replace(/[\u0000-\u001f\u007f-\u009f]/g,""):s.replace(/[ \u0000]+$/,"");
 };
 const leap=y=>y%4===0&&(y%100!==0||y%400===0);
@@ -60,7 +66,7 @@ function hfp(b,p){
   return Number(mantissa)*2**(4*(Number((n>>56n)&127n)-64)-56);
 }
 function writerSid(b){
-  const sid=Array.from(b.subarray(14,18),byte=>CP037[byte]).join("").replace(/^ +| +$/g,"");
+  const sid=Array.from(b.subarray(14,18),byte=>character(byte)).join("").replace(/^ +| +$/g,"");
   // Match str.isprintable() over CP037, including NBSP and soft hyphen.
   return /[\u0000-\u001f\u007f-\u00a0\u00ad]/.test(sid)?"":sid;
 }
@@ -246,7 +252,13 @@ function chooseFormat(b){
 }
 // SMF header bit 1 indicates a subtype. Some known layouts omit the flag.
 const hasSubtype=record=>Boolean(record[4]&0x40)||[30,70,72,89].includes(record[5]);
-function decode(b,format="auto",mapping=null){
+function decode(b,format="auto",mapping=null,table=CP037){
+  const previous=characters;
+  characters=table;
+  try { return decodeRecords(b,format,mapping); }
+  finally { characters=previous; }
+}
+function decodeRecords(b,format,mapping){
   assert(b&&b.length<=MAX_BYTES,"File exceeds the 128 MiB limit");
   if(format==="auto")format=chooseFormat(b);
   assert(["rdw","bdw","sdw"].includes(format),"Unsupported format");
@@ -429,7 +441,12 @@ function rankJobs(rows){
     return {sid:row.sid,job:row.job,jesId:row.jesId,reader:row.reader,cpu,srb,total:cpu+srb,count:list.length,missing,duplicates,overlaps};
   }).sort((a,b)=>b.total-a.total);
 }
-const api={MAX_BYTES,HOUR,looksBlocked,hasSubtype,parse70,parse89,decode,merge,writerSid,readMap,importBytes,zipEntries,frames,hourCoverage,groupBy,rankWlm,rankJobs,positiveWlm,iso};
+// Each raw scan worker runs one request and owns its own decoder.
+function selectCharacters(table){
+  assert(Array.isArray(table)&&table.length===256,"Invalid EBCDIC table");
+  characters=table;
+}
+const api={selectCharacters,MAX_BYTES,HOUR,looksBlocked,hasSubtype,parse70,parse89,decode,merge,writerSid,readMap,importBytes,zipEntries,frames,hourCoverage,groupBy,rankWlm,rankJobs,positiveWlm,iso};
 if(typeof module!=="undefined")module.exports=api;
 else root.SMF=Object.freeze(api);
 })(globalThis);

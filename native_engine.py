@@ -9,6 +9,9 @@ from zipfile import ZipFile
 import cost_analyzer
 import framing
 import smf70
+import smf_encoding
+import smf_intake
+from native_history import _recover
 import validate_site
 
 
@@ -30,12 +33,12 @@ FLAGS = frozenset("""
     monthly_usage_efficiency tenant_report_classes contract_cpc_summary monthly_container_peaks
     contract_product_shares monthly_evidence_readiness merge_overlapping_inputs
 """.split())
-SWITCHES = {"direct", "bindTrace", "validate", "full", "hash"}
+SWITCHES = {"proposal", "direct", "bindTrace", "validate", "full", "hash"}
 
 
 def _parse(req, paths):
     if (not isinstance(req, dict) or req.keys() - SWITCHES -
-            {"files", "formats", "label", "trace", "options"} or
+            {"files", "intake", "formats", "label", "trace", "options"} or
             any(type(req[key]) is not bool for key in SWITCHES & req.keys()) or
             not isinstance(req.get("label", ""), str)):
         raise ValueError("Invalid run metadata.")
@@ -139,13 +142,65 @@ def _trace(inputs, mapping, query):
 def run(metadata, paths, workdir):
     """Return JSON fields and an optional archive path owned by the caller."""
     inputs, controls, options = _parse(metadata, paths)
-    modes = [metadata.get("hash"), metadata.get("validate"), "trace" in metadata]
+    intake = metadata.get("intake", {})
+    if not isinstance(intake, dict) or intake.keys() - {"framing", "encoding"}:
+        raise ValueError("Invalid intake settings.")
+    with smf_encoding.use(intake.get("encoding")):
+        return _run(metadata, paths, workdir, inputs, controls, options, intake)
+
+
+def character_table():
+    """Share this context's single-byte decoder with browser workers."""
+    chars = []
+    for byte in range(256):
+        try:
+            chars.append(smf_encoding.decode(bytes([byte])))
+        except UnicodeDecodeError:
+            chars.append(None)
+    return chars
+
+
+def _normalize(metadata, paths, workdir, inputs, intake):
+    """Apply the History reader before handing any records to a consumer."""
+    verified = _recover(metadata, paths, inputs, intake, workdir)
+    original = not verified
+    expanded = total = 0
+    proposal = metadata.get("proposal")
+    targets = []
+    for index, path in enumerate(inputs):
+        dest = workdir / f"capture-{0 if proposal else index}.rdw"
+        stats = {}
+        with dest.open("ab" if proposal else "xb") as stream:
+            for record in smf_intake.stream(path, framing=intake["framing"], stats=stats,
+                                            expanded_before=expanded):
+                total += len(record)
+                if proposal and total > 128 * 1024**2:
+                    raise ValueError("Model proposals require at most 128 MiB of normalized records. "
+                                     "Use History or provide a site model.")
+                stream.write(record)
+        original &= stats["compression"] == "none" and stats["format"] == "RDW"
+        expanded += stats["expanded"]
+        targets.append(dest)
+    return targets, original
+
+
+def _run(metadata, paths, workdir, inputs, controls, options, intake):
+    modes = [metadata.get("proposal"), metadata.get("hash"), metadata.get("validate"), "trace" in metadata]
     if sum(map(bool, modes)) > 1 or (any(modes) and options):
         raise ValueError("Conflicting operations.")
     if metadata.get("hash"):
         if controls:
             raise ValueError("Expected only files to hash.")
         return {"digests": [_hash(p) for p in inputs]}, None
+    if metadata.get("proposal") and ("framing" not in intake or controls):
+        raise ValueError("Invalid proposal request.")
+    if "framing" in intake:
+        inputs, original = _normalize(metadata, paths, workdir, inputs, intake)
+        if metadata.get("proposal"):
+            # Send the exact Python translation table to the isolated proposal worker.
+            return {"characters": character_table()}, inputs[0]
+        metadata = dict(metadata, formats=["rdw"] * len(inputs), direct=False,
+                        bindTrace=original and metadata.get("bindTrace"))
     if metadata.get("validate"):
         if controls.keys() - {"model", "mapping", "activity", "monthly_reference"}:
             raise ValueError("Invalid validation parameters.")

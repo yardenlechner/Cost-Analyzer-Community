@@ -46,11 +46,17 @@ const file = name => join(root, name);
         if (!request.url().startsWith(origin + '/') || request.method() !== 'GET' ||
             request.url().includes('secret')) errors.push(request.url());
       });
-      const choose = page.locator('#smf-files'), start = page.getByRole('button', {name: 'Diagnose SMF file'});
+      const choose = async input => {
+        await page.locator('#guided-choose').click();
+        await studio.locator('#history-files').setInputFiles(input);
+        await studio.locator('#history-once').click();
+        await page.locator('[data-panel=analyze]').waitFor();
+      };
+      const start = page.getByRole('button', {name: 'Diagnose SMF file'});
       const status = page.locator('#diagnose-status'), results = page.locator('#diagnose-results');
       const cancel = page.locator('#diagnose-cancel');
       const pick = async buffer => {
-        await choose.setInputFiles({name: 'secret.bin', mimeType: 'application/octet-stream', buffer});
+        await choose({name: 'secret.bin', mimeType: 'application/octet-stream', buffer});
         assert.equal(await results.textContent(), '');
         assert.equal(await status.textContent(), '');
       };
@@ -112,14 +118,14 @@ const file = name => join(root, name);
         writeFileSync(file('large'), whole);
         const chunk = Buffer.concat(Array(64).fill(other));
         for (let i = 0; i < 33; i++) appendFileSync(file('large'), chunk);
-        await choose.setInputFiles(file('large'));
+        await choose(file('large'));
         await page.evaluate(() => {
           document.querySelector('#diagnose-smf').click();
           document.querySelector('#diagnose-cancel').click();
         });
         assert.match(await status.textContent(), /canceled/);
         await check(/2,172 logical records/);
-        assert.match(await status.textContent(), /128 MiB.*Read large captures directly/);
+        assert.match(await status.textContent(), /128 MiB.*History.*site model.*8 GiB/);
         await download(/only 70-1/, whole);
         await start.click();
         await pick(cpu);

@@ -236,8 +236,9 @@ function measurementCheck() {
   return {observe, finish, observe89: registrations.observe};
 }
 
-self.onmessage = async ({data: {files, subset, inspect, model, mapping, diagnosis, format}}) => {
+self.onmessage = async ({data: {files, subset, inspect, model, mapping, diagnosis, format, encoding}}) => {
   try {
+    if (encoding && encoding !== "auto") SMF.selectCharacters(self.characterTables[encoding]);
     if (diagnosis) {
       return await diagnose(files[0], diagnosis);
     }

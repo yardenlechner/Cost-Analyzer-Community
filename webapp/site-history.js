@@ -1,7 +1,7 @@
 "use strict";
 
 // Only instantiated by native Studio. The server owns jobs beyond the tab's lifetime.
-function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSummary}) {
+function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, selectCaptures, stageSummary}) {
   const endpoint = "/api/history";
   const page = document.createElement("div");
   page.id = "site-history";
@@ -58,7 +58,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
                     </select></label>
                   </div>
                   <p class="small">Transfer in binary mode with record descriptors intact. Avoid text conversion and padding. Overrides apply to all selected files. Keep one code page per store.</p>
-                  <p class="small">For a report ZIP or model proposal without saving to History, use one-time analysis. It accepts RDW, BDW, SDW and ZIP. Extract gzip and unpack TERSE first. For hourly workloads, enable Include WLM workloads and supply matching 70-1 and 72-3.</p>
+                  <p class="small">For a report ZIP or model proposal without saving to History, use one-time analysis. It uses the selected code page and supports the same capture formats. Allow up to 8 GiB per request including model inputs, or 128 MiB of normalized data for model proposals. For hourly workloads, enable Include WLM workloads and supply matching 70-1 and 72-3.</p>
                   <button type="button" id="history-once" class="btn">One-time analysis</button>
                   <p class="small" id="history-handoff"></p>
                   <label>SID to CPC / LPAR map (CSV, optional)
@@ -83,7 +83,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
       <section class="panel pad stack">
         <div class="head"><h2>Saved results</h2>
           <button class="btn compact" id="history-refresh">${ic("refresh-cw")}Refresh</button></div>
-        <p class="small">Opening a result in Studio or Trends replaces the current files and analysis in this tab. Use the same store after a restart to find these results again.</p>
+        <p class="small">Analysis updates the workspace automatically. Workloads, jobs and registrations are available even without capacity. Opening a saved result replaces the analysis. Validation and one-time analysis use the files selected here, even when viewing an older result.</p>
         <p role="status" id="history-load"></p>
         <p role="alert" id="history-error"></p>
         <div id="history-jobs" class="stack"></div>
@@ -104,7 +104,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
     model.disabled = field("activity").disabled = skip;
     model.required = !skip && !!field("activity").files.length;
     field("auto").hidden = skip || model.required || !!model.files.length;
-    field("once").disabled = skip || captures.some(sidecar);
+    field("once").disabled = skip || reuse.checked;
     field("label").textContent = model.required ? "Site model (JSON, required)" : "Site model (JSON, optional)";
     field("submit").textContent = reuse.checked ? "Analyze saved records" :
       skip ? "Import records" : "Import and analyze";
@@ -122,24 +122,24 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
     field("clear").hidden = !captures.length && !folder.length;
     field("picker").hidden = field("transfer").hidden = field("settings").hidden = reuse.checked;
     field("inspect").disabled = !captures.length;
-    field("handoff").textContent = captures.some(sidecar) ?
-      "Verified recovery is available in History only." : captures.length ?
-      "Replaces one-time files, framing, model and CSV inputs with this selection. Check other options before running. The History code page does not transfer." :
+    field("handoff").textContent = captures.length ?
+      "Uses these files, framing and code page. New model and CSV selections here transfer to one-time analysis. One-time edits persist until you change captures or replace those inputs here." :
       "Opens your current one-time inputs in this tab.";
     const encoding = field("encoding").value, framing = field("framing").value;
     field("settings").textContent = " · " + (framing === "auto" ? "Auto" : framing.toUpperCase()) +
       " / " + (encoding === "auto" ? "CP037" : encoding.toUpperCase());
     analysis();
   }
-  function invalidate() {
+  function invalidate(change = true) {
     scan.textContent = message.textContent = "";
     report.replaceChildren();
     report.hidden = true;
     field("consent").checked = false;
     selection();
+    if (change) selectCaptures?.(captures, field("framing").value, field("encoding").value);
   }
   field("once").onclick = () => oneTime(captures, field("framing").value,
-    Object.fromEntries(["model", "activity", "mapping"].map(key => [key, [...field(key).files]])));
+    Object.fromEntries(["model", "activity", "mapping"].map(key => [key, [...field(key).files]])), field("encoding").value);
   field("pick").onclick = () => field("files").click();
   field("browse").onclick = () => field("folder").click();
   const picker = field("picker");
@@ -198,7 +198,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
       ${job.partialCoverage ? "<p>Partial monthly coverage. Observed peaks may be lower than the full month’s peaks.</p>" : ""}
       ${running ? '<progress aria-label="Processing" ' + (job.totalBytes && job.bytes < job.totalBytes ?
         `value="${Number(job.bytes)}" max="${Number(job.totalBytes)}"` : "") + '></progress>' :
-        activityOnly ? `<div class="cluster">${action("activity", "View activity", "database")}</div>` :
+        activityOnly ? `<div class="cluster">${action("workspace", "Open in Studio", "layout-dashboard")}${action("activity", "View activity", "database")}</div>` :
         stored ? '<p>Choose “Use saved records only” to analyze the library. A site model is optional.</p>' :
         complete ? `<div class="cluster">${action("overview", "Open in Studio", "layout-dashboard")}${action("trends", "Open in Trends", "trending-up")}</div>` :
           `<p>${esc(job.error || "Analysis failed.")} ${job.imported ? "Use saved records only to retry the analysis." : "Check the inputs and submit again."}</p>`}
@@ -209,6 +209,44 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
     if (!response.ok) throw new Error();
     return response.json();
   }
+  // Only the latest submission in this tab may update the workspace. Browsing
+  // existing jobs, refreshing the list or inspecting a file never selects a run.
+  let generation = 0, pending, activating = false, updated = "";
+  function cancelActivation() {
+    // A synchronous workspace reset while installing this result must not
+    // invalidate a newer upload that is already in flight.
+    if (activating) return;
+    generation++;
+    pending = null;
+    updated = "";
+  }
+  async function activate(list, signal) {
+    if (!pending) return;
+    const job = list.find(item => item.id === pending);
+    if (!job || job.status === "running") return;
+    if (job.status !== "complete" || (job.phase === "Imported" && !job.activityOnly)) {
+      pending = null;
+      return;
+    }
+    try {
+      const result = await get("/" + encodeURIComponent(job.id) + "/capacity", signal);
+      if (signal.aborted || pending !== job.id) return;
+      if (job.activityOnly ? !result.historyActivity : !result.monthly?.length || !result.hours?.length) throw new Error();
+      activating = true;
+      try {
+        open(result, "History · " + date(job));
+      } finally {
+        activating = false;
+      }
+      pending = null;
+      updated = "Workspace updated · " + date(job);
+      if (!inputs.disabled) message.textContent = "";
+    } catch {
+      if (signal.aborted || pending !== job.id) return;
+      pending = null;
+      updated = "Could not update the workspace. Open the saved result to retry.";
+    }
+  }
   async function refresh() {
     clearTimeout(timer);
     listing?.abort();
@@ -216,6 +254,8 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
     try {
       const {jobs: list} = await get("", request.signal);
       if (request.signal.aborted) return;
+      await activate(list, request.signal);
+      if (request.signal.aborted || !page.isConnected) return;
       // A background import should not replace a focused Open button.
       const focus = jobs.querySelector("button:focus");
       jobs.innerHTML = list.map(entry).join("") ||
@@ -226,13 +266,15 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
         )?.focus({preventScroll: true});
       }
       const running = list.find(job => job.status === "running");
-      const status = running ? running.phase + "…" : "";
+      const status = running ? running.phase + "…" : updated;
       if (load.textContent !== status) load.textContent = status;
-      if (running) timer = setTimeout(refresh, 1200);
     } catch {
       if (request.signal.aborted) return;
       jobs.replaceChildren();
       load.textContent = "Cannot read History. Check the local Python session and refresh.";
+    } finally {
+      if (!request.signal.aborted && (pending || (page.isConnected && jobs.querySelector('[data-status="running"]'))))
+        timer = setTimeout(refresh, 1200);
     }
   }
   field("refresh").onclick = refresh;
@@ -251,6 +293,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
     const button = event.target.closest("[data-open]");
     if (!button) return;
     clearDetail();
+    if (button.dataset.open !== "activity") cancelActivation();
     opening?.abort();
     const request = opening = new AbortController();
     const error = field("error");
@@ -267,6 +310,11 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
         detail.hidden = false;
         error.textContent = "";
         field("detail-title").focus();
+        return;
+      }
+      if (button.dataset.open === "workspace") {
+        if (!report.historyActivity) throw new Error();
+        open(report, "History · " + dateLabel, "overview");
         return;
       }
       if (!report.monthly?.length || !report.hours?.length) throw new Error();
@@ -427,6 +475,7 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
         }
       }
     }
+    const submitted = generation;
     const xhr = new XMLHttpRequest();
     if (inspect) {
       inspecting = xhr;
@@ -466,22 +515,38 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
         return;
       }
       if (xhr.status === 202) {
+        if (submitted !== generation) {
+          if (page.isConnected) refresh();
+          return;
+        }
+        try {
+          pending = JSON.parse(xhr.responseText).id;
+          updated = "";
+          opening?.abort();
+          clearDetail();
+        } catch {
+          pending = null;
+          updated = "Open the saved result to update the workspace.";
+        }
         field("legacy").hidden = true;
-        form.reset();
-        invalidate();
+        field("error").textContent = "";
+        reuse.checked = false;
+        invalidate(false);
         message.textContent = "Submitted. Check Saved results for progress.";
         if (page.isConnected) field("refresh").focus();
       } else {
         message.textContent = error ||
           "Upload interrupted. Check Saved results before retrying.";
       }
-      if (page.isConnected) refresh();
+      if (page.isConnected || pending) refresh();
     };
     xhr.send(body);
   }
   function hide() {
-    clearTimeout(timer);
-    listing?.abort();
+    if (!pending) {
+      clearTimeout(timer);
+      listing?.abort();
+    }
     opening?.abort();
     inspecting?.abort();
     if (preflight) {
@@ -490,18 +555,23 @@ function SiteHistory({esc, ic, badge, fmt, open, mountActivity, oneTime, stageSu
       inputs.disabled = false;
     }
     clearDetail();
-    form.reset();
-    invalidate();
+    field("consent").checked = false;
     jobs.replaceChildren();
     field("error").textContent = "";
     if (!inputs.disabled) message.textContent = "";
     page.remove();
   }
   function show(main) {
+    if (page.parentNode === main) return;
     main.replaceChildren(page);
     selection();
     load.textContent = "Checking local history…";
     refresh();
   }
-  return {show, hide};
+  function clearCaptures() {
+    cancelActivation();
+    form.reset();
+    invalidate(false);
+  }
+  return {show, hide, clearCaptures, cancelActivation};
 }

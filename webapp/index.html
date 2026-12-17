@@ -396,7 +396,7 @@
         <article class="card" id="validation-card">
           <div class="validation-inputs">
             <h2>SMF files</h2>
-            <p class="caption">Check raw unblocked RDW files locally, up to 128 MiB combined. Extract ZIPs first. For larger captures use validate_site.py.</p>
+            <p class="caption" data-native="Check the files selected in Load SMF files with the same framing and code page.">Check raw unblocked RDW files locally, up to 128 MiB combined. Extract ZIPs first. For larger captures use validate_site.py.</p>
             <div class="actions">
               <button type="button" class="secondary" id="validation-choose">Choose SMF files</button>
               <button type="button" class="link-button" id="validation-site">Add model, SID map or activity</button>
@@ -477,9 +477,9 @@
         </article>
       </section>
       <section data-panel="analyze" hidden aria-labelledby="analyze-title">
-        <div class="intro" id="configuration-intro" hidden><div><p class="eyebrow">ANALYSIS SETTINGS</p><h1 id="configuration-title">Configuration</h1><p>Set framing, site inputs and costs for the same files selected in Data sources.</p></div><button type="button" data-open="analyze" class="secondary">Analyze SMF files</button></div>
+        <div class="intro" id="configuration-intro" hidden><div><p class="eyebrow">ANALYSIS SETTINGS</p><h1 id="configuration-title">Configuration</h1><p data-native="Set site inputs and costs for a one-time report using the files, framing and code page from Load SMF files.">Set framing, site inputs and costs for the same files selected in Data sources.</p></div><button type="button" data-open="analyze" class="secondary">Analyze SMF files</button></div>
         <div id="capture-intro">
-        <div class="intro"><div><p class="eyebrow">LOCAL INPUTS</p><h1 id="analyze-title">Analyze SMF files</h1><p>Start with raw SMF files or supply an existing site model. <span data-native="Modeled analysis, validation, source checks and SHA-256 checks send selected inputs to Python on this computer. No files go to a remote service.">Processing stays in this browser.</span></p></div><button class="secondary" type="button" id="demo-from-form">Use synthetic demo</button></div>
+        <div class="intro"><div><p class="eyebrow">LOCAL INPUTS</p><h1 id="analyze-title">Analyze SMF files</h1><p data-native="Use the selection from Load SMF files. Leave the site model blank for a proposal or supply one to create a report ZIP. Processing runs locally without saving to History.">Start with raw SMF files or supply an existing site model. <span data-native="Modeled analysis, validation, source checks and SHA-256 checks send selected inputs to Python on this computer. No files go to a remote service.">Processing stays in this browser.</span></p></div><button class="secondary" type="button" id="demo-from-form">Use synthetic demo</button></div>
         <article id="guided-intake" class="card">
           <ol>
             <li><strong>Choose files</strong>Include 70-1 capacity and, for products, 89-1 registrations.</li>
@@ -503,11 +503,13 @@
         <input hidden type="file" multiple id="additional-captures" aria-label="Additional SMF files">
         <form id="daily-controls" method="dialog"></form>
         <form id="analysis-form" class="card upload-card" method="dialog">
+          <input type="hidden" id="capture-encoding" value="auto">
+          <p class="caption" id="native-selection" hidden></p>
           <div id="capture-inputs">
           <div class="card-head"><div><p class="eyebrow">01 · SMF CAPTURE</p><h2>Choose the files to analyze</h2></div><span class="chip"><span data-native="Local Python">Nothing is uploaded</span></span></div>
           <label id="drop-zone" class="drop-zone" for="smf-files"><span class="drop-icon" aria-hidden="true">↑</span><strong>Choose or drop files to replace the list</strong><span>RDW, BDW, SDW or ZIP · 128 MiB total by default</span></label>
           <input id="smf-files" type="file" multiple class="file-input" aria-describedby="file-list">
-          <p class="caption">Auto checks each file for RDW, BDW or SDW. A manual framing choice applies to every file.</p>
+          <p class="caption" data-native="Raw file diagnostics below operate on the original bytes. For compressed captures, choose Inspect files in Load SMF files.">Auto checks each file for RDW, BDW or SDW. A manual framing choice applies to every file.</p>
           <p class="caption" id="history-intake" hidden><a href="#studio/history">Open History</a> for large captures, gzip or ZIP. Select the files there, leave framing on Auto and choose Inspect files to check counts without saving records.</p>
           <p class="caption" id="capture-guidance" role="status" hidden></p>
           <p id="no-captures" class="caption">No files selected.</p>

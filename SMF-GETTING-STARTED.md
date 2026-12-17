@@ -48,13 +48,13 @@ Check the protocol in **Site Manager** and the commands sent under **View → Me
 
 To keep records for later queries, choose [**Load SMF files → Inspect files**](SMF-INTAKE.md). Inspection scans raw, gzip, ZIP or supported [TERSE](TERSE.md) inputs without saving a catalog entry. Check the framing and record counts before importing.
 
-For a one-time analysis, choose **Load SMF files → Advanced settings → One-time analysis** for raw captures. For an existing report ZIP or usage-only JSON, use **Analysis results → Open saved report**.
+For a one-time analysis, select captures in **Load SMF files**, then choose **Advanced settings → One-time analysis**. For an existing report ZIP or usage-only JSON, use **Analysis results → Open saved report**.
 
 Select one extracted capture and choose **Diagnose SMF file**. This local check reads the entire file in chunks and tests RDW, SDW and conventional BDW framing. It needs no model. Compare counts with the dump report. If the result is ambiguous or truncated, check the reported offset and verify your transfer. Counts alone cannot establish completeness or validate payloads.
 
 For BDW or SDW, **Download normalized RDW** saves whole records. The optional 70-1 and 89-1 subset drops other record types. Save downloads under new names and protect them like the original. Each output must fit in 128 MiB. For larger files use the CLI commands below.
 
-For raw captures, select files with the same record layout. Under **Framing and site inputs → Capture framing**, choose the layout used by the export. The z/OS setting `RECFM=VBS` alone cannot tell you which headers the file on your computer retained.
+Choose files in **Load SMF files**. Leave **Advanced settings → Record framing** on Auto for mixed inputs. Override it only when all files share the confirmed layout. The z/OS setting `RECFM=VBS` alone cannot tell you which headers the file on your computer retained.
 
 | Option | File contents |
 | --- | --- |
@@ -83,7 +83,7 @@ If you already have a model, select it under **Site model (JSON)**, add any requ
 
 After the modeled run, open **Trends**. Compare the period, LPARs and hours of coverage for each CPC and product with your site records. Treat missing hours as unknown. A peak from a partial sample may rise as you add hours. To verify billing, you also need licensing and pricing data and a comparison with an appropriate reference report.
 
-**Large files.** The default limit for captures is 128 MiB in total, both before and after ZIP extraction. The model and supporting files have a combined limit of 32 MiB. For captures over the limit, extract the files, select **Read large captures directly**, choose an explicit framing option and supply a model. The results still need to fit in browser memory. You can also [filter RDW files or analyze them locally with Python](LARGE-CAPTURE.md).
+**Large files.** Import up to 64 GiB per History request, including controls and metadata. The native one-time request limit is 8 GiB. Model proposals and quick previews allow 128 MiB of normalized records. Use smaller batches with consistent mapping when necessary.
 
 **Privacy.** Browser analysis runs locally. Keep captures, maps, logs and reports in an authorized environment. Even filtered copies can contain identifying information. Never upload site data or reports to GitHub, including in issue reports.
 

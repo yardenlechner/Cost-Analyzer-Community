@@ -44,6 +44,12 @@ async function session(browser, store, test) {
       assert.equal(await at('#history-model').evaluate(input => input.files.length), 0);
       await at('#history-consent').check();
       const path = origin + '/api/history' + (file ? '' : '/query');
+      const results = [];
+      const capture = response => {
+        if (response.url().startsWith(origin + '/api/history/') && response.url().endsWith('/capacity'))
+          results.push(response);
+      };
+      page.on('response', capture);
       const [response] = await Promise.all([
         page.waitForResponse(r => r.url() === path && r.request().method() === 'POST'),
         at('#history-submit').click()
@@ -52,16 +58,77 @@ async function session(browser, store, test) {
       await jobs.nth(previous).waitFor();
       await at('#history-jobs [data-status=running]').waitFor({state: 'detached'});
       assert.equal(await jobs.first().getAttribute('data-status'), 'complete', await jobs.first().innerText());
-      return complete.first();
+      await at('#history-load').filter({hasText: 'Workspace updated'}).waitFor();
+      page.off('response', capture);
+      assert.equal(results.length, 1, 'Expected one automatic workspace update');
+      const job = complete.first();
+      const id = await job.locator('[data-open]').first().getAttribute('data-id');
+      assert.equal(results[0].url(), origin + '/api/history/' + id + '/capacity');
+      return {job, report: await results[0].json()};
     }
     await at('main button.primary[data-act="nav:history"]').filter({hasText: 'Load SMF files'}).click();
     await at('#history-empty').waitFor();
     await test({at, analyze, history});
     assert.deepEqual(errors, []);
+  } catch (error) {
+    console.error('History test failed for', store);
+    throw error;
   } finally {
     if (page) await page.close();
     if (server.kill('SIGINT')) await once(server, 'exit');
   }
+}
+
+const types = [30, 70, 72, 89];
+
+// Build all transports from the same generated records in an isolated directory.
+function fixtures(trial) {
+  execFileSync(python, ['-c', `
+from pathlib import Path
+import gzip, sys
+from test_intake_release import SOURCE, archive, frame, packed, records
+from test_history_terminations import ending
+base = Path(sys.argv[1])
+rows = list(records(SOURCE.read_bytes()))
+blocked = b"".join(frame(b"".join(rows[i:i+16])) for i in range(0, len(rows), 16))
+for family in (30, 70, 72, 89):
+    (base / f"{family}.smf").write_bytes(b"".join(r for r in rows if r[5] == family))
+for name, data in (
+    ("stripped", b"".join(r[4:] for r in rows)),
+    ("bdw", blocked),
+    ("zowe", b"".join((len(r)-4).to_bytes(4, "big") + r[4:] for r in rows)),
+    ("zip", archive(b"".join(rows[:64]), b"".join(r[4:] for r in rows[64:]))),
+    ("gzip", gzip.compress(blocked)),
+    ("pack", packed(rows, 2)),
+    ("spack", packed(rows, 5)),
+    ("events", ending(4, 8) + ending(5, 9)),
+):
+    (base / f"{name}.smf").write_bytes(data)
+`, trial], {cwd: project});
+  return name => join(trial, name + '.smf');
+}
+
+// Use the normal navigation immediately after import. Opening a saved result
+// first would mask a workspace still displaying the previous analysis.
+async function checkWorkspace(at, selected) {
+  const panel = at('#history-activity-panel');
+  for (const [type, family, count, example] of [
+    [30, 'jobs', 16, 'BATCH001'], [72, 'workloads', 24, 'BATCH'], [89, 'products', 2, 'DM000001']
+  ]) {
+    await at(`#rail [data-act="nav:${family}"]`).click();
+    await panel.locator(`[data-family="${family}"][aria-pressed=true]`).waitFor();
+    const rows = panel.locator('tbody tr');
+    assert.equal(await rows.count(), selected.includes(type) ? count : 0, family);
+    if (selected.includes(type)) assert.ok(await rows.filter({hasText: example}).count(), example);
+  }
+}
+
+async function checkImport(context, files, selected) {
+  const {report} = await context.analyze(files);
+  assert.equal(report.hours?.length || 0, selected.includes(70) ? 8 : 0);
+  assert.deepEqual(report.historyActivity.stages.map(row => row.type), selected);
+  await checkWorkspace(context.at, selected);
+  return report;
 }
 
 (async () => {
@@ -71,11 +138,15 @@ async function session(browser, store, test) {
     browser = await chromium.launch({executablePath: process.env.COST_ANALYZER_TEST_BROWSER,
       headless: true, args: ['--no-proxy-server']});
     const capture = join(project, 'examples', 'committee.rdw');
+    const file = fixtures(trial);
+    let baseline;
     await session(browser, join(trial, 'mixed'), async ({at, analyze, history}) => {
-      const first = await analyze(capture);
+      const {job: first, report} = await analyze(capture);
+      baseline = report;
+      assert.equal(report.hours.length, 8);
       await first.locator('summary').filter({hasText: 'Imported files and members'}).click();
       assert.match(await first.locator('.history-member').innerText(), /SMF 72-3 · Observed 96.*Decoded 96.*Newly stored 96/s);
-      await first.locator('[data-open=overview]').click();
+      await at('#rail .navbtn[data-act="nav:overview"]').click();
       await at('main').filter({hasText: 'Captured activity'}).waitFor();
       const overview = await at('main').innerText();
       for (const count of ['96 SMF 72-3', '64 SMF 30-2/3', '8 SMF 89']) assert.ok(overview.includes(count), overview);
@@ -120,33 +191,63 @@ async function session(browser, store, test) {
       await panel.locator('[data-family=products]').click();
       assert.equal(await rows.count(), 2);
       assert.match(await rows.first().innerText(), /DM000001/);
+      await at('#rail [data-act="nav:costs"]').click();
+      assert.match(await at('main').innerText(), /SMF 89 · 8 observations.*DM000001/s);
+      assert.doesNotMatch(await at('main').innerText(), /Load SMF files/);
+      await at('main [data-act="nav:scenarios"]').first().click();
+      assert.match(await at('#opt-shift').innerText(), /BATCH001/);
+      assert.doesNotMatch(await at('#opt-shift').innerText(), /Analyze files/);
       await history();
       await at('#history-jobs [data-status=complete]').first().waitFor();
-      const saved = await analyze();
-      await saved.locator('[data-open=overview]').click();
-      await at('main [data-act=registrations]').click();
+      const {report: saved} = await analyze();
+      assert.deepEqual(saved.historyActivity, baseline.historyActivity);
+      await at('#rail [data-act="nav:products"]').click();
       await rows.first().filter({hasText: 'DM000001'}).waitFor();
     });
 
-    await session(browser, join(trial, 'capacity'), async ({at, analyze}) => {
-      const result = await analyze(join(project, 'examples', 'synthetic70.rdw'));
-      await result.locator('[data-open=overview]').click();
-      await at('main [data-act="nav:workloads"]').click();
-      const panel = at('#history-activity-panel');
-      assert.match(await panel.innerText(), /No SMF 72-3 records.*Import.*72-3/s);
-      assert.equal(await panel.locator('tbody tr').count(), 0);
+    for (const form of ['bdw', 'stripped', 'zowe', 'zip', 'gzip', 'pack', 'spack']) {
+      await session(browser, join(trial, form), async context => {
+        const report = await checkImport(context, file(form), types);
+        assert.deepEqual(report.hours, baseline.hours);
+        assert.deepEqual(report.historyActivity, baseline.historyActivity);
+      });
+    }
+    // All nonempty subsets, including the ninth delivery form (four separate files).
+    for (let mask = 1; mask < 1 << types.length; mask++) {
+      const selected = types.filter((_, i) => mask & (1 << i));
+      await session(browser, join(trial, selected.join('-')), async context => {
+        const report = await checkImport(context, selected.map(file), selected);
+        if (selected.length === types.length) {
+          assert.deepEqual(report.hours, baseline.hours);
+          assert.deepEqual(report.historyActivity, baseline.historyActivity);
+        }
+        if (selected.length === 1 && selected[0] === 70) {
+          await context.at('#rail [data-act="nav:workloads"]').click();
+          assert.match(await context.at('#history-activity-panel').innerText(), /No SMF 72-3 records.*Import.*72-3/s);
+        }
+      });
+    }
+    await session(browser, join(trial, 'sequential'), async context => {
+      const {at, history} = context;
+      const complete = at('#history-jobs [data-status=complete]');
+      const selected = [];
+      for (const type of [70, 30, 72, 89]) {
+        selected.push(type);
+        await checkImport(context, file(type), [...selected].sort());
+        await history();
+        await complete.nth(selected.length - 1).waitFor();
+      }
+      for (const [index, expected] of [[3, [70]], [0, types]]) {
+        await complete.nth(index).locator('[data-open=overview]').click();
+        await at('main').filter({hasText: 'Captured activity'}).waitFor();
+        await checkWorkspace(at, expected);
+        await history();
+        await complete.nth(3).waitFor();
+      }
     });
-    const only = join(trial, 'workloads.rdw');
-    execFileSync(python, ['-c', `
-from pathlib import Path
-import sys
-from smf70 import iter_records
-with open(sys.argv[1], "rb") as stream:
-    Path(sys.argv[2]).write_bytes(b"".join(r for r in iter_records(stream) if r[5] == 72))
-`, capture, only], {cwd: project});
     await session(browser, join(trial, 'workloads'), async ({at, analyze}) => {
-      const job = await analyze(only);
-      assert.equal(await job.locator('[data-open=overview], [data-open=trends]').count(), 0);
+      const {job} = await analyze(file(72));
+      assert.equal(await job.locator('[data-open=trends]').count(), 0);
       await job.locator('[data-open=activity]').click();
       const detail = at('#history-detail');
       await detail.waitFor();
@@ -156,16 +257,12 @@ with open(sys.argv[1], "rb") as stream:
       assert.match(await detail.innerText(), /No SMF 30/);
       await at('#history-close').click();
       assert.ok(await detail.isHidden());
+      await job.locator('[data-open=workspace]').click();
+      await at('main').filter({hasText: 'Capacity unavailable'}).waitFor();
+      await checkWorkspace(at, [72]);
     });
-    const events = join(trial, 'events.rdw');
-    execFileSync(python, ['-c', `
-from pathlib import Path
-import sys
-from test_history_terminations import ending
-Path(sys.argv[1]).write_bytes(ending(4, 8) + ending(5, 9))
-`, events], {cwd: project});
     await session(browser, join(trial, 'terminations'), async ({at, analyze}) => {
-      const job = await analyze(events);
+      const {job} = await analyze(file('events'));
       await job.locator('[data-open=activity]').click();
       const detail = at('#history-detail');
       await detail.locator('#show-terminations').click();
@@ -176,7 +273,7 @@ Path(sys.argv[1]).write_bytes(ending(4, 8) + ending(5, 9))
       assert.match(await detail.locator('[data-family=jobs]').innerText(), /0 CPU rows/);
       assert.equal(await detail.locator('[data-label="CPU seconds"]').count(), 0);
     });
-    console.log('Unified History passed peak, GP, filters, saved query, WLM-only and termination-only cases.');
+    console.log('Unified History passed 9 delivery forms, 15 type combinations, sequential loads, saved results and activity checks.');
   } finally {
     if (browser) await browser.close();
     rmSync(trial, {recursive: true, force: true});

@@ -1,6 +1,6 @@
 "use strict";
 // The classic tools and Studio share a validated report and a single tab.
-function createStudio({ native, clearWorkspace, openReport, openShift, showTool, visit, oneTime }) {
+function createStudio({ native, clearWorkspace, openReport, openShift, showTool, visit, oneTime, selectCaptures }) {
   const D = WorkbenchView,
     icons = studioIcons,
     demos = studioDemos;
@@ -83,6 +83,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     trends: ["Trends", "trending-up"],
     workloads: ["Workloads", "layers"],
     jobs: ["Jobs & STCs", "server"],
+    products: ["Product registrations", "layers"],
     costs: ["Cost analysis", "circle-dollar-sign"],
     scenarios: ["Optimization", "sliders-horizontal"],
     results: ["Analysis results", "server"],
@@ -211,6 +212,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
       .sort((a, b) => a.hour.localeCompare(b.hour));
   }
   function resetSource(src) {
+    if (native) library.cancelActivation();
     triage = coverageReturn = null;
     window.StudioTrends.reset();
     machines = {};
@@ -222,6 +224,11 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     s.billing = {};
     s.range = "day";
     model = src === 0 ? portfolioData : src === 3 ? imported : demos[src - 1];
+    if (src === 3 && historyActivity && !model.monthly.length) {
+      s.m = s.cpc = stats = null;
+      unavailable = "No usable SMF 70-1 intervals. Add matching capacity records to calculate MSU peaks, trends and capacity scenarios.";
+      return;
+    }
     s.m = model.monthly.slice().sort((a, b) => b.usage.localeCompare(a.usage))[0];
     s.cpc = cpcs(s.m)[0];
     s.view = "overview";
@@ -322,7 +329,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     s.source === 0 && rows.length && rows[0].cost != null ? sum(rows.map((p) => p.cost)) : null;
   const sourceNames = ["Portfolio demo", "BENCH demo", "SMF demo · 4 hours", "Local report"];
   // Existing bookmarks address the live analysis tools. Keep dashboard paths distinct.
-  const tools = {results: "overview", raw: "analyze", jcl: "jcl", validation: "validation",
+  const tools = {results: "overview", raw: native ? "advanced" : "analyze", jcl: "jcl", validation: "validation",
     configuration: "configuration", pricing: "costs", exports: "reports"};
   const toolGroups = [["data", "jcl", ...(native ? [] : ["raw"])], ["configuration", "pricing"], ["reports", "exports"]];
   function toolNav() {
@@ -337,12 +344,12 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   // The SMF run and its exports stay available while exploring a dashboard demo.
   let runLabel = ["No analysis", "Empty"];
   function dashboardLabel() {
-    return unavailable ? "No monthly data" : sourceNames[s.source];
+    return unavailable && historyActivity ? "History · Activity only" : unavailable ? "No monthly data" : sourceNames[s.source];
   }
   function sourceControl() {
     const tool = tools[s.view];
     const [label, compact] = tool ? runLabel :
-      [dashboardLabel(), unavailable ? "No data" : s.source === 3 ? "Local" : "Demo"];
+      [dashboardLabel(), unavailable && historyActivity ? "History" : unavailable ? "No data" : s.source === 3 ? "Local" : "Demo"];
     const demo = tool ? compact === "Demo" : !unavailable && s.source !== 3;
     const content = ic(demo ? "flask-conical" : "hard-drive") +
       `<span class="hide-m">${label}</span><span class="mnav" style="font-size:12px;letter-spacing:0">${compact}</span>`;
@@ -379,7 +386,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     const nav = (key, label) =>
       `<button class="navbtn" data-act="nav:${key}" title="${views[key][0]}" aria-label="${views[key][0]}" ${current === key ? 'aria-current="page"' : ""}>${ic(views[key][1])}<span>${label || views[key][0]}</span></button>`;
     $("#rail").innerHTML =
-      `<button class="brand" data-act="nav:overview" aria-label="Cost Analyzer home">${logo}<span>Cost Analyzer</span></button><nav><div class="group">WORKSPACE</div>${["overview", "capacity", "trends", "workloads", ...(s.source === 3 ? ["jobs"] : []), "costs", "scenarios", "results"].map((k) => nav(k)).join("")}<div class="group">MANAGE</div>${nav("data")}${nav("configuration")}${nav("validation")}${native ? nav("history") : ""}${nav("reports")}</nav><div class="railbase"><button class="local" data-act="privacy">${art()}<div class="flex"><i class="dot" style="--dot:#17ad87"></i><b>${native ? "Local Python" : "Local processing"}</b></div><div class="small">Files stay on this device</div></button>${btn("help", "<span>Help & guide</span>", "circle-help", "navbtn", "Help & guide")}${btn("settings", "<span>Display settings</span>", "settings", "navbtn", "Display settings")}</div>`;
+      `<button class="brand" data-act="nav:overview" aria-label="Cost Analyzer home">${logo}<span>Cost Analyzer</span></button><nav><div class="group">WORKSPACE</div>${["overview", "capacity", "trends", "workloads", ...(s.source === 3 ? ["jobs"] : []), ...(s.source === 3 && historyActivity ? ["products"] : []), "costs", "scenarios", "results"].map((k) => nav(k)).join("")}<div class="group">MANAGE</div>${nav("data")}${nav("configuration")}${nav("validation")}${native ? nav("history") : ""}${nav("reports")}</nav><div class="railbase"><button class="local" data-act="privacy">${art()}<div class="flex"><i class="dot" style="--dot:#17ad87"></i><b>${native ? "Local Python" : "Local processing"}</b></div><div class="small">Files stay on this device</div></button>${btn("help", "<span>Help & guide</span>", "circle-help", "navbtn", "Help & guide")}${btn("settings", "<span>Display settings</span>", "settings", "navbtn", "Display settings")}</div>`;
     if (session) $("#rail .railbase").append(session.cloneNode(true));
     $("#bar").innerHTML =
       `<div class="flex">${ib("toggle", "panel-left", "Toggle navigation")}<div class="mnav flex">${logo}Cost Analyzer</div><div class="crumb flex"><span class="divider"></span>Workspace ${ic("chevron-right")}<b>${views[s.view][0]}</b></div></div>
@@ -773,7 +780,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
       : btn("peak", "Go to peak", "trending-up", "btn compact");
   const tone = (n) => (n === null ? "neutral" : n > 0 ? "warn" : n < 0 ? "up" : "neutral");
   function localEvidence() {
-    return StudioEvidence({s, chosen, evidence, native, members: active(chosen, s.prod), esc, note, card, row,
+    return StudioEvidence({s, chosen, evidence, historyActivity, tableRows, stats, native, members: active(chosen, s.prod), esc, note, card, row,
       sel, btn, link, heading, hourSelect, scopeBar, scopeName, views, fmt});
   }
   function capacity() {
@@ -949,14 +956,14 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   function historySummary() {
     return card("Captured activity", '<p class="sub">Whole History selection, independent of the capacity month and CPC. Activity identifiers stay out of usage CSV exports.</p>' +
       Object.entries(families).map(([key, family]) =>
-        row(link(key === "products" ? "registrations" : "nav:" + key, family.title),
+        row(link("nav:" + key, family.title),
           activityStatus(historyActivity, key))).join("") + inventorySummary(historyActivity));
   }
 
   // Use the same inventory controls when History has no capacity report to open.
   function mountActivity(container, data, initial) {
     let key = initial || Object.keys(families).find(k => data[k].length || (k === "jobs" && data.terminations?.length)) || "workloads";
-    const peakHour = initial && stats.peaks[0]?.hour;
+    const peakHour = initial && stats?.peaks[0]?.hour;
     let terminationPage = 0;
     let filters = {}, page = 0, group = "";
     function serviceTotals(rows) {
@@ -1100,7 +1107,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
         return;
       }
       const next = button.dataset.family;
-      if (initial && next && next !== "products" && next !== s.view) return go(next);
+      if (initial && next && next !== s.view) return go(next);
       key = next || key;
       group = "";
       page = 0;
@@ -1272,6 +1279,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
     const selected = $("#scenarioPart").selectedOptions[0].textContent;
     StudioOptimization.render(root, {
       model, s, selected, chosen, row, summary: $("#opt-summary"), jobs: s.source === 3 ? (evidence?.jobs ?? []) : [],
+      historyActivity: s.source === 3 ? historyActivity : null,
       openShift: canShift ? openShift : null, esc, fmt, time, card, sel, shift, btn,
     });
   }
@@ -1647,8 +1655,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
       case "close":
         break;
       case "registrations":
-        go("workloads");
-        $('#history-activity-panel [data-family="products"]').click();
+        go("products");
         break;
       case "inspectBill":
         s.billingMonth = key;
@@ -1915,10 +1922,10 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   });
   window.addEventListener("beforeprint", draw);
   window.addEventListener("afterprint", draw);
-  const library = native && SiteHistory({esc, ic, badge, fmt, mountActivity, oneTime, stageSummary, open(report, name, destination) {
+  const library = native && SiteHistory({esc, ic, badge, fmt, mountActivity, oneTime, selectCaptures, stageSummary, open(report, name, destination) {
     const {historyActivity, ...capacity} = report;
-    openReport(capacity, name, historyActivity ? {historyActivity} : undefined, true);
-    go(destination);
+    openReport({monthly: [], hours: [], ...capacity}, name, historyActivity ? {historyActivity} : undefined, true);
+    if (destination) go(destination);
   }});
   function render() {
     if (host.hidden) return;
@@ -1930,6 +1937,21 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
       return;
     }
     if (native) library.hide();
+    if (unavailable && historyActivity && (!tools[s.view] || ["results", "pricing", "exports"].includes(s.view))) {
+      document.title = views[s.view][0] + " · Cost Analyzer";
+      const activity = Object.hasOwn(families, s.view);
+      $("#studio-main").innerHTML = toolNav() +
+        '<div class="heading"><div><h1>' + esc(views[s.view][0]) + '</h1><p>' + esc(filename) + '</p></div>' +
+        btn("nav:history", "Review History", "upload") + '</div>' +
+        note("Capacity unavailable", esc(unavailable), true) +
+        (["costs", "pricing"].includes(s.view) ?
+          note("Charges unavailable", "SMF 89 records show product registrations. Product peaks require capacity and modeled product activity. Charges require pricing inputs.") :
+          s.view === "scenarios" ? note("Partition reductions unavailable", "Review captured jobs and workloads below. To model a reduction, include measured SMF 70-1 hours.") : "") +
+        (activity ? '<div id="activity-container"></div>' : historySummary()) +
+        (s.view === "data" ? card("Choose a workspace", sourceList()) + btn("forget", "Clear this tab’s workspace", "x") : "");
+      if (activity) mountActivity($("#activity-container"), historyActivity, s.view);
+      return;
+    }
     if (tools[s.view]) {
       document.title = views[s.view][0] + " · Cost Analyzer";
       $("#studio-main").innerHTML = toolNav() + '<slot name="tools"></slot>';
@@ -1976,7 +1998,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
       });
       trendReturn = null;
     } else {
-      $("#studio-main").innerHTML = toolNav() + { overview, capacity, workloads, jobs: workloads, costs, scenarios, reports, data: dataPage }[
+      $("#studio-main").innerHTML = toolNav() + { overview, capacity, workloads, jobs: workloads, products: workloads, costs, scenarios, reports, data: dataPage }[
         s.view
       ]();
     }
@@ -2004,15 +2026,17 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   function showLocation(hash) {
     const tool = Object.keys(tools).find(key => tools[key] === hash);
     const page = hash.startsWith("studio/") ? hash.slice(7) : "";
-    const key = hash === "products" ? "results" : tool || (Object.hasOwn(views, page) ? page : "overview");
+    const key = native && (hash === "analyze" || page === "raw") ? "history" : hash === "products" ? "results" : tool || (Object.hasOwn(views, page) ? page : "overview");
     if ($("#box").open) {
       cancelRead();
       $("#box").close();
     }
     closeDrawer();
-    go(key === "jobs" && s.source !== 3 ? "workloads" : key, false);
+    go(key, false);
   }
   function go(key, record = true) {
+    if ((key === "jobs" && s.source !== 3) ||
+        (key === "products" && !(s.source === 3 && historyActivity))) key = "workloads";
     if (record) {
       const hash = "#" + (tools[key] || (key === "overview" ? "studio" : "studio/" + key));
       if (location.hash !== hash) history.pushState(null, "", hash);
@@ -2041,14 +2065,17 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
   }
 
   function cleanView() {
-    if (native) library.hide();
+    const keepHistory = native && s.view === "history";
+    if (native && !keepHistory) library.hide();
     cancelRead();
     watch.disconnect();
     $("#box").close();
     closeDrawer();
-    for (const id of ["#rail", "#studio-main", "#bar", "#box", "#toast"]) $(id).replaceChildren();
+    if (!keepHistory) $("#studio-main").replaceChildren();
+    for (const id of ["#rail", "#bar", "#box", "#toast"]) $(id).replaceChildren();
   }
   function setReport(next) {
+    if (native) library.cancelActivation();
     runLabel = !next ? ["No analysis", "Empty"] :
       next.demo ? ["Synthetic analysis", "Demo"] :
       next.quick ? ["Quick analysis", "Quick"] :
@@ -2082,7 +2109,7 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
       source: 3,
       view: "overview",
     });
-    if (next?.report?.monthly.length && !next.demo) {
+    if ((next?.report?.monthly.length || (next?.fromHistory && next.studioEvidence?.historyActivity)) && !next.demo) {
       imported = next.report;
       historyActivity = next.fromHistory && next.studioEvidence?.historyActivity;
       evidence = next.fromHistory ? undefined : next.studioEvidence;
@@ -2102,9 +2129,9 @@ function createStudio({ native, clearWorkspace, openReport, openShift, showTool,
             : native ? "This tab’s workspace was cleared. Saved History remains on disk."
             : "Local files and results were cleared.";
     }
-    s.view = page;
+    s.view = page === "products" && !historyActivity ? "workloads" : page;
     render();
   }
   resetSource(0);
-  return { showLocation, setReport };
+  return { showLocation, setReport, cancelActivation: () => native && library.cancelActivation(), clearCaptures: () => native && library.clearCaptures() };
 }
