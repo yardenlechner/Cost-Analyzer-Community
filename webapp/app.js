@@ -2419,9 +2419,9 @@
     const records = rows.reduce((n, row) => n + row.records, 0);
     const subset = rows.reduce((n, row) => n + (["70/1","89/1"].includes(row.key) ? row.bytes : 0), 0);
     const count = key => num(rows.find(row => row.key === key)?.records || 0);
-    const detail = file.size > SMF.MAX_BYTES ?
-      "Over 128 MiB. Choose Read large captures directly, select " + format + " and add a site model, or load a smaller RDW copy." :
-      "Use Auto to count or analyze the original file.";
+    const detail = file.size <= SMF.MAX_BYTES ? "Use Auto to count or analyze the original file." :
+      native ? "Over 128 MiB. Use History, or add a site model for a one-time report within the 8 GiB request limit." :
+      "Over 128 MiB. Choose Read large captures directly, select " + format + " and add a site model, or load a smaller RDW copy.";
     resetDiagnosis(file.name + " · " + num(file.size) + " bytes · " + format + " · " +
       num(records) + " logical records · " + num(total) + " RDW bytes · " +
       num(blocks) + " blocks · " + num(spanned) + " spanned records · " +

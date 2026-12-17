@@ -41,7 +41,7 @@ const file = name => join(root, name);
       const generate = async () => {
         if (viewport.width === 390) {
           await studio.getByRole('button', {name: 'More', exact: true}).click();
-          if (new URL(page.url()).hash === '#analyze')
+          if (new URL(page.url()).hash === '#advanced')
             assert.ok(await studio.locator('#rail [data-act="nav:history"]:focus').count());
         }
         await studio.locator('#rail [data-act="nav:data"]').click();
@@ -49,8 +49,10 @@ const file = name => join(root, name);
         await page.locator('[data-panel=jcl]').waitFor();
         assert.equal(new URL(page.url()).hash, '#jcl');
       };
-      const analyze = async () => {
+      const files = studio.locator('#history-files');
+      const analyze = async capture => {
         await page.locator('[data-panel=jcl]').getByRole('button', {name: 'Load SMF files'}).click();
+        if (capture) await files.setInputFiles(capture);
         if (!await studio.locator('#history-advanced').evaluate(el => el.open))
           await studio.locator('#history-advanced summary').click();
         await studio.locator('#history-once').click();
@@ -140,9 +142,7 @@ const file = name => join(root, name);
       await checkJob('full', 'CAFULL', '30,70,72,89', 'YOUR.SMF.DAILY', 'TEST.CA.FULL.D001');
       await checkJob('full', 'CAFULL', '30,70,72,89', input, target);
       const full = await preview.textContent();
-      await analyze();
-      const files = page.locator('#smf-files');
-      await files.setInputFiles(join(project, 'examples', 'synthetic70.rdw'));
+      await analyze(join(project, 'examples', 'synthetic70.rdw'));
       await generate();
       assert.equal(await preview.textContent(), full);
       await page.locator('#jcl-reset').click();
@@ -154,6 +154,7 @@ const file = name => join(root, name);
       await analyze();
       assert.match(await page.locator('#file-list').innerText(), /synthetic70\.rdw/);
       await page.locator('#clear-session').click();
+      await page.locator('#guided-choose').click();
       assert.equal(await files.evaluate(el => el.files.length), 0);
       await generate();
       await empty();
