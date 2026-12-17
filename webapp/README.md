@@ -6,7 +6,7 @@ Analyze IBM z/OS SMF captures, trace a measured peak to its contributing LPARs, 
 
 Use **Data sources** to open a capture or generate JCL. **Configuration** edits the same inputs. **Analysis results** shows detailed evidence and **Reports** provides exports. Open **More** on a phone.
 
-In the [local Python edition](../README.md#run-local-studio), use **Load SMF files** on Overview or Data sources to open [History](../SMF-INTAKE.md). Inspection and import send selected files to Python on this workstation. History handles raw, gzip, ZIP and supported [TERSE](../TERSE.md) captures up to 64 GiB per request. Import saves records on disk. For the **Analyze SMF files** procedures in this browser guide, choose **Load SMF files → Advanced settings → One-time analysis** locally and choose **Analyze locally** where this guide says **Analyze in browser**. The native one-time request ceiling is 8 GiB. Use **Open report** for saved reports.
+In the [local Python edition](../README.md#run-local-studio), use **Load SMF files** on Overview or Data sources to open [History](../SMF-INTAKE.md). Select captures there for all local analyses. Successful imports update the workspace automatically, even for activity without capacity. Inspection and import send selected files to Python on this workstation. History handles raw, gzip, ZIP and supported [TERSE](../TERSE.md) captures up to 64 GiB per request. Import saves records on disk. For the **Analyze SMF files** procedures in this browser guide, choose **Load SMF files → Advanced settings → One-time analysis** locally and choose **Analyze locally** where this guide says **Analyze in browser**. The native one-time request ceiling is 8 GiB. Use **Open report** for saved reports.
 
 ## System Validation Center
 

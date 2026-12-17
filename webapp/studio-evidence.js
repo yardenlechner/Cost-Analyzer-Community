@@ -1,7 +1,7 @@
 "use strict";
 // Studio owns the usage selection. Billing has an independent month and never
 // supplies a rate, usage estimate or scenario input.
-function StudioEvidence({s, chosen, evidence, native, members, esc, note, card, row, sel, btn, link,
+function StudioEvidence({s, chosen, evidence, historyActivity, stats, tableRows, native, members, esc, note, card, row, sel, btn, link,
   heading, hourSelect, scopeBar, scopeName, views, fmt}) {
   const state = key => evidence?.state[key] ?? (evidence?.error ? "Could not load" : "Usage only");
   const lpar = members.find(m => m.id === s.evidenceLpar) || members[0];
@@ -98,17 +98,43 @@ function StudioEvidence({s, chosen, evidence, native, members, esc, note, card, 
       note("Workload matching", "Matched WLM labels require the Job/STC runs to WLM workload map and corroborating hourly evidence. An unresolved run has no assigned workload.");
   }
 
+  function historyCosts() {
+    const {products, counts, truncated} = historyActivity;
+    const registered = products.length
+      ? "Registration groups across all systems and dates in this History selection. " +
+        (truncated.products ? "The returned list is incomplete. " : "") +
+        "Registration alone does not establish licensed usage or a price."
+      : counts.products ? "SMF 89 observations contain no registrations in this selection."
+      : "No SMF 89 observations. Check the History date range and product registration coverage.";
+    return card("Usage month · " + esc(scopeName()),
+      row("Measured hours", fmt(stats.n) + " / " + fmt(s.m.expected_hours)) +
+      row("Observed peak", stats.max == null ? "Unavailable" : fmt(stats.max, 4) + " MSU") +
+      row("First peak · site time", stamp(stats.peaks[0]?.hour)) +
+      row("Charge", "Unavailable")) +
+      (tableRows.length ? table("Product usage · " + esc(s.cpc),
+        ["Product", "Measured hours", "Observed peak MSU", "First peak · site time"],
+        tableRows.map(r => [r.name, fmt(r.n), fmt(r.max, 4), stamp(r.peaks[0]?.hour)])) :
+        note("No modeled products", "To calculate product peaks, analyze saved History with a site model and product activity.")) +
+      card("SMF 89 · " + fmt(counts.products) + " observations",
+        '<p class="small">' + registered + "</p>" +
+        products.slice(0, 5).map(r => row(esc(r.product + " · " + r.sid), stamp(r.hour))).join(""),
+        link("registrations", "Review registrations")) +
+      note("No linked pricing", "SMF does not supply contract charges. To review billing separately, open a report ZIP with contract amounts selected. Missing amounts are unknown.") +
+      '<div class="cluster">' + link("import", "Open report ZIP") + link("nav:history", "Review saved History") + "</div>";
+  }
+
   function costs() {
-    const header = heading("Cost analysis") + scopeBar(hourSelect()) + context() +
-      note("Usage month · No linked rate", "Usage selection is retained for investigation. Supplied contract charges are independent of the usage month, CPC, product and LPAR. No product price is inferred from usage.");
+    const header = heading("Cost analysis") + scopeBar(hourSelect()) + context();
+    if (historyActivity) return header + historyCosts();
+    const usage = header + note("Usage month · No linked rate", "Usage selection is retained for investigation. Supplied contract charges are independent of the usage month, CPC, product and LPAR. No product price is inferred from usage.");
     const contract = evidence?.contract;
-    if (!contract) return header + note("Contract · " + state("contract"),
+    if (!contract) return usage + note("Contract · " + state("contract"),
       "Reopen the ZIP with contract amounts selected, or enable cost amounts and provide the contract JSON and billing CSV in Analyze files. Missing amounts are unknown.", true) + prepare();
     const index = Math.max(0, contract.months.findIndex(m => m.month === s.billingMonth));
     const month = contract.months[index], detail = evidence.itemized?.[index];
     const money = value => value === null ? "Unavailable" : value + " " + contract.currency;
     const status = key => key === "actual" ? "Actual" : key === "projected" ? "Supplied projection" : "Unavailable";
-    return header + StudioBilling({contract, itemized: evidence.itemized, index, settings: s.billing,
+    return usage + StudioBilling({contract, itemized: evidence.itemized, index, settings: s.billing,
       esc, card, row, sel, link, note}) + card("Billing month · " + esc(contract.solution),
       row("Budget", esc(money(month.budget))) + row("Charge status", status(month.status)) +
       row("Charge", esc(money(month.charge))) + row("Variance · charge minus budget", esc(money(month.variance))),

@@ -3,10 +3,20 @@
   const $ = id => document.getElementById(id);
   const D = WorkbenchView;
   const native = Boolean(document.querySelector('meta[name="native-engine"][content="1"]'));
+  const captureControl = $("smf-files");
+  const intake = () => ({framing: $("framing").value, encoding: $("capture-encoding").value});
   const canceled = text => native ? text + " Local Python may still be finishing the request." : text;
   const analysisWorker = () => new Worker(native ? "./native-worker.js" : "./browser-workbench-worker.js");
   if (native) {
-    $("history-intake").hidden = false;
+    captureControl.remove();
+    $("drop-zone").hidden = true;
+    $("add-captures").hidden = $("guided-large").hidden = true;
+    $("stream-capture").closest(".checks").hidden = $("stream-help").hidden = true;
+    $("framing").disabled = true;
+    $("capture-inputs").querySelector("h2").textContent = "Selected files";
+    $("native-selection").hidden = false;
+    $("guided-choose").textContent = $("validation-choose").textContent = "Load SMF files";
+    $("size-guidance").textContent = "For larger captures, use History or the CLI.";
     $("analyze-title").textContent = "One-time analysis";
     for (const button of document.querySelectorAll('.overview-actions [data-open="analyze"], [data-panel="jcl"] [data-open="analyze"], #empty-reports [data-open="analyze"], #configuration-intro [data-open="analyze"]')) {
       button.dataset.open = "studio/history";
@@ -96,7 +106,7 @@
   const shell = document.querySelector(".shell");
   function showTool(name) {
     const configuration = name === "configuration";
-    active = configuration ? "analyze" : name;
+    active = configuration || name === "advanced" ? "analyze" : name;
     shell.hidden = !name;
     shell.dataset.tool = name || "";
     for (const panel of shell.querySelectorAll("[data-panel]")) panel.hidden = panel.dataset.panel !== active;
@@ -770,7 +780,7 @@
         }
       }
       const parameters = supplied.mapping ? {mapping: new Uint8Array(await supplied.mapping.arrayBuffer())} : {};
-      if (reader === traceWorker) reader.postMessage({trace, files: files.map(data => ({data, format: "rdw"})), parameters, trackProgress: true});
+      if (reader === traceWorker) reader.postMessage({trace, intake: state.source.intake, files: files.map(data => ({data, format: "rdw"})), parameters, trackProgress: true});
     } catch {
       if (!reader || reader === traceWorker) resetTrace("Could not reopen the original inputs. Re-select them and rerun the analysis.");
     }
@@ -1158,13 +1168,13 @@
       preview(plan, operation);
     };
     function preview(plan, operation, additionalShifts) {
-      const {files, format, direct} = state.source;
+      const {files, format, direct, intake} = state.source;
       const supplied = Object.fromEntries(Object.entries(state.source.supplied)
         .filter(([key]) => ["model", "mapping", "workload_job_map", "activity"].includes(key)));
       const original = state.archive;
       const id = scaleRequest = initializeRun("Recomputing captured GP for the selected runs…");
       const options = additionalShifts ? {additional_job_shifts: additionalShifts} : {};
-      prepareAnalysis(id, {name: state.name, files, format, direct, supplied, options},
+      prepareAnalysis(id, {name: state.name, files, format, direct, intake, supplied, options},
         {job_group_plan: new TextEncoder().encode(JSON.stringify(plan))}, async ({archive}) => {
           const [evidence, baseline] = await Promise.all([
             D.archiveJson(archive, ["job-group-plan.json"]), D.archiveJson(original, ["input-digests.json"])
@@ -1464,12 +1474,12 @@
     const {lpar, sysplex, policy, name: workload, utc} = row;
     const source = {cpc, lpar, sysplex, policy, workload};
     const plan = {schema: "workbench-wlm-workload-removal-v1", removal: {source, effective_hour_utc: utc}};
-    const {files, format, direct, supplied: {model, mapping, activity}} = state.source;
+    const {files, format, direct, intake, supplied: {model, mapping, activity}} = state.source;
     const supplied = {model, mapping};
     if (activity) supplied.activity = activity;
     const original = state.archive;
     const id = removalRun = initializeRun(`Recomputing captured GP without ${workload} on ${lpar} from ${stamp(utc)} UTC…`);
-    prepareAnalysis(id, {name: state.name, files, format, direct, supplied, options: {}},
+    prepareAnalysis(id, {name: state.name, files, format, direct, intake, supplied, options: {}},
       {wlm_workload_removal: new TextEncoder().encode(JSON.stringify(plan))}, async ({archive, pages}) => {
         const current = () => removalRun === id && runId === id;
         const file = "wlm-workload-removal-input.json", page = "wlm-workload-removal.html";
@@ -1727,9 +1737,10 @@
         message("Your approved site model is selected. Choose optional settings and run " + $("run-analysis").textContent + ". Changing the capture, framing or SID map clears this model.");
         return;
       }
-      const source = {name, files: selection.files, format: selection.values.get($("framing")), direct: false,
+      const source = {name, intake: native ? intake() : undefined, files: selection.files, format: selection.values.get($("framing")), direct: false,
         supplied: mapping ? {model, mapping} : {model}, options: {}};
       const guided = {proposal: (state.quick || state.guided).proposal, choices: new Map(proposalChoices)};
+      if (native) studio.cancelActivation();
       const id = ++runId;
       setBusy(true);
       message("Reading the reviewed capture and applying your model…");
@@ -1903,7 +1914,7 @@
       q.registrations.map(row => [row.name || "—", row.owner || "—", row.productId || "—", num(row.count), row.sids.join(", ") || "—"]));
     const root = $("quick-inventory"); root.replaceChildren();
     const stats = node("div", null, "stats");
-    stats.append(stat("SMF records", num(q.records), q.formats.map(item => item.toUpperCase()).join(" · "), true), stat("WLM rows", num(q.workload), "Decoded RMF 72-3"), stat("Registration entries", num(q.registeredEntries), "Decoded SMF 89-1"), stat("Job intervals", num(q.jobs), "Decoded SMF 30-2/3"));
+    stats.append(stat("SMF records", num(q.records), native ? "Normalized RDW" : q.formats.map(item => item.toUpperCase()).join(" · "), true), stat("WLM rows", num(q.workload), "Decoded RMF 72-3"), stat("Registration entries", num(q.registeredEntries), "Decoded SMF 89-1"), stat("Job intervals", num(q.jobs), "Decoded SMF 30-2/3"));
     root.append(stats);
     const wrap = node("div"); root.append(wrap);
     table(wrap, ["Record type", "Records"], Object.entries(q.inventory).sort((a, b) => a[0].localeCompare(b[0], undefined, {numeric: true})), "No SMF records found.");
@@ -2088,11 +2099,16 @@
     $("empty-overview").hidden = Boolean(next?.report?.monthly.length || next?.quick);
     $("jump-products").hidden = !$("empty-overview").hidden;
     $("source-name").textContent = next?.name || "No analysis loaded";
-    $("source-detail").textContent = next?.saved ? "Saved report · " + savedUsageNotice(next, "Usage only") + " · No SMF reprocessing" :
+    const activityOnly = next?.fromHistory && !next.report.monthly.length;
+    $("empty-overview").querySelector("h2").textContent = activityOnly ? "Activity only" : "No analysis loaded";
+    $("empty-overview").querySelector("p").textContent = activityOnly ?
+      "Open Workloads or Jobs for the recorded activity. No modeled capacity is available." :
+      "Open a CLI ZIP or usage-only JSON, analyze an SMF capture or reload the synthetic demo.";
+    $("source-detail").textContent = next?.fromHistory ? "Local History" : next?.saved ? "Saved report · " + savedUsageNotice(next, "Usage only") + " · No SMF reprocessing" :
       next?.demo ? "Synthetic fixtures · no customer data" :
       !next ? "Choose your SMF files or reload the synthetic demo." :
       native && next.report ? "Modeled analysis · Local Python on this device" :
-      native ? "Quick analysis · Processed in this browser" :
+      native ? "Quick analysis · Local Python and browser" :
       `${next.report ? "Modeled analysis" : "Quick analysis"} · Your files stay in this tab`;
     $("zip-download").hidden = $("report-card").hidden = !next?.pages;
     $("usage-copy").hidden = !next?.report?.monthly.length;
@@ -2149,6 +2165,7 @@
     updatePairActions(busy);
   }
   function initializeRun(text) {
+    if (native) studio.cancelActivation();
     resetProposal();
     const id = ++runId;
     stopWorker(); setBusy(true); message(text);
@@ -2205,7 +2222,7 @@
     };
     worker.onerror = () => fail(id, new Error("The local analysis engine could not start. Reload the page and try again."));
     const transfer = [...new Set([...files.filter(file => file.data instanceof Uint8Array).map(file => file.data.buffer), ...Object.values(parameters).map(bytes => bytes.buffer)])];
-    worker.postMessage({id, files, parameters, options, trackProgress, bindTrace: trackProgress && next.originalRdw, label: next.name}, transfer);
+    worker.postMessage({id, files, intake: next.source?.intake, parameters, options, trackProgress, bindTrace: trackProgress && next.originalRdw, label: next.name}, transfer);
   }
   function verifyDemoPeaks(report) {
     const product = "DEMO-REGISTERED";
@@ -2285,11 +2302,11 @@
       runFull(id, [first, second].map(data => ({data, format: "rdw"})), values, {show_prices: true}, {demo: true, name: "Synthetic demonstration", inputs: list});
     } catch (error) { fail(id, error); }
   }
-  function chosenFiles() { return [...$("smf-files").files]; }
+  function chosenFiles() { return [...captureControl.files]; }
   // Retain File references from submission, including for quick analysis. Two
   // different selections may have identical names, sizes and timestamps.
   function inputSnapshot() {
-    const controls = [...$("analysis-form").elements].filter(input => input.name || input.id === "framing" || input.id === "stream-capture");
+    const controls = [...$("analysis-form").elements].filter(input => input.name || input.id === "framing" || input.id === "stream-capture" || input.id === "capture-encoding");
     return {files: chosenFiles(), values: new Map(controls.map(input => [input,
       input.type === "file" ? input.files[0] : input.type === "checkbox" ? input.checked : input.value]))};
   }
@@ -2302,17 +2319,20 @@
       [...original.values].some(([input, value]) => current.values.get(input) !== value);
   }
   function updatePendingInputs() {
-    const changed = state && inputsChanged(state.selection || emptyInputs);
+    const changed = state && !state.fromHistory && inputsChanged(state.selection || emptyInputs);
     $("proposal-edit").disabled = analysisBusy || Boolean(changed);
     updateProposal();
     $("pending-inputs").hidden = !changed;
     resetTrace();
-    $("restore-inputs").hidden = !state?.selection;
+    const original = state?.selection;
+    $("restore-inputs").hidden = !original || native && (
+      original.files.length !== chosenFiles().length || original.files.some((file, i) => file !== captureControl.files[i]) ||
+      original.values.get($("framing")) !== intake().framing || original.values.get($("capture-encoding")) !== intake().encoding);
     $("pending-message").textContent = changed
       ? `Inputs changed. Results and report downloads still use the ${state.saved ? "saved report" : state.demo ? "demo" : "last successful analysis"} (${state.name}). The pending selection has not been applied to the report.`
       : "";
   }
-  const validation = ValidationCenter($, chosenFiles, downloadBlob, native);
+  const validation = ValidationCenter($, chosenFiles, downloadBlob, native, intake);
   function setInputFiles(input, files) {
     const transfer = new DataTransfer();
     for (const file of files) transfer.items.add(file);
@@ -2322,7 +2342,7 @@
   }
   $("restore-inputs").onclick = () => {
     const original = state.selection;
-    setInputFiles($("smf-files"), original.files);
+    setInputFiles(captureControl, original.files);
     for (const [input, value] of original.values) {
       if (input.type === "file") setInputFiles(input, value ? [value] : []);
       else if (input.type === "checkbox") input.checked = value;
@@ -2351,15 +2371,19 @@
     const archive = chosenFiles().some(file => /\.(zip|gz|gzip)$/i.test(file.name));
     const issue = over(support, 32) ? "Reduce model and support inputs to 32 MiB combined." :
       native && capture + support >= 8 * 1024 ** 3 ? "The local Python request must fit within 8 GiB including metadata. Use the CLI for larger inputs." :
+      native ? "" :
       !direct ? (over(capture, 128) ? "Over 128 MiB. For one-time analysis, extract any archives, choose Read large captures directly and add a site model with explicit framing." : "") :
       archive ? "Extract compressed files before direct reading." :
       format === "auto" ? "Select RDW, BDW or SDW framing for direct reading." :
       format !== "rdw" && reread ? "For direct BDW or SDW reading, clear historical capacity, GP profiles and Job/STC peak windows or use the CLI." :
       !$("analysis-form").elements.model.files.length ? "Add a site model for direct reading." : "";
     const guidance = $("capture-guidance");
-    guidance.textContent = issue || (archive ? "Extract compressed files before counting or diagnosing. For one-time analysis, extract gzip first." : "");
+    guidance.textContent = issue || (!native && archive ? "Extract compressed files before counting or diagnosing. For one-time analysis, extract gzip first." : "");
     guidance.hidden = !guidance.textContent;
-    const size = direct ? `${num(capture)} bytes (direct)` : describe(capture, 128);
+    if (native) $("native-selection").textContent = chosenFiles().length + (chosenFiles().length === 1 ? " file · " : " files · ") +
+      intake().framing.toUpperCase() + " · " + (intake().encoding === "auto" ? "CP037" : intake().encoding.toUpperCase()) +
+      " · Change files, framing and code page in Load SMF files. Model proposals support 128 MiB of normalized records.";
+    const size = native ? num(capture) + " bytes" : direct ? `${num(capture)} bytes (direct)` : describe(capture, 128);
     $("input-sizes").textContent = `SMF captures · ${size} · Model and support files · ${describe(support, 32)} ${issue}`;
     const allowed = !issue;
     $("size-guidance").hidden = allowed;
@@ -2449,7 +2473,7 @@
           diagnosisStatus.append(" Download requested.");
         } else showDiagnosis(file, data.result);
       };
-      reader.postMessage({files: [file], diagnosis});
+      reader.postMessage({files: [file], diagnosis, encoding: intake().encoding});
     } catch { fail("Cannot start the local worker. Check browser support and reload Studio."); }
   }
   diagnoseButton.onclick = () => runDiagnosis(chosenFiles()[0], {});
@@ -2713,7 +2737,7 @@
           if (reader !== scanner) return;
         }
       }
-      reader.postMessage({files, subset, inspect, model, mapping, format: $("framing").value});
+      reader.postMessage({files, subset, inspect, model, mapping, encoding: intake().encoding, format: $("framing").value});
     } catch (error) { fail("Could not start the RDW reader."); }
   }
   let hashWorker = null;
@@ -2788,16 +2812,18 @@
         const buttons = list.querySelectorAll("button");
         (buttons[index] || buttons[index - 1] || $("add-captures")).focus();
       };
-      item.append(node("bdi", file.name), ` (${num(file.size)} bytes) `, remove);
+      item.append(node("bdi", file.name), ` (${num(file.size)} bytes) `);
+      if (!native) item.append(remove);
       list.append(item);
     });
   }
   function editCaptures(files) {
-    setInputFiles($("smf-files"), files);
+    setInputFiles(captureControl, files);
     listFiles();
     changedCaptureInput();
   }
   const additions = $("additional-captures");
+  if (native) additions.remove();
   $("add-captures").onclick = () => additions.click();
   additions.onchange = () => {
     if (!additions.files.length) return;
@@ -2809,6 +2835,7 @@
     event.preventDefault();
     const files = chosenFiles(), form = event.currentTarget;
     if (!files.length) {
+      if (native) return visit("studio/history");
       if (shell.dataset.tool === "configuration") visit("analyze");
       message("Choose an SMF capture first.", true);
       $("smf-files").focus();
@@ -2840,10 +2867,10 @@
     if (uploads.some(input => input.name === "contract_config") && !options.show_prices) {
       message("Enable cost amounts to analyze contract and billing inputs.", true); return;
     }
-    const id = initializeRun(native && modeled ? "Preparing SMF capture for local Python…" : "Reading SMF capture in this browser…"), name = files.map(file => file.name).join(" + ");
+    const id = initializeRun(native ? "Preparing SMF capture for local Python…" : "Reading SMF capture in this browser…"), name = files.map(file => file.name).join(" + ");
     const next = {demo: false, name, selection: inputSnapshot(), inputs: Object.fromEntries(uploads.map(input => [input.name, input.files[0].name]))};
     const supplied = Object.fromEntries(uploads.map(input => [input.name, input.files[0]]));
-    const source = {name, files, direct: $("stream-capture").checked, format: $("framing").value, supplied, options};
+    const source = {name, files, intake: native ? intake() : undefined, direct: $("stream-capture").checked, format: $("framing").value, supplied, options};
     prepareAnalysis(id, source, {}, null, next);
   }
   function prepareAnalysis(id, source, extra, onComplete, next = {name: source.name}) {
@@ -2862,11 +2889,30 @@
           runFull(id, data.opened, {...parameters, ...extra}, options, {...next, source, originalRdw: data.originalRdw}, onComplete);
         } catch (error) { fail(id, error); }
       };
-      worker.postMessage({files, format, mapping: supplied.mapping, modeled, direct: source.direct});
+      worker.postMessage({files, format, intake: source.intake, mapping: supplied.mapping, modeled, direct: source.direct});
     } catch (error) { fail(id, error); }
   }
 
   for (const button of document.querySelectorAll("[data-open]")) button.onclick = () => visit(button.dataset.open);
+  if (native) {
+    // Only an explicitly opened, same-origin form receives a snapshot of this selection.
+    const forms = new WeakMap();
+    for (const link of document.querySelectorAll('a[href="./SMF-Workbench.html"]')) {
+      link.onclick = event => {
+        event.preventDefault();
+        const files = chosenFiles();
+        if (!files.length) return visit("studio/history");
+        const form = window.open(link.href, "_blank");
+        if (form) forms.set(form, {files, intake: intake()});
+        else message("Allow the specialized form to open in a new tab.", true);
+      };
+    }
+    window.addEventListener("message", event => {
+      if (event.origin !== location.origin || event.data !== "studio-selection" || !forms.has(event.source)) return;
+      event.source.postMessage(forms.get(event.source), location.origin);
+      forms.delete(event.source);
+    });
+  }
   window.addEventListener("hashchange", followLocation);
   $("product-query").oninput = findProducts;
   $("month").onchange = () => setCpcs($("cpc").value, currentProduct);
@@ -2914,7 +2960,7 @@
     const input = $("analysis-form").elements.model;
     input.closest("details").open = true; input.focus();
   };
-  $("guided-choose").onclick = () => $("smf-files").click();
+  $("guided-choose").onclick = () => native ? visit("studio/history") : captureControl.click();
   $("guided-manual").onclick = $("add-model").onclick;
   $("guided-large").onclick = () => {
     $("framing").closest("details").open = true;
@@ -2988,7 +3034,7 @@
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
   drop.addEventListener("drop", event => {
     event.preventDefault(); drop.classList.remove("over");
-    if (event.dataTransfer.files.length) editCaptures([...event.dataTransfer.files]);
+    if (!native && event.dataTransfer.files.length) editCaptures([...event.dataTransfer.files]);
   });
   $("cancel-run").onclick = () => { runId++; stopWorker(); setBusy(false); message(canceled("Analysis canceled.")); };
   let coverageWorker = null, coverageBefore, coverageAfter;
@@ -3095,6 +3141,7 @@
     savedReport(request);
   };
   function clearWorkspace() {
+    if (native) studio.clearCaptures();
     resetJcl();
     daily.reset(true);
     clearCoverage();
@@ -3102,6 +3149,9 @@
     resetDigest();
     runId++; stopWorker(); setBusy(false);
     selectedFiles.clear();
+    transferredInputs.clear();
+    captureControl.value = "";
+    $("capture-encoding").value = "auto";
     $("analysis-form").reset(); $("saved-report").value = ""; listFiles(); setState(null);
     validation.reset();
   }
@@ -3161,15 +3211,40 @@
     const [path] = event.data.href.split("#");
     if (own(state?.pages, path)) { reportPage = path; $("report-page").value = path; openReport(); }
   });
-  const studio = createStudio({native, showTool, visit,
-    oneTime(files, framing, extras) {
-      if (files.length) {
-        $("framing").value = framing;
-        for (const [name, selected] of Object.entries(extras))
-          setInputFiles($("analysis-form").elements[name], selected);
-        editCaptures(files);
+  // File identity distinguishes a replacement from a return to the same selection.
+  // A History input transfers once. Subsequent one-time edits take precedence
+  // until that History input changes or a new set of captures is selected.
+  const transferredInputs = new Map();
+  function selectCaptures(files, framing, encoding) {
+    const current = chosenFiles();
+    const replaced = current.length !== files.length || current.some((file, i) => file !== files[i]);
+    if (!replaced && intake().framing === framing && intake().encoding === encoding) return;
+    if (replaced) {
+      transferredInputs.clear();
+      if (current.length) {
+        for (const name of ["model", "activity", "mapping"])
+          setInputFiles($("analysis-form").elements[name], []);
       }
-      visit("analyze");
+    }
+    $("framing").value = framing;
+    $("capture-encoding").value = encoding;
+    editCaptures(files);
+  }
+  const studio = createStudio({native, showTool, visit, selectCaptures,
+    oneTime(files, framing, extras, encoding) {
+      if (files.length) {
+        selectCaptures(files, framing, encoding);
+        for (const [name, selected] of Object.entries(extras)) {
+          const previous = transferredInputs.get(name);
+          if (previous === selected[0]) continue;
+          transferredInputs.set(name, selected[0]);
+          const input = $("analysis-form").elements[name];
+          if (!selected.length && input.files[0] !== previous) continue;
+          setInputFiles(input, selected);
+          changedCaptureInput({target: input});
+        }
+      }
+      visit("advanced");
     },
     openShift(report, usage, product, {hour, lpar, candidates}) {
       if (!state?.source || report !== state.report || !state.rollup || !candidates.length) return;
@@ -3194,7 +3269,9 @@
     clearWorkspace,
     openReport(report, name, studioEvidence, fromHistory = false) {
       // Only replace the current workspace after the shared reader validates the file.
-      clearWorkspace();
+      if (fromHistory) {
+        runId++; stopWorker(); setBusy(false);
+      } else clearWorkspace();
       message("");
       setState({saved: true, name, report, studioEvidence, fromHistory});
     }
@@ -3207,5 +3284,5 @@
   setState(null);
   followLocation();
   // Preserve the bundled example on direct links to the original analysis panels.
-  if (["#overview", "#products", "#reports", "#costs", "#analyze"].includes(location.hash)) loadDemo();
+  if (!(native && location.hash === "#analyze") && ["#overview", "#products", "#reports", "#costs", "#analyze"].includes(location.hash)) loadDemo();
 })();

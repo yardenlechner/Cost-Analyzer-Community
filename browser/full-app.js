@@ -94,7 +94,7 @@ function runFull(files,parameters,options,label){
     if(msg.phase==="error"){say("full-status",msg.message,true);cancelFull();}
   };
   worker.onerror=()=>{if(id===workerJob){say("full-status","The Workbench engine is unavailable at this address. Use quick analysis or run the code locally.",true);cancelFull();}};
-  worker.postMessage({id,files,parameters,options,label});
+  worker.postMessage({id,files,parameters,options,label,intake:files===raw?studioIntake:undefined});
 }
 // Invalidate the receipt and its ZIP even while reading files or running Python.
 let fullRequest=0;

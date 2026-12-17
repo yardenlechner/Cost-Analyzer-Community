@@ -1,5 +1,5 @@
 /* Validation is independent of the open report and its download links. */
-function ValidationCenter($, chosenFiles, downloadBlob, native) {
+function ValidationCenter($, chosenFiles, downloadBlob, native, intake) {
   "use strict";
   const get = id => $("validation-" + id);
   const reference = get("reference");
@@ -81,11 +81,11 @@ function ValidationCenter($, chosenFiles, downloadBlob, native) {
     const demo = mode === "demo", full = mode !== "basic";
     const files = demo ? [] : chosenFiles(), extras = demo ? {} : full ? support() : {mapping: support().mapping};
     const size = files => files.reduce((total, file) => total + (file?.size || 0), 0);
-    if (!demo && !files.length) return clear("Choose one or more RDW captures first.");
+    if (!demo && !files.length) return clear(native ? "Choose captures in Load SMF files first." : "Choose one or more RDW captures first.");
     if (full && !demo && !extras.model) return clear("Full validation requires a site model. Add a model or choose Basic scan.");
-    if (!demo && !["auto", "rdw"].includes($("framing").value))
+    if (!native && !demo && !["auto", "rdw"].includes($("framing").value))
       return clear("Validation requires unblocked RDW. Check capture framing in Framing and site inputs.");
-    if (size(files) > 128 * 1024 ** 2) return clear("Over 128 MiB. Use validate_site.py locally.");
+    if (!native && size(files) > 128 * 1024 ** 2) return clear("Over 128 MiB. Use validate_site.py locally.");
     if (size(Object.values(extras)) > 32 * 1024 ** 2) return clear("Optional files exceed 32 MiB.");
     const label = demo ? "Synthetic demo" : full ? "Full validation" : "Basic scan";
     get("status").textContent = label + " · Starting local engine…";
@@ -100,7 +100,7 @@ function ValidationCenter($, chosenFiles, downloadBlob, native) {
       };
       current.onmessage = ({data}) => {
         if (worker !== current) return;
-        if (data.error) return fail();
+        if (data.error) return native && data.message ? clear(data.message) : fail();
         if (data.running) {
           get("status").textContent = label + " · Checking records…";
           return;
@@ -108,10 +108,10 @@ function ValidationCenter($, chosenFiles, downloadBlob, native) {
         stop();
         show(label, data);
       };
-      current.postMessage({demo, full, files, extras});
+      current.postMessage({demo, full, files, extras, intake: native && !demo ? intake() : undefined});
     } catch { fail(); }
   }
-  get("choose").onclick = () => $("smf-files").click();
+  get("choose").onclick = () => $("guided-choose").click();
   get("site").onclick = () => $("add-model").click();
   get("cancel").onclick = () => clear(native ? "Validation canceled. Local Python may still be finishing the request." : "Validation canceled. Choose a check to retry.");
   reference.onchange = reference.oncancel = () => clear();

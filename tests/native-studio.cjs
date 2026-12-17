@@ -100,7 +100,16 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
 
     await page.locator('#rail .navbtn[data-act="nav:overview"]').click();
     assert.equal(await studio.locator('[data-act=raw]').count(), 0);
-    await studio.locator('main [data-act="nav:history"]').click();
+    await page.evaluate(() => { location.hash = 'analyze'; });
+    await studio.locator('#history-pick').waitFor();
+    assert.equal(await page.locator('#smf-files, #additional-captures').count(), 0);
+    await studio.locator('#history-files').setInputFiles({
+      name: 'sample.gz', mimeType: 'application/gzip', buffer: require('node:zlib').gzipSync(readFileSync(captures[0]))
+    });
+    await studio.locator('#rail [data-act="nav:configuration"]').click();
+    await execute('#run-analysis');
+    await page.locator('#quick').waitFor();
+    await page.locator('#rail [data-act="nav:history"]').click();
     await studio.locator('#history-files').setInputFiles(captures);
     await studio.locator('#history-advanced summary').click();
     await studio.locator('#history-once').click();
@@ -121,6 +130,10 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     assert.ok(await page.locator('#run-analysis').isEnabled());
 
     await modelInput.setInputFiles(model);
+    await openTool(page, 'analyze');
+    const siteFiles = () => page.locator('input[name=model], input[name=mapping]')
+      .evaluateAll(inputs => inputs.map(input => input.files.length));
+    assert.deepEqual(await siteFiles(), [1, 1]);
     await execute('#run-analysis');
     await page.locator('#source-name').filter({hasText: 'synthetic70.rdw + evidence89.rdw'}).waitFor();
     assert.equal(await page.locator('#source-detail').textContent(), 'Modeled analysis · Local Python on this device');
@@ -159,7 +172,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     ]);
     specialized.on('pageerror', error => errors.push(error.message));
     await specialized.locator('.privacy').filter({hasText: 'Local Python'}).waitFor();
-    await specialized.locator('#files').setInputFiles(captures);
+    assert.equal(await specialized.locator('#files').count(), 0);
     await specialized.locator('#results').waitFor();
     await specialized.locator('#advanced summary').first().click();
     await specialized.locator('#model').setInputFiles(model);
@@ -169,6 +182,10 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     await specialized.locator('#full-links').waitFor();
     assert.ok(await specialized.locator('#full-links option[value="monthly-usage-efficiency.html"]').count());
     await specialized.close();
+    await studio.locator('#rail [data-act="nav:history"]').click();
+    await studio.locator('#history-files').setInputFiles(captures[0]);
+    await studio.locator('#history-once').click();
+    assert.deepEqual(await siteFiles(), [0, 0]);
     await page.getByRole('button', {name: 'Sign out'}).click();
     assert.equal(page.url(), origin + '/login');
     assert.deepEqual(errors, []);

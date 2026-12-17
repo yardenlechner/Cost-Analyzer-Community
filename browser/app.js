@@ -5,6 +5,7 @@ const show=(v)=>v===null||v===undefined||v===""?"—":typeof v==="number"?num.fo
 const clock=t=>t===null||t===undefined?"—":SMF.iso(t).replace("T"," ");
 const duration=t=>num.format(t/1000)+" s";
 const env=location.protocol==="https:"||(location.protocol==="http:"&&["127.0.0.1","localhost","[::1]"].includes(location.hostname));
+let studioIntake;
 let current=null, raw=[], stateRun=0, reportUrls=[], worker=null, workerJob=0;
 const issueLabels={
  crossing_hour:"Sample crosses an hour boundary",overlap:"Overlapping samples",incomplete_hour:"Incomplete coverage",
@@ -205,7 +206,7 @@ function resetFull(){
 }
 function clear(){
   if(worker){worker.terminate();worker=null;workerJob++;}
-  stateRun++;current=null;raw=[];resetFull();$("results").hidden=true;$("files").value="";$("mapping").value="";
+  stateRun++;current=null;raw=[];resetFull();$("results").hidden=true;if($("files"))$("files").value="";$("mapping").value="";
   $("full-form").reset();$("run-full").disabled=!env;$("demo-full").disabled=!env;
   say("status","Your files stay on this device.");say("full-status","");
 }
@@ -263,5 +264,41 @@ for(const b of document.querySelectorAll("[data-go]"))b.onclick=()=>navigate(b.d
 $("writer").onchange=renderCapacity;$("wlm-system").onchange=renderWlm;
 $("workload-search").oninput=renderWlm;$("product-search").oninput=renderProducts;$("job-search").oninput=renderJobs;
 /* FULL_APP */
-loadFiles([demoFile()],true,false);
+if(document.querySelector('meta[name="native-engine"]')){
+  const link=node("a","Load SMF files in Studio");
+  link.href="./#studio/history";
+  $("dropzone").replaceWith(link);
+  $("files").remove();
+  $("format").closest("details").removeAttribute("open");
+  $("format").closest("details").hidden=true;
+  say("status","Open this form from Studio to use its selected files.");
+  if(window.opener){
+    const opener=window.opener;
+    function receive(event){
+      if(event.origin!==location.origin||event.source!==opener||!event.data?.files?.length)return;
+      window.removeEventListener("message",receive);
+      window.opener=null;
+      const {files,intake}=event.data;
+      studioIntake=intake;
+      raw=files.map(data=>({data,format:intake.framing}));
+      const name=files.map(file=>file.name).join(", ");
+      const label=name+" · "+intake.framing.toUpperCase()+" · "+intake.encoding.toUpperCase();
+      say("status",label+" · Preparing preview…");
+      const id=++stateRun;
+      const preview=new Worker("./native-worker.js");
+      preview.onmessage=({data})=>{
+        preview.terminate();
+        if(id!==stateRun)return;
+        if(data.error)return say("status",label+" · "+data.message,true);
+        const result=SMF.merge([SMF.decode(data.bytes,"rdw",null,data.characters)]);
+        render(result,name,false);
+        say("status",label+" · "+show(result.records)+" records · "+show(result.errorCount)+" decoder errors.");
+      };
+      preview.onerror=()=>{if(id===stateRun)say("status",label+" · Preview unavailable.",true);};
+      preview.postMessage({files:raw,intake,proposal:true});
+    }
+    window.addEventListener("message",receive);
+    opener.postMessage("studio-selection",location.origin);
+  }
+}else loadFiles([demoFile()],true,false);
 })();

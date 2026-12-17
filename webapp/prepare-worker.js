@@ -29,9 +29,21 @@ function summarizeRegistrations(products) {
     .sort((a, b) => a.name.localeCompare(b.name) || a.owner.localeCompare(b.owner) || a.productId.localeCompare(b.productId));
   return {registrations, registeredEntries, emptyRegistrationRecords: products.length - registeredEntries};
 }
-self.onmessage = async ({data: {files, format, mapping, modeled, direct}}) => {
+self.onmessage = async ({data: {files, format, mapping, modeled, direct, intake}}) => {
   try {
     if (!files.length) throw new Error("Choose an SMF capture first.");
+    if (intake) {
+      const captures = files.map(data => ({data, format}));
+      if (modeled) {
+        self.postMessage({opened: captures, originalRdw: true}); // Python verifies trace eligibility.
+        return;
+      }
+      importScripts("./native-worker.js");
+      const {bytes, characters} = await request({files: captures, intake, proposal: true});
+      const quickMapping = mapping ? SMF.readMap(await mapping.text()) : null;
+      summarize([SMF.decode(bytes, "rdw", null, characters)], quickMapping, 0);
+      return;
+    }
     if (direct) {
       if (!modeled || !["rdw", "bdw", "sdw"].includes(format)) throw new Error("Direct reading requires explicit RDW, BDW or SDW framing and a site model.");
       for (const file of files) {
@@ -80,6 +92,12 @@ self.onmessage = async ({data: {files, format, mapping, modeled, direct}}) => {
       self.postMessage({opened, originalRdw: originalRdw && opened.every(entry => entry.format === "rdw")}, [...new Set(opened.map(entry => entry.data.buffer))]);
       return;
     }
+    summarize(decoded, quickMapping, skipped);
+  } catch (error) {
+    self.postMessage({error: String(error.message || error)});
+  }
+};
+function summarize(decoded, quickMapping, skipped) {
     const {records, inventory, capacity, workload, products, jobs, errorCount, errorTypes, format: formats} = SMF.merge(decoded);
     const proposal = SiteModelProposal.summarize(capacity, products, quickMapping, errorTypes);
     const daily = DailyCoverage.collector();
@@ -107,7 +125,4 @@ self.onmessage = async ({data: {files, format, mapping, modeled, direct}}) => {
     for (const job of jobs) decodedJobs[`30-${job.subtype}`]++;
     self.postMessage({quick: {records, inventory, series, decodedJobs, errorTypes, capacity: capacity.length, workload: workload.length, ...summarizeRegistrations(products),
       jobs: jobs.length, errorCount: errorCount + incompleteMap, skipped, formats: [...formats], proposal}});
-  } catch (error) {
-    self.postMessage({error: String(error.message || error)});
-  }
-};
+}
